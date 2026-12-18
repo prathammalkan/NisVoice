@@ -45,6 +45,12 @@ const server = http.createServer((req, res) => {
   }
 
   if (!target.startsWith(OUT_DIR) || !fs.existsSync(target)) {
+    const custom404 = path.join(OUT_DIR, "404.html");
+    if (fs.existsSync(custom404)) {
+      res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
+      fs.createReadStream(custom404).pipe(res);
+      return;
+    }
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Not found");
     return;

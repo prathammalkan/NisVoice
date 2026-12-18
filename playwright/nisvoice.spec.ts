@@ -205,4 +205,18 @@ test.describe("NisVoice pre-release E2E suite", () => {
     expect(motionCheck.voiceAnimationName).toBe("none");
     expect(motionCheck.btnTransitionSeconds).toBeLessThanOrEqual(0.001);
   });
+
+  test("Custom 404 page renders cleanly and links back to NisVoice (AUD-032)", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    const res = await page.goto("/missing-nisvoice-route/");
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await page.getByRole("link", { name: /Return to NisVoice/i }).click();
+    await expect(page.getByTestId("capture-screen")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });

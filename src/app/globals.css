@@ -134,3 +134,20 @@ html.dark .chassis-shadow {
   animation: voice-bar 0.72s ease-in-out infinite;
   transform-origin: center;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-voice-bar {
+    animation: none !important;
+    transform: scaleY(0.75);
+    opacity: 0.85;
+  }
+}

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AlertCircle, Check, X } from "lucide-react";
+import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 import type {
   IouDirection,
   IouEntry,
@@ -195,6 +196,7 @@ function EditEntrySheetInner({
   const [remCompleted, setRemCompleted] = useState(init.remCompleted);
 
   const isDraftMode = target.mode === "draft";
+  const dialogRef = useModalA11y<HTMLDivElement>(true, onClose);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -359,6 +361,8 @@ function EditEntrySheetInner({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-3xl sm:rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-2xl overflow-hidden safe-bottom"
       >

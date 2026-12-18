@@ -2,6 +2,7 @@
 
 import React from "react";
 import { ShieldCheck, X } from "lucide-react";
+import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 
 const POLICY_SECTIONS = [
   {
@@ -81,6 +82,8 @@ export function PrivacySheetModal({
   open: boolean;
   onClose: () => void;
 }) {
+  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+
   if (!open) return null;
 
   return (
@@ -93,6 +96,8 @@ export function PrivacySheetModal({
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[2px] sm:p-4"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-3xl sm:rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] shadow-2xl overflow-hidden safe-bottom"
       >

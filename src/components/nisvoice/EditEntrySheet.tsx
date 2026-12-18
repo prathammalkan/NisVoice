@@ -207,8 +207,8 @@ function EditEntrySheetInner({
         setError("Title cannot be empty.");
         return;
       }
-      if (!Number.isFinite(parsedAmt) || parsedAmt <= 0) {
-        setError("Enter a valid positive amount.");
+      if (!Number.isFinite(parsedAmt) || parsedAmt < 0.01) {
+        setError("Enter an amount of at least 0.01.");
         return;
       }
       const nextIso = spendDate
@@ -258,8 +258,8 @@ function EditEntrySheetInner({
         setError("Person name cannot be empty.");
         return;
       }
-      if (!Number.isFinite(parsedAmt) || parsedAmt <= 0) {
-        setError("Enter a valid positive amount.");
+      if (!Number.isFinite(parsedAmt) || parsedAmt < 0.01) {
+        setError("Enter an amount of at least 0.01.");
         return;
       }
 
@@ -360,9 +360,9 @@ function EditEntrySheetInner({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-2xl overflow-hidden safe-bottom"
+        className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-3xl sm:rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-2xl overflow-hidden safe-bottom"
       >
-        <div className="flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/10 px-5 py-4">
+        <div className="shrink-0 flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/10 px-5 py-4">
           <div>
             <h2 className="font-display text-[17px] font-bold tracking-[-0.01em]">
               {isDraftMode ? "Edit Draft Entry" : "Edit Entry"}
@@ -375,13 +375,14 @@ function EditEntrySheetInner({
             type="button"
             onClick={onClose}
             aria-label="Close editor"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#6C737E] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#6C737E] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSave(e)} className="px-5 py-4 space-y-4">
+        <form onSubmit={(e) => void handleSave(e)} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-4">
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-1">
             {(
               [
@@ -431,7 +432,7 @@ function EditEntrySheetInner({
                   </label>
                   <input
                     type="number"
-                    min="1"
+                    min="0.01"
                     step="any"
                     value={spendAmount}
                     onChange={(e) => setSpendAmount(e.target.value)}
@@ -524,7 +525,7 @@ function EditEntrySheetInner({
                   </label>
                   <input
                     type="number"
-                    min="1"
+                    min="0.01"
                     step="any"
                     value={iouAmount}
                     onChange={(e) => setIouAmount(e.target.value)}
@@ -620,13 +621,14 @@ function EditEntrySheetInner({
           )}
 
           {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/10 px-3 py-2 text-[12px] font-medium text-[#C81E1E] dark:text-red-400">
+            <div role="alert" className="flex items-center gap-2 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/10 px-3 py-2 text-[12px] font-medium text-[#C81E1E] dark:text-red-400">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
+          </div>
 
-          <div className="flex gap-2.5 pt-1">
+          <div className="shrink-0 flex gap-2.5 border-t border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-5 py-3.5">
             <button
               type="button"
               onClick={onClose}

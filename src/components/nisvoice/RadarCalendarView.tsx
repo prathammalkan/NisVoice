@@ -158,28 +158,28 @@ export function RadarCalendarView({
       {/* Month Summary Strip */}
       <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow">
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 whitespace-nowrap">
               {monthSummary.scheduledCount} scheduled
             </span>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 max-w-full">
               <button
                 type="button"
                 aria-label="Previous month"
                 onClick={() => shiftMonth(-1)}
-                className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#E4E6EB] dark:border-white/10 text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#E4E6EB] dark:border-white/10 text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="min-w-[110px] text-center text-[13px] font-bold text-[#111315] dark:text-[#F3F4F6] whitespace-nowrap">
+              <span className="min-w-[88px] min-[340px]:min-w-[110px] text-center text-[12px] min-[340px]:text-[13px] font-bold text-[#111315] dark:text-[#F3F4F6] whitespace-nowrap">
                 {monthLabel}
               </span>
               <button
                 type="button"
                 aria-label="Next month"
                 onClick={() => shiftMonth(1)}
-                className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#E4E6EB] dark:border-white/10 text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#E4E6EB] dark:border-white/10 text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>

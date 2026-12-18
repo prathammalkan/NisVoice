@@ -666,7 +666,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                           value={disablePinDraft}
                           onChange={(e) => setDisablePinDraft(e.target.value)}
                           placeholder="Current PIN"
-                          className="font-mono-num min-h-[44px] flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                          className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
                         />
                         <button
                           type="button"
@@ -747,12 +747,12 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       value={pinDraft}
                       onChange={(e) => setPinDraft(e.target.value)}
                       placeholder="4–8 digits"
-                      className="font-mono-num min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                      className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
                     />
                     <button
                       type="button"
                       onClick={() => void handleEnablePin()}
-                      className="min-h-[44px] rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2 text-[12px] font-semibold text-white"
+                      className="min-h-[44px] shrink-0 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-3 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
                     >
                       Enable Lock
                     </button>
@@ -809,7 +809,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                   value={syncPassDraft}
                   onChange={(e) => setSyncPassDraft(e.target.value)}
                   placeholder="E2EE Sync Passphrase (min 8 chars)"
-                  className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
                 />
                 <button
                   type="button"
@@ -1019,7 +1019,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                 value={geminiDraft}
                 onChange={(e) => setGeminiDraft(e.target.value)}
                 placeholder="AIza... (kept only in IndexedDB)"
-                className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
               />
               <button
                 type="button"
@@ -1030,7 +1030,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                     cleanGeminiKey ? "Gemini key saved locally" : "Gemini key cleared"
                   );
                 }}
-                className="min-h-[44px] rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2 text-[12px] font-semibold text-white"
+                className="min-h-[44px] shrink-0 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-3.5 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
               >
                 Save
               </button>
@@ -1132,7 +1132,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                     value={plainExportPin}
                     onChange={(e) => setPlainExportPin(e.target.value)}
                     placeholder="Current PIN"
-                    className="font-mono-num min-h-[44px] flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                    className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
                   />
                   <button
                     type="button"
@@ -1181,7 +1181,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                     value={importPassphrase}
                     onChange={(e) => setImportPassphrase(e.target.value)}
                     placeholder="Passphrase"
-                    className="min-h-[44px] flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                    className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
                   />
                   <button
                     type="button"

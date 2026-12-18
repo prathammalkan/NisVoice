@@ -262,9 +262,11 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("toast-undo-btn").click();
     await expect(page.getByRole("heading", { name: "Aman" })).toBeVisible();
 
-    // Vault note delete carries 5s Undo toast
+    // Vault note delete also lives inside EditEntrySheet with 5s Undo toast
     await page.getByTestId("nav-tab-vault").click();
-    await page.getByRole("button", { name: "Delete note" }).click();
+    await expect(page.getByRole("button", { name: "Delete note" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Edit note" }).click();
+    await page.getByTestId("edit-delete-entry-btn").click();
     await expect(page.getByText("safe pin 9911 #home")).toHaveCount(0);
     await page.getByTestId("toast-undo-btn").click();
     await expect(page.getByText("safe pin 9911 #home")).toBeVisible();
@@ -308,5 +310,49 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByRole("button", { name: /Trip Groups/i }).click();
     await expect(page.getByText(/· INR ·/)).toBeVisible();
     await expect(page.getByText("₹500").first()).toBeVisible();
+  });
+
+  test("NOTE drafts support 4-tab reclassification and saved Vault notes can be edited (FINAL-04)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // 1. Plain note draft shows Edit pencil and 4-way switcher in EditEntrySheet
+    const input = page.getByLabel("Capture note or transaction");
+    await input.fill("Coffee catchup");
+    await page.getByRole("button", { name: "Edit draft Coffee catchup" }).click();
+
+    const sheet = page.getByTestId("edit-entry-sheet");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Note" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Spend" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Split / IOU" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Radar Alert" })).toBeVisible();
+
+    // Reclassify plain NOTE draft -> SPEND
+    await sheet.getByRole("button", { name: "Spend" }).click();
+    await page.getByLabel(/Amount/i).fill("180");
+    await page.getByRole("button", { name: "Save Changes" }).click();
+    await expect(page.getByText("SPEND", { exact: true })).toBeVisible();
+    await expect(page.getByText("₹180").first()).toBeVisible();
+
+    // 2. Save a Vault note, then edit its content & tags in Vault
+    await input.fill("Locker code 1122 #office");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("save-celebration")).toBeVisible();
+
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: "Edit note" }).click();
+    await expect(page.getByTestId("edit-entry-sheet")).toBeVisible();
+    await page.getByLabel("Note Content").fill("Locker code 3344 updated");
+    await page.getByLabel("Tags").fill("office, finance");
+    await page.getByRole("button", { name: "Save Changes" }).click();
+
+    await expect(page.getByText("Locker code 3344 updated")).toBeVisible();
+    await expect(page.getByRole("article").getByText("#finance")).toBeVisible();
+
+    await page.reload();
+    await page.getByTestId("nav-tab-vault").click();
+    await expect(page.getByText("Locker code 3344 updated")).toBeVisible();
   });
 });

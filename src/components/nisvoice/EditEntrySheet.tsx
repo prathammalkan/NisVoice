@@ -13,6 +13,7 @@ import type {
   SpendCategory,
   SpendDirection,
   SpendEntry,
+  VaultNote,
 } from "@/lib/nisvoice/types";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import { CURRENCY_META, SPEND_CATEGORIES } from "@/lib/nisvoice/types";
@@ -21,6 +22,7 @@ export type EditSheetTarget =
   | { mode: "saved-spend"; entry: SpendEntry }
   | { mode: "saved-iou"; entry: IouEntry }
   | { mode: "saved-reminder"; entry: ReminderEntry }
+  | { mode: "saved-note"; entry: VaultNote }
   | { mode: "draft"; index: number; draft: ParsedActionDraft };
 
 interface EditEntrySheetProps {
@@ -29,11 +31,25 @@ interface EditEntrySheetProps {
   onSaveSpend?: (entry: SpendEntry) => Promise<void>;
   onSaveIou?: (entry: IouEntry) => Promise<void>;
   onSaveReminder?: (entry: ReminderEntry) => Promise<void>;
+  onSaveNote?: (entry: VaultNote) => Promise<void>;
   onSaveDraft?: (index: number, nextDraft: ParsedActionDraft) => void;
   onDeleteEntry?: () => Promise<void>;
 }
 
-type EditorTab = "spend" | "iou" | "reminder";
+type EditorTab = "spend" | "iou" | "reminder" | "note";
+
+function parseNoteTags(raw: string): string[] {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const token of raw.split(/[\s,]+/)) {
+    const cleaned = token.replace(/^#+/, "").trim().toLowerCase();
+    if (cleaned && !seen.has(cleaned)) {
+      seen.add(cleaned);
+      tags.push(cleaned);
+    }
+  }
+  return tags;
+}
 
 function isoToLocalInputDate(iso: string): string {
   const d = new Date(iso);
@@ -77,6 +93,9 @@ function deriveInitialFormState(target: EditSheetTarget) {
   let remDueAt = isoToLocalInputDateTime(new Date(Date.now() + 86_400_000).toISOString());
   let remCompleted = false;
 
+  let noteContent = "";
+  let noteTags = "";
+
   if (target.mode === "saved-spend") {
     initialTab = "spend";
     spendTitle = target.entry.title;
@@ -97,7 +116,12 @@ function deriveInitialFormState(target: EditSheetTarget) {
     remKind = target.entry.kind;
     remDueAt = isoToLocalInputDateTime(target.entry.dueAt);
     remCompleted = target.entry.completed;
+  } else if (target.mode === "saved-note") {
+    initialTab = "note";
+    noteContent = target.entry.content;
+    noteTags = target.entry.tags.join(", ");
   } else if (target.mode === "draft") {
+    noteContent = target.draft.rawClause;
     if (target.draft.kind === "spend") {
       initialTab = "spend";
       spendTitle = target.draft.title;
@@ -118,6 +142,14 @@ function deriveInitialFormState(target: EditSheetTarget) {
       remKind = target.draft.reminderKind;
       remDueAt = isoToLocalInputDateTime(target.draft.dueAt);
       remCompleted = false;
+    } else {
+      initialTab = "note";
+      noteContent = target.draft.content;
+      noteTags = target.draft.tags.join(", ");
+      const previewSeed = target.draft.content.slice(0, 80);
+      spendTitle = previewSeed;
+      remTitle = previewSeed;
+      iouNote = previewSeed;
     }
   }
 
@@ -137,6 +169,8 @@ function deriveInitialFormState(target: EditSheetTarget) {
     remKind,
     remDueAt,
     remCompleted,
+    noteContent,
+    noteTags,
   };
 }
 
@@ -155,6 +189,7 @@ export function EditEntrySheet(props: EditEntrySheetProps) {
       onSaveSpend={props.onSaveSpend}
       onSaveIou={props.onSaveIou}
       onSaveReminder={props.onSaveReminder}
+      onSaveNote={props.onSaveNote}
       onSaveDraft={props.onSaveDraft}
       onDeleteEntry={props.onDeleteEntry}
     />
@@ -167,6 +202,7 @@ function EditEntrySheetInner({
   onSaveSpend,
   onSaveIou,
   onSaveReminder,
+  onSaveNote,
   onSaveDraft,
   onDeleteEntry,
 }: Omit<EditEntrySheetProps, "target"> & { target: EditSheetTarget }) {
@@ -200,6 +236,9 @@ function EditEntrySheetInner({
   const [remKind, setRemKind] = useState<ReminderKind>(init.remKind);
   const [remDueAt, setRemDueAt] = useState(init.remDueAt);
   const [remCompleted, setRemCompleted] = useState(init.remCompleted);
+
+  const [noteContent, setNoteContent] = useState(init.noteContent);
+  const [noteTags, setNoteTags] = useState(init.noteTags);
 
   const isDraftMode = target.mode === "draft";
   const dialogRef = useModalA11y<HTMLDivElement>(true, onClose);
@@ -310,6 +349,42 @@ function EditEntrySheetInner({
       return;
     }
 
+    if (activeTab === "note") {
+      const cleanContent = noteContent.trim();
+      if (!cleanContent) {
+        setError("Note content cannot be empty.");
+        return;
+      }
+      const tags = parseNoteTags(noteTags);
+
+      if (target.mode === "saved-note" && onSaveNote) {
+        setSaving(true);
+        try {
+          await onSaveNote({
+            ...target.entry,
+            content: cleanContent,
+            tags,
+          });
+          onClose();
+        } finally {
+          setSaving(false);
+        }
+        return;
+      }
+
+      if (target.mode === "draft" && onSaveDraft) {
+        onSaveDraft(target.index, {
+          kind: "note",
+          content: cleanContent,
+          tags,
+          confidence: 1,
+          rawClause: target.draft.rawClause,
+        });
+        onClose();
+      }
+      return;
+    }
+
     const cleanRemTitle = remTitle.trim();
     if (!cleanRemTitle) {
       setError("Reminder title cannot be empty.");
@@ -399,12 +474,13 @@ function EditEntrySheetInner({
 
         <form onSubmit={(e) => void handleSave(e)} className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-1">
+          <div className="grid grid-cols-2 min-[380px]:grid-cols-4 gap-1 rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-1">
             {(
               [
                 { id: "spend", label: "Spend" },
                 { id: "iou", label: "Split / IOU" },
                 { id: "reminder", label: "Radar Alert" },
+                { id: "note", label: "Note" },
               ] as const
             ).map((tab) => {
               const disabled = !isDraftMode && activeTab !== tab.id;
@@ -646,6 +722,38 @@ function EditEntrySheetInner({
                   Mark alert completed
                 </label>
               )}
+            </div>
+          )}
+
+          {activeTab === "note" && (
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="nv-edit-note-content" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
+                  Note Content
+                </label>
+                <textarea
+                  id="nv-edit-note-content"
+                  rows={4}
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                  className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] leading-relaxed placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
+                  placeholder="Wi-Fi password, locker PIN, quick note..."
+                />
+              </div>
+
+              <div>
+                <label htmlFor="nv-edit-note-tags" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
+                  Tags
+                </label>
+                <input
+                  id="nv-edit-note-tags"
+                  type="text"
+                  value={noteTags}
+                  onChange={(e) => setNoteTags(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
+                  placeholder="bank, home, wifi"
+                />
+              </div>
             </div>
           )}
 

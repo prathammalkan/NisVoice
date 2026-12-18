@@ -391,3 +391,27 @@ test('NV-S13: FINAL-03 stores parsed USD spends under INR default and freezes pe
   const usdGroup = await store.createTripGroup('NYC', 'Jan 10-12', ['You', 'Riya']);
   assert.equal(usdGroup.currency, 'USD');
 });
+
+test('NV-S14: FINAL-04 updates saved Vault note content and tags across reload', async () => {
+  const driver = new MemoryStorageDriver();
+  const storeA = new NisVoiceStore(driver);
+  await storeA.hydrate();
+
+  const parsed = parseDropInput('Locker PIN 1122 #home', NOW);
+  const res = await storeA.commitDrop('Locker PIN 1122 #home', parsed.drafts, 'text', NOW);
+  assert.equal(res.notes.length, 1);
+
+  const note = res.notes[0];
+  await storeA.updateNote({
+    ...note,
+    content: 'Locker PIN 5566 updated',
+    tags: ['home', 'security'],
+    pinned: true,
+  });
+
+  const storeB = new NisVoiceStore(driver);
+  const reloaded = await storeB.hydrate();
+  assert.equal(reloaded.notes[0].content, 'Locker PIN 5566 updated');
+  assert.deepEqual(reloaded.notes[0].tags, ['home', 'security']);
+  assert.equal(reloaded.notes[0].pinned, true);
+});

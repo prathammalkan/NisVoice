@@ -9,6 +9,7 @@ import {
   CloudOff,
   Copy,
   Download,
+  Edit3,
   FileText,
   KeyRound,
   Lock,
@@ -45,6 +46,7 @@ import {
 
 interface VaultTabProps {
   onOpenPrivacy: () => void;
+  onEditNote?: (entry: import("@/lib/nisvoice/types").VaultNote) => void;
 }
 
 type VaultSubTab = "notes" | "security";
@@ -84,13 +86,12 @@ function SwissSwitch({
   );
 }
 
-export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
+export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
   const {
     snapshot,
     biometricAvailable,
     biometryCapability,
     togglePinNote,
-    deleteEntry,
     updateSettings,
     setupPinLock,
     disablePinLock,
@@ -548,14 +549,16 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                         >
                           <Pin className="h-3.5 w-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          aria-label="Delete note"
-                          onClick={() => void deleteEntry("note", note.id)}
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {onEditNote && (
+                          <button
+                            type="button"
+                            aria-label="Edit note"
+                            onClick={() => onEditNote(note)}
+                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </article>

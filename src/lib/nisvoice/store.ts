@@ -506,6 +506,21 @@ export class NisVoiceStore {
     await this.emitAndPersist();
   }
 
+  async updateNote(updated: VaultNote): Promise<void> {
+    const prev = this.snapshot.notes.find((n) => n.id === updated.id);
+    const stamped: VaultNote = {
+      ...updated,
+      updatedAt: prev ? new Date().toISOString() : (updated.updatedAt ?? new Date().toISOString()),
+    };
+    this.snapshot = {
+      ...this.snapshot,
+      notes: prev
+        ? this.snapshot.notes.map((n) => (n.id === stamped.id ? stamped : n))
+        : [stamped, ...this.snapshot.notes],
+    };
+    await this.emitAndPersist();
+  }
+
   async createTripGroup(
     name: string,
     dateRange: string,

@@ -593,7 +593,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
             {previewDrafts.map((draft, idx) => {
               const skipped = excludedIndices.includes(idx);
               const meta = draftBadgeMeta(draft, snapshot.settings.currency ?? "INR");
-              const editable = draft.kind !== "note" && Boolean(onEditDraft);
+              const editable = Boolean(onEditDraft);
               return (
                 <div
                   key={`${draft.kind}-${idx}`}

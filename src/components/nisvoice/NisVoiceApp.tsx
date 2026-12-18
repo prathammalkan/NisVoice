@@ -64,6 +64,7 @@ function NisVoiceShell() {
     updateSpend,
     updateIou,
     updateReminder,
+    updateNote,
   } = useNisVoice();
 
   const [editRequest, setEditRequest] = useState<{
@@ -134,7 +135,12 @@ function NisVoiceShell() {
             />
           )}
           {activeTab === "vault" && (
-            <VaultTab onOpenPrivacy={() => setShowPrivacyModal(true)} />
+            <VaultTab
+              onOpenPrivacy={() => setShowPrivacyModal(true)}
+              onEditNote={(entry) =>
+                setEditRequest({ target: { mode: "saved-note", entry } })
+              }
+            />
           )}
         </div>
       </main>
@@ -186,6 +192,7 @@ function NisVoiceShell() {
         onSaveSpend={updateSpend}
         onSaveIou={updateIou}
         onSaveReminder={updateReminder}
+        onSaveNote={updateNote}
         onSaveDraft={(index, nextDraft) => {
           editRequest?.onDraftSave?.(index, nextDraft);
         }}
@@ -196,6 +203,8 @@ function NisVoiceShell() {
             ? () => deleteEntry("iou", editRequest.target.mode === "saved-iou" ? editRequest.target.entry.id : "")
             : editRequest?.target.mode === "saved-reminder"
             ? () => deleteEntry("reminder", editRequest.target.mode === "saved-reminder" ? editRequest.target.entry.id : "")
+            : editRequest?.target.mode === "saved-note"
+            ? () => deleteEntry("note", editRequest.target.mode === "saved-note" ? editRequest.target.entry.id : "")
             : undefined
         }
       />

@@ -90,6 +90,7 @@ interface NisVoiceContextValue {
   updateSpend: (entry: SpendEntry) => Promise<void>;
   updateIou: (entry: IouEntry) => Promise<void>;
   updateReminder: (entry: ReminderEntry) => Promise<void>;
+  updateNote: (entry: import("@/lib/nisvoice/types").VaultNote) => Promise<void>;
   createTripGroup: (
     name: string,
     dateRange: string,
@@ -769,6 +770,15 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     [showToast, store]
   );
 
+  const updateNote = useCallback(
+    async (entry: import("@/lib/nisvoice/types").VaultNote) => {
+      await store.updateNote(entry);
+      void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
+      showToast("Note updated");
+    },
+    [showToast, store]
+  );
+
   const createTripGroup = useCallback(
     async (name: string, dateRange: string, members: string[]) => {
       const group = await store.createTripGroup(name, dateRange, members);
@@ -1327,6 +1337,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       updateSpend,
       updateIou,
       updateReminder,
+      updateNote,
       createTripGroup,
       addGroupExpense,
       toggleGroupSettlementPath,
@@ -1377,6 +1388,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       updateSpend,
       updateIou,
       updateReminder,
+      updateNote,
       createTripGroup,
       addGroupExpense,
       toggleGroupSettlementPath,

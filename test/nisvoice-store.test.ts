@@ -200,3 +200,80 @@ test('NV-S08: persists trip groups, expenses, settlement toggles, recurring even
   assert.ok(storeB.getSnapshot().recurringEvents.length >= 1);
   assert.ok(storeB.getSnapshot().spends.length >= 5);
 });
+
+test('NV-S09: AUD-006 Last-Write-Wins merge keeps newer unsynced local edits over stale remote rows', async () => {
+  const driver = new MemoryStorageDriver();
+  const store = new NisVoiceStore(driver);
+  await store.hydrate();
+
+  await store.updateSpend({
+    id: 'sp_conflict_1',
+    dropId: 'drop_1',
+    title: 'Local Edited Title',
+    amount: 550,
+    currency: 'INR',
+    direction: 'expense',
+    category: 'Food & Dining',
+    paymentMode: 'upi',
+    occurredAt: '2026-12-16T08:00:00.000Z',
+    updatedAt: '2026-12-16T12:00:00.000Z',
+    rawClause: '550 lunch',
+  });
+
+  await store.updateSpend({
+    id: 'sp_conflict_2',
+    dropId: 'drop_2',
+    title: 'Old Local Title',
+    amount: 200,
+    currency: 'INR',
+    direction: 'expense',
+    category: 'Other',
+    paymentMode: 'cash',
+    occurredAt: '2026-12-16T08:00:00.000Z',
+    updatedAt: '2026-12-16T09:00:00.000Z',
+    rawClause: '200 snack',
+  });
+
+  await store.mergeCloudItems({
+    spends: [
+      {
+        id: 'sp_conflict_1',
+        dropId: 'drop_1',
+        title: 'Stale Remote Title',
+        amount: 400,
+        currency: 'INR',
+        direction: 'expense',
+        category: 'Food & Dining',
+        paymentMode: 'upi',
+        occurredAt: '2026-12-16T08:00:00.000Z',
+        updatedAt: '2026-12-16T10:00:00.000Z',
+        rawClause: '400 lunch',
+      },
+      {
+        id: 'sp_conflict_2',
+        dropId: 'drop_2',
+        title: 'Newer Remote Title',
+        amount: 250,
+        currency: 'INR',
+        direction: 'expense',
+        category: 'Other',
+        paymentMode: 'cash',
+        occurredAt: '2026-12-16T08:00:00.000Z',
+        updatedAt: '2026-12-16T11:00:00.000Z',
+        rawClause: '250 snack',
+      },
+    ],
+    ious: [],
+    reminders: [],
+    notes: [],
+    drops: [],
+  });
+
+  const spends = store.getSnapshot().spends;
+  const s1 = spends.find((s) => s.id === 'sp_conflict_1');
+  const s2 = spends.find((s) => s.id === 'sp_conflict_2');
+  assert.equal(s1?.title, 'Local Edited Title');
+  assert.equal(s1?.amount, 550);
+  assert.equal(s2?.title, 'Newer Remote Title');
+  assert.equal(s2?.amount, 250);
+});

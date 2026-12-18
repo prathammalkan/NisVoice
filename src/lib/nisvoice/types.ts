@@ -56,6 +56,7 @@ export interface SpendEntry {
   category: SpendCategory;
   paymentMode: PaymentMode;
   occurredAt: string; // ISO string
+  updatedAt?: string;
   rawClause: string;
 }
 
@@ -71,6 +72,7 @@ export interface IouEntry {
   settled: boolean;
   createdAt: string;
   settledAt?: string;
+  updatedAt?: string;
   rawClause: string;
 }
 
@@ -85,6 +87,7 @@ export interface ReminderEntry {
   completed: boolean;
   createdAt: string;
   completedAt?: string;
+  updatedAt?: string;
   notificationIds: number[];
   rawClause: string;
 }
@@ -96,6 +99,7 @@ export interface VaultNote {
   tags: string[];
   pinned: boolean;
   createdAt: string;
+  updatedAt?: string;
   rawClause: string;
 }
 
@@ -104,6 +108,7 @@ export interface CaptureDrop {
   rawText: string;
   source: 'voice' | 'text' | 'ai';
   createdAt: string;
+  updatedAt?: string;
   spendIds: string[];
   iouIds: string[];
   reminderIds: string[];
@@ -223,6 +228,7 @@ export interface RecurringEvent {
   type: RecurringEventType;
   autopayMode?: PaymentMode;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface SimplifiedTransfer {

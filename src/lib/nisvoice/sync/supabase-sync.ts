@@ -432,31 +432,31 @@ export async function pushSnapshotToSupabase(
       item_id: s.id,
       item_type: 'spend' as const,
       rawItem: s,
-      client_updated_at: s.occurredAt,
+      client_updated_at: s.updatedAt ?? s.occurredAt,
     })),
     ...snapshot.ious.map((i) => ({
       item_id: i.id,
       item_type: 'iou' as const,
       rawItem: i,
-      client_updated_at: i.settledAt ?? i.createdAt,
+      client_updated_at: i.updatedAt ?? i.settledAt ?? i.createdAt,
     })),
     ...snapshot.reminders.map((r) => ({
       item_id: r.id,
       item_type: 'reminder' as const,
       rawItem: r,
-      client_updated_at: r.completedAt ?? r.createdAt,
+      client_updated_at: r.updatedAt ?? r.completedAt ?? r.createdAt,
     })),
     ...snapshot.notes.map((n) => ({
       item_id: n.id,
       item_type: 'note' as const,
       rawItem: n,
-      client_updated_at: n.createdAt,
+      client_updated_at: n.updatedAt ?? n.createdAt,
     })),
     ...snapshot.drops.slice(0, 100).map((d) => ({
       item_id: d.id,
       item_type: 'drop' as const,
       rawItem: d,
-      client_updated_at: d.createdAt,
+      client_updated_at: d.updatedAt ?? d.createdAt,
     })),
     ...(snapshot.tripGroups ?? []).map((g) => ({
       item_id: g.id,
@@ -468,7 +468,7 @@ export async function pushSnapshotToSupabase(
       item_id: ev.id,
       item_type: 'recurring' as const,
       rawItem: ev,
-      client_updated_at: ev.createdAt,
+      client_updated_at: ev.updatedAt ?? ev.createdAt,
     })),
   ];
 

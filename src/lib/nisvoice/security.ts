@@ -374,6 +374,7 @@ export const SpendEntrySchema = z.object({
   ]),
   paymentMode: z.enum(['upi', 'card', 'cash', 'bank', 'other']),
   occurredAt: z.string().min(8).max(64),
+  updatedAt: z.string().max(64).optional(),
   rawClause: z.string().max(600),
 });
 
@@ -389,6 +390,7 @@ export const IouEntrySchema = z.object({
   settled: z.boolean(),
   createdAt: z.string().min(8).max(64),
   settledAt: z.string().max(64).optional(),
+  updatedAt: z.string().max(64).optional(),
   rawClause: z.string().max(600),
 });
 
@@ -403,6 +405,7 @@ export const ReminderEntrySchema = z.object({
   completed: z.boolean(),
   createdAt: z.string().min(8).max(64),
   completedAt: z.string().max(64).optional(),
+  updatedAt: z.string().max(64).optional(),
   notificationIds: z.array(z.number().int().nonnegative()).max(12),
   rawClause: z.string().max(600),
 });
@@ -414,6 +417,7 @@ export const VaultNoteSchema = z.object({
   tags: z.array(z.string().min(1).max(40)).max(20),
   pinned: z.boolean(),
   createdAt: z.string().min(8).max(64),
+  updatedAt: z.string().max(64).optional(),
   rawClause: z.string().max(600),
 });
 
@@ -422,6 +426,7 @@ export const CaptureDropSchema = z.object({
   rawText: z.string().min(1).max(4000),
   source: z.enum(['voice', 'text', 'ai']),
   createdAt: z.string().min(8).max(64),
+  updatedAt: z.string().max(64).optional(),
   spendIds: z.array(z.string().max(80)).max(50),
   iouIds: z.array(z.string().max(80)).max(50),
   reminderIds: z.array(z.string().max(80)).max(50),
@@ -469,6 +474,7 @@ export const RecurringEventSchema = z.object({
   type: z.enum(['Trial Exit', 'Subscription', 'Warranty', 'EMI / Bill']),
   autopayMode: z.enum(['upi', 'card', 'cash', 'bank', 'other']).optional(),
   createdAt: z.string().min(8).max(64),
+  updatedAt: z.string().max(64).optional(),
 });
 
 export const SnapshotStrictSchema = z.object({

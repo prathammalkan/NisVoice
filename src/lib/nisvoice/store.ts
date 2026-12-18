@@ -170,6 +170,7 @@ export class NisVoiceStore {
           category: draft.category,
           paymentMode: draft.paymentMode,
           occurredAt: draft.occurredAt,
+          updatedAt: createdAt,
           rawClause: draft.rawClause,
         });
       } else if (draft.kind === 'iou') {
@@ -184,6 +185,7 @@ export class NisVoiceStore {
           note: draft.note,
           settled: false,
           createdAt,
+          updatedAt: createdAt,
           rawClause: draft.rawClause,
         });
       } else if (draft.kind === 'reminder') {
@@ -197,6 +199,7 @@ export class NisVoiceStore {
           alertOffsetsHours: [...draft.alertOffsetsHours],
           completed: false,
           createdAt,
+          updatedAt: createdAt,
           notificationIds: [],
           rawClause: draft.rawClause,
         });
@@ -208,6 +211,7 @@ export class NisVoiceStore {
           tags: [...draft.tags],
           pinned: false,
           createdAt,
+          updatedAt: createdAt,
           rawClause: draft.rawClause,
         });
       }
@@ -218,6 +222,7 @@ export class NisVoiceStore {
       rawText: rawText.trim(),
       source,
       createdAt,
+      updatedAt: createdAt,
       spendIds: newSpends.map((s) => s.id),
       iouIds: newIous.map((i) => i.id),
       reminderIds: newReminders.map((r) => r.id),
@@ -336,6 +341,7 @@ export class NisVoiceStore {
           ...rem,
           completed: nextCompleted,
           completedAt: nextCompleted ? nowIso : undefined,
+          updatedAt: nowIso,
         };
       }),
     };
@@ -360,6 +366,7 @@ export class NisVoiceStore {
           ...iou,
           settled: true,
           settledAt: nowIso,
+          updatedAt: nowIso,
         };
       }),
     };
@@ -379,6 +386,7 @@ export class NisVoiceStore {
           ...iou,
           settled: nextSettled,
           settledAt: nextSettled ? nowIso : undefined,
+          updatedAt: nowIso,
         };
       }),
     };
@@ -386,22 +394,27 @@ export class NisVoiceStore {
   }
 
   async toggleNotePinned(noteId: string): Promise<void> {
+    const nowIso = new Date().toISOString();
     this.snapshot = {
       ...this.snapshot,
       notes: this.snapshot.notes.map((n) =>
-        n.id === noteId ? { ...n, pinned: !n.pinned } : n
+        n.id === noteId ? { ...n, pinned: !n.pinned, updatedAt: nowIso } : n
       ),
     };
     await this.emitAndPersist();
   }
 
   async updateSpend(updated: SpendEntry): Promise<void> {
-    const exists = this.snapshot.spends.some((s) => s.id === updated.id);
+    const stamped: SpendEntry = {
+      ...updated,
+      updatedAt: updated.updatedAt ?? new Date().toISOString(),
+    };
+    const exists = this.snapshot.spends.some((s) => s.id === stamped.id);
     this.snapshot = {
       ...this.snapshot,
       spends: exists
-        ? this.snapshot.spends.map((s) => (s.id === updated.id ? updated : s))
-        : [updated, ...this.snapshot.spends],
+        ? this.snapshot.spends.map((s) => (s.id === stamped.id ? stamped : s))
+        : [stamped, ...this.snapshot.spends],
     };
     await this.emitAndPersist();
   }
@@ -410,6 +423,7 @@ export class NisVoiceStore {
     const normalized: IouEntry = {
       ...updated,
       personKey: normalizePersonKey(updated.person),
+      updatedAt: updated.updatedAt ?? new Date().toISOString(),
     };
     const exists = this.snapshot.ious.some((i) => i.id === normalized.id);
     this.snapshot = {
@@ -422,12 +436,16 @@ export class NisVoiceStore {
   }
 
   async updateReminder(updated: ReminderEntry): Promise<void> {
-    const exists = this.snapshot.reminders.some((r) => r.id === updated.id);
+    const stamped: ReminderEntry = {
+      ...updated,
+      updatedAt: updated.updatedAt ?? new Date().toISOString(),
+    };
+    const exists = this.snapshot.reminders.some((r) => r.id === stamped.id);
     this.snapshot = {
       ...this.snapshot,
       reminders: exists
-        ? this.snapshot.reminders.map((r) => (r.id === updated.id ? updated : r))
-        : [updated, ...this.snapshot.reminders],
+        ? this.snapshot.reminders.map((r) => (r.id === stamped.id ? stamped : r))
+        : [stamped, ...this.snapshot.reminders],
     };
     await this.emitAndPersist();
   }
@@ -501,10 +519,12 @@ export class NisVoiceStore {
     event: Omit<RecurringEvent, 'id' | 'createdAt'>,
     now: Date = new Date()
   ): Promise<RecurringEvent> {
+    const createdIso = now.toISOString();
     const created: RecurringEvent = {
       ...event,
       id: generateLocalId('rec'),
-      createdAt: now.toISOString(),
+      createdAt: createdIso,
+      updatedAt: createdIso,
     };
     this.snapshot = {
       ...this.snapshot,
@@ -1182,7 +1202,42 @@ export class NisVoiceStore {
   }): Promise<number> {
     const deletedSet = new Set(incoming.deletedIds ?? []);
 
-    const mergeList = <T extends { id: string }>(
+    const resolveItemTimestampMs = (item: {
+      updatedAt?: string;
+      settledAt?: string;
+      completedAt?: string;
+      createdAt?: string;
+      occurredAt?: string;
+    }): number => {
+      const fields = [
+        item.updatedAt,
+        item.settledAt,
+        item.completedAt,
+        item.createdAt,
+        item.occurredAt,
+      ];
+      let latest = 0;
+      for (const f of fields) {
+        if (typeof f === 'string') {
+          const parsed = Date.parse(f);
+          if (Number.isFinite(parsed) && parsed > latest) {
+            latest = parsed;
+          }
+        }
+      }
+      return latest;
+    };
+
+    const mergeList = <
+      T extends {
+        id: string;
+        updatedAt?: string;
+        settledAt?: string;
+        completedAt?: string;
+        createdAt?: string;
+        occurredAt?: string;
+      },
+    >(
       local: T[],
       remote: T[]
     ): T[] => {
@@ -1191,7 +1246,11 @@ export class NisVoiceStore {
         if (!deletedSet.has(item.id)) byId.set(item.id, item);
       }
       for (const item of remote) {
-        if (!deletedSet.has(item.id)) byId.set(item.id, item);
+        if (deletedSet.has(item.id)) continue;
+        const existing = byId.get(item.id);
+        if (!existing || resolveItemTimestampMs(item) > resolveItemTimestampMs(existing)) {
+          byId.set(item.id, item);
+        }
       }
       return Array.from(byId.values());
     };

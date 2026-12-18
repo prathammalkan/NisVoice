@@ -159,6 +159,7 @@ export interface ParseDropResult {
   rawText: string;
   clauses: string[];
   drafts: ParsedActionDraft[];
+  warnings?: string[];
 }
 
 export interface PersonBalanceSummary {

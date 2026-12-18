@@ -188,8 +188,9 @@ export function splitIntoClauses(rawText: string): string[] {
 
   const commaSplitChunks: string[] = [];
   for (const chunk of primaryChunks) {
+    // Preserve both Western (1,200) and Indian lakh/crore (1,00,000 / 12,34,567) number groupings
     const parts = chunk
-      .split(/\s*,\s*(?![\d]{3}\b)/)
+      .split(/\s*,\s*(?!\d{3}\b|(?:\d{2},)+\d{3}\b)/)
       .map((part) => part.trim())
       .filter(Boolean);
 
@@ -244,7 +245,27 @@ export function splitIntoClauses(rawText: string): string[] {
   return finalClauses;
 }
 
-export function extractMoneyAmount(clause: string): { amount: number | null; matchedText: string | null; isExplicitCurrency: boolean } {
+export interface ExtractedMoneyResult {
+  amount: number | null;
+  matchedText: string | null;
+  isExplicitCurrency: boolean;
+  rejectedNegative?: boolean;
+}
+
+export function extractMoneyAmount(clause: string): ExtractedMoneyResult {
+  // 0. Reject explicit negative monetary amounts rather than flipping them positive
+  const negativeMatch = clause.match(
+    /(?:^|[\s(])(?:₹|rs\.?|inr|\$|€|£)?\s*-\s*\d[\d,]*(?:\.\d{1,2})?(?!(?:day|days|week|weeks|month|months|year|years)\b)/i
+  );
+  if (negativeMatch) {
+    return {
+      amount: null,
+      matchedText: negativeMatch[0].trim(),
+      isExplicitCurrency: false,
+      rejectedNegative: true,
+    };
+  }
+
   // 1. Explicit currency prefixes/suffixes always win
   const explicitPatterns: RegExp[] = [
     /(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d{1,2})?)\s*([kl])?\b/i,
@@ -281,7 +302,7 @@ export function extractMoneyAmount(clause: string): { amount: number | null; mat
   const bareMatch = stripped.match(/\b(\d[\d,]*(?:\.\d{1,2})?)\b/);
   if (bareMatch) {
     const numeric = Number(bareMatch[1].replace(/,/g, ''));
-    if (Number.isFinite(numeric) && numeric > 0 && numeric < 10_000_000) {
+    if (Number.isFinite(numeric) && numeric > 0 && numeric < 100_000_000) {
       return {
         amount: roundMoney(numeric),
         matchedText: bareMatch[0],
@@ -313,6 +334,20 @@ export interface ParsedDateResult {
   dueAt: string;
   precision: DuePrecision;
   matched: boolean;
+  invalidDate?: string;
+}
+
+function isValidCalendarDate(
+  year: number,
+  monthZeroBased: number,
+  day: number
+): boolean {
+  const probe = new Date(year, monthZeroBased, day);
+  return (
+    probe.getFullYear() === year &&
+    probe.getMonth() === monthZeroBased &&
+    probe.getDate() === day
+  );
 }
 
 export function resolveDateTime(clause: string, now: Date): ParsedDateResult {
@@ -388,11 +423,26 @@ export function resolveDateTime(clause: string, now: Date): ParsedDateResult {
       const month = Number(dmy[2]) - 1;
       const year = dmy[3] ? (dmy[3].length === 2 ? 2000 + Number(dmy[3]) : Number(dmy[3])) : target.getFullYear();
       if (month >= 0 && month <= 11 && day >= 1 && day <= 31) {
+        if (!isValidCalendarDate(year, month, day)) {
+          return {
+            dueAt: target.toISOString(),
+            precision,
+            matched: false,
+            invalidDate: dmy[0],
+          };
+        }
         target.setFullYear(year, month, day);
         if (!dmy[3] && target.getTime() < now.getTime() - 86_400_000) {
           target.setFullYear(year + 1);
         }
         dateMatched = true;
+      } else {
+        return {
+          dueAt: target.toISOString(),
+          precision,
+          matched: false,
+          invalidDate: dmy[0],
+        };
       }
     }
   }
@@ -406,9 +456,18 @@ export function resolveDateTime(clause: string, now: Date): ParsedDateResult {
       const monthKey = (namedDate[2] ?? namedDate[3]).toLowerCase();
       const month = MONTHS[monthKey];
       if (month !== undefined && day >= 1 && day <= 31) {
+        const year = target.getFullYear();
+        if (!isValidCalendarDate(year, month, day)) {
+          return {
+            dueAt: target.toISOString(),
+            precision,
+            matched: false,
+            invalidDate: namedDate[0],
+          };
+        }
         target.setMonth(month, day);
         if (target.getTime() < now.getTime() - 86_400_000) {
-          target.setFullYear(target.getFullYear() + 1);
+          target.setFullYear(year + 1);
         }
         dateMatched = true;
       }
@@ -433,7 +492,7 @@ export function resolveDateTime(clause: string, now: Date): ParsedDateResult {
   }
 
   // Clock time ("6pm", "6:30 pm", "18:00", "at 10 am")
-  const clockMatch = clause.match(/\b(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i) ?? clause.match(/\b(?:at\s*)([01]?\d|2[0-3]):([0-5]\d)\b/i);
+  const clockMatch = clause.match(/\b(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i) ?? clause.match(/\b(?:at\s*)?([01]?\d|2[0-3]):([0-5]\d)\b/i);
   if (clockMatch) {
     let hours = Number(clockMatch[1]);
     const minutes = clockMatch[2] ? Number(clockMatch[2]) : 0;
@@ -497,8 +556,10 @@ function tryParseSplitDrafts(clause: string, amount: number): ParsedActionDraft[
   const withMatch = clause.match(/\bwith\s+(.+)$/i);
   if (!withMatch) return null;
 
+  const afterWithReasonMatch = withMatch[1].match(/\bfor\s+([^,]+?)(?=\s*(?:,|\band\b|\bvia\b|\bon\b|$))/i);
   const namesRaw = withMatch[1]
-    .replace(/\b(equally|for\s+.*|via\s+.*|on\s+.*)\b/gi, '')
+    .replace(/\bequally\b/gi, '')
+    .replace(/\b(?:for|via|on)\s+[^,]+?(?=\s*(?:,|\band\b|$))/gi, '')
     .trim();
 
   const people = namesRaw
@@ -512,21 +573,23 @@ function tryParseSplitDrafts(clause: string, amount: number): ParsedActionDraft[
   const totalParticipants = waysMatch ? Math.max(Number(waysMatch[1]), people.length + 1) : people.length + 1;
   const share = roundMoney(amount / totalParticipants);
 
-  // Extract clean note after amount before "with"
+  // Extract clean note after amount before "with", or fallback to "for <reason>" after "with"
   const notePart = clause
     .replace(/\bsplit\b/i, '')
     .replace(/\b\d+\s*ways?\b/gi, '')
     .replace(/\bwith\s+.+$/i, '')
     .replace(/(?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d{1,2})?\s*[kl]?(?:\/-|rupees?|bucks)?/gi, '')
+    .replace(/\bfor\s+/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
+  const resolvedNote = notePart || afterWithReasonMatch?.[1]?.trim() || 'Split expense';
 
   return people.map((person) => ({
     kind: 'iou' as const,
     person,
     direction: 'owed_to_me' as const,
     amount: share,
-    note: notePart || 'Split expense',
+    note: resolvedNote,
     confidence: 0.94,
     rawClause: clause,
   }));
@@ -565,7 +628,7 @@ function tryParseSingleIou(clause: string, amount: number): ParsedActionDraft | 
   if (!direction) {
     const theyBorrowed = clause.match(/^([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:borrowed|took)\b/i);
     const lentTo = clause.match(/\b(?:lent|loaned)\b.*?\bto\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i);
-    const paidFor = clause.match(/\b(?:paid|covered)\b.*?\bfor\s+([A-Z][a-zA-Z]+)\b/);
+    const paidFor = clause.match(/\b(?:[Pp]aid|[Cc]overed)\b.*?\bfor\s+([A-Z][a-zA-Z]+)\b/);
     const getFrom = clause.match(/\b(?:get|collect|receive)\b.*?\bfrom\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i);
     const giveTo = clause.match(/\b(?:need\s+to\s+(?:pay|give)|give|return)\b.*?\bto\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i);
 
@@ -576,8 +639,14 @@ function tryParseSingleIou(clause: string, amount: number): ParsedActionDraft | 
       person = cleanPersonName(lentTo[1]);
       direction = 'owed_to_me';
     } else if (paidFor) {
-      person = cleanPersonName(paidFor[1]);
-      direction = 'owed_to_me';
+      const candidate = cleanPersonName(paidFor[1]);
+      const isMerchantOrCategory = CATEGORY_RULES.some((rule) =>
+        rule.keywords.test(paidFor[1])
+      );
+      if (candidate && !isMerchantOrCategory) {
+        person = candidate;
+        direction = 'owed_to_me';
+      }
     } else if (getFrom) {
       person = cleanPersonName(getFrom[1]);
       direction = 'owed_to_me';
@@ -610,7 +679,7 @@ function cleanReminderTitle(clause: string, kind: ReminderKind): string {
   let title = clause
     .replace(/^(?:please\s+)?(?:remind\s+me\s+(?:to\s+)?|remember\s+(?:to\s+)?|don'?t\s+forget\s+(?:to\s+)?|todo\s*:?\s*|need\s+to\s+|have\s+to\s+)/i, '')
     .replace(/\b(?:at\s*)?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi, '')
-    .replace(/\b(?:at\s*)(?:[01]?\d|2[0-3]):[0-5]\d\b/gi, '')
+    .replace(/\b(?:at\s*)?(?:[01]?\d|2[0-3]):[0-5]\d\b/gi, '')
     .replace(/\b(?:day\s+after\s+tomorrow|tomorrow|tmrw|tmw|tonight|today|next\s+\w+day)\b/gi, '')
     .replace(/\b(?:on\s+)?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)\b/gi, '')
     .replace(/\bin\s+\d+\s*(?:mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)\b/gi, '')
@@ -640,7 +709,8 @@ function detectReminderKind(clause: string): ReminderKind | null {
   const isFutureOrReminderTrigger =
     /\b(?:remind\s+me|remember\s+to|don'?t\s+forget|todo|need\s+to|have\s+to|must|call|visit|submit|renew|cancel|checkup|appointment)\b/i.test(clause) ||
     /\b(?:due|expires?|ending|ends|tomorrow|tmrw|tmw|tonight|next\s+\w+|in\s+\d+\s*(?:min|hr|hour|day|week|month))\b/i.test(clause) ||
-    /\b(?:at\s*)?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(clause);
+    /\b(?:at\s*)?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(clause) ||
+    /\b(?:at\s*)?(?:[01]?\d|2[0-3]):[0-5]\d\b/i.test(clause);
 
   const isAlreadyPaid = /\b(?:paid|spent|bought|ordered|recharged|received|got)\b/i.test(clause);
 
@@ -695,6 +765,9 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
 
   const drafts: ParsedActionDraft[] = [];
   const money = extractMoneyAmount(trimmed);
+  if (money.rejectedNegative) {
+    return [];
+  }
 
   // 1. Multi-way split or single IOU takes priority when money + people cues exist
   if (money.amount !== null) {
@@ -727,6 +800,9 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
       rawClause: trimmed,
     });
     const dateInfo = resolveDateTime(trimmed, now);
+    if (dateInfo.invalidDate) {
+      return [];
+    }
     const remKind: ReminderKind = 'warranty_expiry';
     drafts.push({
       kind: 'reminder',
@@ -745,6 +821,9 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
   const reminderKind = detectReminderKind(trimmed);
   if (reminderKind) {
     const dateInfo = resolveDateTime(trimmed, now);
+    if (dateInfo.invalidDate) {
+      return [];
+    }
     return [
       {
         kind: 'reminder',
@@ -797,10 +876,30 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
 export function parseDropInput(rawText: string, now: Date = new Date()): ParseDropResult {
   const boundedRaw = rawText.slice(0, 4000);
   const clauses = splitIntoClauses(boundedRaw);
-  const drafts = clauses.flatMap((clause) => parseClause(clause, now));
+  const warnings: string[] = [];
+  const drafts: ParsedActionDraft[] = [];
+
+  for (const clause of clauses) {
+    const money = extractMoneyAmount(clause);
+    if (money.rejectedNegative) {
+      warnings.push(`Ignored negative amount (${money.matchedText ?? clause}) — enter positive amounts only.`);
+      continue;
+    }
+    const remKind = detectReminderKind(clause);
+    if (remKind) {
+      const dateInfo = resolveDateTime(clause, now);
+      if (dateInfo.invalidDate) {
+        warnings.push(`Invalid calendar date "${dateInfo.invalidDate}" in "${clause}".`);
+        continue;
+      }
+    }
+    drafts.push(...parseClause(clause, now));
+  }
+
   return {
     rawText: boundedRaw.trim(),
     clauses,
     drafts,
+    ...(warnings.length > 0 ? { warnings } : {}),
   };
 }

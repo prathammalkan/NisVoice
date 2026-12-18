@@ -158,3 +158,59 @@ test('NV-P08: preserves food phrases with "and" while splitting independent acti
   const multiAction = splitIntoClauses('Tea and snacks 65 cash and remind me call mom at 8pm');
   assert.equal(multiAction.length, 2);
 });
+
+test('NV-P09: AUD-004 handles Indian lakh commas, negatives, 24h time, split with reason, paid-for person, and invalid dates', () => {
+  // a) Indian lakh/crore grouping
+  const lakhRes = parseDropInput('Paid 1,00,000 rent via UPI', FIXED_NOW);
+  assert.equal(lakhRes.clauses.length, 1);
+  assert.equal(lakhRes.drafts.length, 1);
+  assert.equal(lakhRes.drafts[0].kind, 'spend');
+  if (lakhRes.drafts[0].kind === 'spend') {
+    assert.equal(lakhRes.drafts[0].amount, 100000);
+    assert.equal(lakhRes.drafts[0].paymentMode, 'upi');
+  }
+
+  // b) Negative amounts must not silently flip positive
+  const negRes = parseDropInput('Paid -200 dinner', FIXED_NOW);
+  assert.equal(negRes.drafts.length, 0);
+  assert.ok((negRes.warnings?.length ?? 0) >= 1);
+
+  // c) 24-hour clock without "at"
+  const timeRes = parseDropInput('Call mom 18:30 tomorrow', FIXED_NOW);
+  assert.equal(timeRes.drafts.length, 1);
+  assert.equal(timeRes.drafts[0].kind, 'reminder');
+  if (timeRes.drafts[0].kind === 'reminder') {
+    assert.equal(timeRes.drafts[0].duePrecision, 'exact_time');
+    assert.equal(timeRes.drafts[0].title, 'Call mom');
+    const due = new Date(timeRes.drafts[0].dueAt);
+    assert.equal(due.getHours(), 18);
+    assert.equal(due.getMinutes(), 30);
+  }
+
+  // d) Multi-person split preserving name after "for dinner, Riya"
+  const splitRes = parseDropInput('Split 1200 with Aman for dinner, Riya', FIXED_NOW);
+  assert.equal(splitRes.drafts.length, 2);
+  const people = splitRes.drafts.map((d) => (d.kind === 'iou' ? d.person : '')).sort();
+  assert.deepEqual(people, ['Aman', 'Riya']);
+  if (splitRes.drafts[0].kind === 'iou') {
+    assert.equal(splitRes.drafts[0].amount, 400);
+  }
+
+  // e) "Paid 500 for Aman" => owed_to_me IOU (while merchant spends stay spend)
+  const paidForAman = parseDropInput('Paid 500 for Aman', FIXED_NOW);
+  assert.equal(paidForAman.drafts.length, 1);
+  assert.equal(paidForAman.drafts[0].kind, 'iou');
+  if (paidForAman.drafts[0].kind === 'iou') {
+    assert.equal(paidForAman.drafts[0].direction, 'owed_to_me');
+    assert.equal(paidForAman.drafts[0].person, 'Aman');
+    assert.equal(paidForAman.drafts[0].amount, 500);
+  }
+  const paidForNetflix = parseDropInput('Paid 500 for Netflix', FIXED_NOW);
+  assert.equal(paidForNetflix.drafts[0].kind, 'spend');
+
+  // f) Invalid calendar date 31/02/2026 rejected instead of rolling to Mar 3
+  const invalidDateRes = parseDropInput('Remind me dentist on 31/02/2026', FIXED_NOW);
+  assert.equal(invalidDateRes.drafts.length, 0);
+  assert.ok((invalidDateRes.warnings?.length ?? 0) >= 1);
+  assert.match(invalidDateRes.warnings?.[0] ?? '', /31\/02\/2026/);
+});

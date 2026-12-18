@@ -508,6 +508,17 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           </p>
         )}
 
+        {localParsed.warnings && localParsed.warnings.length > 0 && (
+          <div
+            role="alert"
+            className="rounded-lg bg-amber-500/12 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-300 space-y-0.5"
+          >
+            {localParsed.warnings.map((warn, i) => (
+              <p key={i}>{warn}</p>
+            ))}
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
           <div className="flex items-center gap-2">
             <button

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { RotateCcw, Shield, X } from "lucide-react";
 import { BottomNav } from "@/components/nisvoice/BottomNav";
 import { CaptureTab } from "@/components/nisvoice/CaptureTab";
+import { NisVoiceErrorBoundary } from "@/components/nisvoice/NisVoiceErrorBoundary";
 import type { EditSheetTarget } from "@/components/nisvoice/EditEntrySheet";
 import {
   NisVoiceProvider,
@@ -198,8 +199,10 @@ function NisVoiceShell() {
 
 export function NisVoiceApp() {
   return (
-    <NisVoiceProvider>
-      <NisVoiceShell />
-    </NisVoiceProvider>
+    <NisVoiceErrorBoundary>
+      <NisVoiceProvider>
+        <NisVoiceShell />
+      </NisVoiceProvider>
+    </NisVoiceErrorBoundary>
   );
 }

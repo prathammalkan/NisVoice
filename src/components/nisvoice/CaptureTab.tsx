@@ -506,7 +506,10 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
         />
 
         {voiceError && (
-          <p className="rounded-lg bg-[#C81E1E]/10 px-2.5 py-1.5 text-[11px] font-medium text-[#C81E1E] dark:text-red-400">
+          <p
+            role="alert"
+            className="rounded-lg bg-[#C81E1E]/10 px-2.5 py-1.5 text-[11px] font-medium text-[#C81E1E] dark:text-red-400"
+          >
             {voiceError}
           </p>
         )}

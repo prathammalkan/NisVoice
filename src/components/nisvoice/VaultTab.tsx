@@ -770,7 +770,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                     </p>
                   ) : null}
                   {pinError && (
-                    <p className="text-[11px] font-medium text-[#C81E1E] dark:text-red-400">
+                    <p
+                      role="alert"
+                      className="text-[11px] font-medium text-[#C81E1E] dark:text-red-400"
+                    >
                       {pinError}
                     </p>
                   )}
@@ -881,7 +884,17 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
             )}
 
             {syncMessage && (
-              <p className="text-[11px] text-[#575F6B] dark:text-slate-300">
+              <p
+                role={
+                  /fail|error|unable|enter|could not|invalid|not configured|blocked|aborted/i.test(
+                    syncMessage
+                  )
+                    ? "alert"
+                    : "status"
+                }
+                aria-live="polite"
+                className="text-[11px] text-[#575F6B] dark:text-slate-300"
+              >
                 {syncMessage}
               </p>
             )}
@@ -1179,7 +1192,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
             )}
 
             {importError && (
-              <p className="text-[11px] font-medium text-[#C81E1E] dark:text-red-400">
+              <p
+                role="alert"
+                className="text-[11px] font-medium text-[#C81E1E] dark:text-red-400"
+              >
                 {importError}
               </p>
             )}

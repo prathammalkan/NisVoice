@@ -121,6 +121,7 @@ export type ParsedActionDraft =
       kind: 'spend';
       title: string;
       amount: number;
+      currency?: SupportedCurrency;
       direction: SpendDirection;
       category: SpendCategory;
       paymentMode: PaymentMode;
@@ -133,6 +134,7 @@ export type ParsedActionDraft =
       person: string;
       direction: IouDirection;
       amount: number;
+      currency?: SupportedCurrency;
       note: string;
       confidence: number;
       rawClause: string;

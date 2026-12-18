@@ -87,7 +87,7 @@ function draftBadgeMeta(
       badgeClass:
         "bg-[#15803D]/12 text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300",
       title: draft.title,
-      detail: `${draft.direction === "income" ? "+" : ""}${formatMoney(draft.amount, currency)} · ${draft.category} · ${draft.paymentMode.toUpperCase()}`,
+      detail: `${draft.direction === "income" ? "+" : ""}${formatMoney(draft.amount, draft.currency ?? currency)} · ${draft.category} · ${draft.paymentMode.toUpperCase()}`,
     };
   }
   if (draft.kind === "iou") {
@@ -96,7 +96,7 @@ function draftBadgeMeta(
       badgeClass:
         "bg-[#1648F5]/12 text-[#1648F5] dark:bg-[#4D78FF]/15 dark:text-[#7FA2FF]",
       title: `${draft.person} (${draft.direction === "owed_to_me" ? "owes you" : "you owe"})`,
-      detail: `${formatMoney(draft.amount, currency)}${draft.note ? ` · ${draft.note}` : ""}`,
+      detail: `${formatMoney(draft.amount, draft.currency ?? currency)}${draft.note ? ` · ${draft.note}` : ""}`,
     };
   }
   if (draft.kind === "reminder") {
@@ -280,7 +280,9 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
     setVoiceError(null);
     const res = await smartParseDropWithOptionalAi(
       clean,
-      snapshot.settings.geminiApiKey
+      snapshot.settings.geminiApiKey,
+      new Date(),
+      { currency: snapshot.settings.currency ?? "INR" }
     );
     setAiLoading(false);
     if (res.usedAi) {

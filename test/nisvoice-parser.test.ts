@@ -7,6 +7,7 @@ import {
   resolveDateTime,
   splitIntoClauses,
 } from '../src/lib/nisvoice/parser.ts';
+import { smartParseDropWithOptionalAi } from '../src/lib/nisvoice/ai-parser.ts';
 
 const FIXED_NOW = new Date('2026-12-16T10:00:00.000Z');
 
@@ -213,4 +214,54 @@ test('NV-P09: AUD-004 handles Indian lakh commas, negatives, 24h time, split wit
   assert.equal(invalidDateRes.drafts.length, 0);
   assert.ok((invalidDateRes.warnings?.length ?? 0) >= 1);
   assert.match(invalidDateRes.warnings?.[0] ?? '', /31\/02\/2026/);
+});
+
+test('NV-P10: AUD-015 respects dynamic USD currency, preserves yesterday spend occurredAt, and sets category enum in AI schema', async () => {
+  let capturedPrompt = '';
+  let capturedCategoryEnum: string[] | undefined;
+
+  const aiRes = await smartParseDropWithOptionalAi(
+    'Paid $24.50 lunch yesterday',
+    'AIzaSyDummyKeyForUnitTest1234',
+    FIXED_NOW,
+    {
+      currency: 'USD',
+      createInteraction: async (params) => {
+        capturedPrompt = params.system_instruction;
+        const schemaProps = (
+          params.response_format.schema.properties as {
+            actions: { items: { properties: { category: { enum?: string[] } } } };
+          }
+        ).actions.items.properties;
+        capturedCategoryEnum = schemaProps.category.enum;
+        return {
+          output_text: JSON.stringify({
+            actions: [
+              {
+                kind: 'spend',
+                title: 'Lunch',
+                amount: 24.5,
+                currency: 'USD',
+                direction: 'expense',
+                category: 'Food & Dining',
+                paymentMode: 'card',
+                occurredAt: '2026-12-15T12:00:00.000Z',
+                rawClause: 'Paid $24.50 lunch yesterday',
+              },
+            ],
+          }),
+        };
+      },
+    }
+  );
+
+  assert.equal(aiRes.usedAi, true);
+  assert.match(capturedPrompt, /USD/);
+  assert.equal(capturedPrompt.includes('INR (rupees)'), false);
+  assert.ok(Array.isArray(capturedCategoryEnum) && capturedCategoryEnum.includes('Food & Dining'));
+  assert.equal(aiRes.result.drafts[0].kind, 'spend');
+  if (aiRes.result.drafts[0].kind === 'spend') {
+    assert.equal(aiRes.result.drafts[0].currency, 'USD');
+    assert.equal(aiRes.result.drafts[0].occurredAt, '2026-12-15T12:00:00.000Z');
+  }
 });

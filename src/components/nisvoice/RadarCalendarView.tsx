@@ -281,7 +281,10 @@ export function RadarCalendarView({
               Agenda · {selectedDay} {monthLabel.split(" ")[0]}
             </p>
             <p className="text-[12px] font-medium text-[#111315] dark:text-[#F3F4F6]">
-              {selectedDayReminders.length + selectedDayRecurring.length} item(s)
+              {(() => {
+                const count = selectedDayReminders.length + selectedDayRecurring.length;
+                return `${count} ${count === 1 ? "item" : "items"}`;
+              })()}
             </p>
           </div>
           <button

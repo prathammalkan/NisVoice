@@ -172,7 +172,7 @@ export function DeleteAccountClient() {
                   type="button"
                   disabled={working}
                   onClick={() => void handleSelfDelete()}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#C81E1E] px-4 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#C81E1E] px-4 py-2 text-[12px] font-semibold text-white disabled:opacity-65 disabled:cursor-not-allowed"
                 >
                   <AlertTriangle className="h-3.5 w-3.5" />
                   {working ? "Deleting..." : "Confirm Permanent Cloud Deletion"}
@@ -202,7 +202,7 @@ export function DeleteAccountClient() {
             type="button"
             disabled={working}
             onClick={() => void handleGoogleSignIn()}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[13px] font-semibold text-white disabled:opacity-50"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[13px] font-semibold text-white disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:cursor-not-allowed"
           >
             <LogIn className="h-4 w-4" />
             Sign in with Google to Delete Cloud Account

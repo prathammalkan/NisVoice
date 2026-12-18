@@ -282,48 +282,67 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
             {/* Responsive 7-Day Chart */}
             <div className="mt-3 h-[118px] w-full min-w-0">
               {mounted ? (
-                <ResponsiveContainer width="100%" height={116}>
-                  <BarChart
-                    data={sevenDayMetrics}
-                    margin={{ top: 8, right: 4, left: 4, bottom: 0 }}
-                  >
-                    <XAxis
-                      dataKey="day"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fontSize: 10, fill: "#575F6B" }}
-                    />
-                    <Tooltip
-                      cursor={{ fill: "rgba(22, 72, 245, 0.08)" }}
-                      contentStyle={{
-                        backgroundColor: "#111315",
-                        border: "none",
-                        borderRadius: "10px",
-                        fontSize: "11px",
-                        color: "#FFFFFF",
-                        padding: "6px 10px",
-                      }}
-                      formatter={(val) => [formatMoney(Number(val ?? 0), displayCurrency), "Spent"]}
-                    />
-                    <Bar
-                      dataKey="amount"
-                      radius={[6, 6, 2, 2]}
-                      isAnimationActive={false}
+                sevenDayMetrics.some((pt) => pt.amount > 0) ? (
+                  <ResponsiveContainer width="100%" height={116}>
+                    <BarChart
+                      data={sevenDayMetrics}
+                      margin={{ top: 8, right: 4, left: 4, bottom: 0 }}
                     >
-                      {sevenDayMetrics.map((pt) => {
-                        const isSelected = activeDayPoint?.dateISO === pt.dateISO;
-                        return (
-                          <Cell
-                            key={pt.dateISO}
-                            cursor="pointer"
-                            onClick={() => setSelectedDayIso(pt.dateISO)}
-                            fill={isSelected ? "#1648F5" : "#9BB3FA"}
-                          />
-                        );
-                      })}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+                      <XAxis
+                        dataKey="day"
+                        axisLine={{ stroke: "#D1D5DB" }}
+                        tickLine={false}
+                        tick={{ fontSize: 10, fill: "#575F6B" }}
+                      />
+                      <Tooltip
+                        cursor={{ fill: "rgba(22, 72, 245, 0.08)" }}
+                        contentStyle={{
+                          backgroundColor: "#111315",
+                          border: "none",
+                          borderRadius: "10px",
+                          fontSize: "11px",
+                          color: "#FFFFFF",
+                          padding: "6px 10px",
+                        }}
+                        formatter={(val) => [formatMoney(Number(val ?? 0), displayCurrency), "Spent"]}
+                      />
+                      <Bar
+                        dataKey="amount"
+                        radius={[6, 6, 2, 2]}
+                        isAnimationActive={false}
+                      >
+                        {sevenDayMetrics.map((pt) => {
+                          const isSelected = activeDayPoint?.dateISO === pt.dateISO;
+                          return (
+                            <Cell
+                              key={pt.dateISO}
+                              cursor="pointer"
+                              onClick={() => setSelectedDayIso(pt.dateISO)}
+                              fill={isSelected ? "#1648F5" : "#9BB3FA"}
+                            />
+                          );
+                        })}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div
+                    data-testid="seven-day-empty-baseline"
+                    className="flex h-[116px] flex-col justify-between pt-3 pb-1"
+                  >
+                    <p className="my-auto text-center text-[11px] font-medium text-[#575F6B] dark:text-slate-400">
+                      0 logged across the last 7 days
+                    </p>
+                    <div>
+                      <div className="h-[2px] w-full rounded-full bg-[#E4E6EB] dark:bg-white/10" />
+                      <div className="mt-1.5 grid grid-cols-7 text-center text-[10px] font-medium text-[#575F6B] dark:text-slate-400">
+                        {sevenDayMetrics.map((pt) => (
+                          <span key={pt.dateISO}>{pt.day}</span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )
               ) : (
                 <div className="h-full w-full rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11]" />
               )}

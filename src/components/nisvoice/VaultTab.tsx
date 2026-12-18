@@ -476,7 +476,9 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                         {note.content}
                       </p>
                       {note.pinned && (
-                        <Pin className="h-3.5 w-3.5 shrink-0 text-[#1648F5] dark:text-[#4D78FF]" />
+                        <span className="shrink-0 rounded-full bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 px-2 py-0.5 text-[10px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]">
+                          Pinned
+                        </span>
                       )}
                     </div>
 
@@ -516,6 +518,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                         <button
                           type="button"
                           aria-label={note.pinned ? "Unpin note" : "Pin note"}
+                          aria-pressed={note.pinned}
                           onClick={() => void togglePinNote(note.id)}
                           className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg ${
                             note.pinned

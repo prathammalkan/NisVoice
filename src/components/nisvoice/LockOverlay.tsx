@@ -225,7 +225,7 @@ export function LockOverlay() {
                 type="button"
                 disabled={lockedOut || checking}
                 onClick={() => handleDigit(digit)}
-                className="font-mono-num flex h-14 [@media(max-height:500px)]:h-11 items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[22px] [@media(max-height:500px)]:text-[18px] font-semibold text-[#111315] dark:text-[#F3F4F6] shadow-xs active:scale-95 active:bg-[#EBEEF3] dark:active:bg-white/10 disabled:opacity-45 transition"
+                className="font-mono-num flex h-14 [@media(max-height:500px)]:h-11 items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[22px] [@media(max-height:500px)]:text-[18px] font-semibold text-[#111315] dark:text-[#F3F4F6] shadow-xs active:scale-95 active:bg-[#EBEEF3] dark:active:bg-white/10 disabled:opacity-65 disabled:cursor-not-allowed transition"
               >
                 {digit}
               </button>
@@ -266,7 +266,7 @@ export function LockOverlay() {
               disabled={lockedOut || checking || pin.length === 0}
               onClick={handleBackspace}
               aria-label="Delete digit"
-              className="flex h-14 [@media(max-height:500px)]:h-11 items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] active:scale-95 disabled:opacity-40 transition"
+              className="flex h-14 [@media(max-height:500px)]:h-11 items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] active:scale-95 disabled:opacity-65 disabled:cursor-not-allowed transition"
             >
               <Delete className="h-5 w-5" />
             </button>
@@ -279,7 +279,7 @@ export function LockOverlay() {
             data-testid="unlock-submit-btn"
             disabled={pin.length < 4 || lockedOut || checking || wiping}
             onClick={() => void handleSubmit()}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[#111315] dark:bg-[#2554EB] py-3.5 [@media(max-height:500px)]:py-2.5 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-40 transition"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[#111315] dark:bg-[#2554EB] py-3.5 [@media(max-height:500px)]:py-2.5 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:shadow-none disabled:cursor-not-allowed transition"
           >
             <Lock className="h-4 w-4" />
             {checking ? "Decrypting Vault…" : "Unlock"}
@@ -361,7 +361,7 @@ export function LockOverlay() {
                       setWiping(false);
                     }
                   }}
-                  className="min-h-[44px] flex-1 rounded-xl bg-[#C81E1E] px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
+                  className="min-h-[44px] flex-1 rounded-xl bg-[#C81E1E] px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-65 disabled:cursor-not-allowed"
                 >
                   {wiping ? "Erasing…" : "Confirm Wipe"}
                 </button>

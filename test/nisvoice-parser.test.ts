@@ -348,3 +348,26 @@ test('NV-P13: VER-002 retains >3-word comma segments and multi-word names in spl
   assert.equal(splitPlusNote.drafts.length, 3);
   assert.equal(splitPlusNote.drafts[2]?.kind, 'note');
 });
+
+test('NV-P14: VER-003 resolves 24:00 boundary time as next midnight and preserves 00:00 handling', () => {
+  const cutoff = parseDropInput('Midnight cutoff 24:00', FIXED_NOW);
+  assert.equal(cutoff.drafts.length, 1);
+  assert.equal(cutoff.drafts[0]?.kind, 'reminder');
+  if (cutoff.drafts[0]?.kind === 'reminder') {
+    assert.equal(cutoff.drafts[0].duePrecision, 'exact_time');
+    assert.equal(cutoff.drafts[0].title, 'Midnight cutoff');
+    const due = new Date(cutoff.drafts[0].dueAt);
+    assert.equal(due.getHours(), 0);
+    assert.equal(due.getMinutes(), 0);
+    assert.ok(due.getTime() > FIXED_NOW.getTime());
+  }
+
+  const zeroZero = parseDropInput('Backup script 00:00', FIXED_NOW);
+  assert.equal(zeroZero.drafts[0]?.kind, 'reminder');
+  if (zeroZero.drafts[0]?.kind === 'reminder') {
+    assert.equal(zeroZero.drafts[0].duePrecision, 'exact_time');
+    const due = new Date(zeroZero.drafts[0].dueAt);
+    assert.equal(due.getHours(), 0);
+    assert.equal(due.getMinutes(), 0);
+  }
+});

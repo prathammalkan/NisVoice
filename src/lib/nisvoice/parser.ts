@@ -502,15 +502,20 @@ export function resolveDateTime(clause: string, now: Date): ParsedDateResult {
     }
   }
 
-  // Clock time ("6pm", "6:30 pm", "18:00", "at 10 am")
-  const clockMatch = clause.match(/\b(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i) ?? clause.match(/\b(?:at\s*)?([01]?\d|2[0-3]):([0-5]\d)\b/i);
+  // Clock time ("6pm", "6:30 pm", "18:00", "24:00", "at 10 am")
+  const clockMatch =
+    clause.match(/\b(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i) ??
+    clause.match(/\b(?:at\s*)?(24(?=:00)|[01]?\d|2[0-3]):([0-5]\d)\b/i);
   if (clockMatch) {
     let hours = Number(clockMatch[1]);
     const minutes = clockMatch[2] ? Number(clockMatch[2]) : 0;
     const meridiem = clockMatch[3]?.toLowerCase();
     if (meridiem === 'pm' && hours < 12) hours += 12;
     if (meridiem === 'am' && hours === 12) hours = 0;
-    if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
+    if (
+      (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) ||
+      (hours === 24 && minutes === 0)
+    ) {
       target.setHours(hours, minutes, 0, 0);
       timeMatched = true;
       precision = 'exact_time';
@@ -690,7 +695,7 @@ function cleanReminderTitle(clause: string, kind: ReminderKind): string {
   let title = clause
     .replace(/^(?:please\s+)?(?:remind\s+me\s+(?:to\s+)?|remember\s+(?:to\s+)?|don'?t\s+forget\s+(?:to\s+)?|todo\s*:?\s*|need\s+to\s+|have\s+to\s+)/i, '')
     .replace(/\b(?:at\s*)?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi, '')
-    .replace(/\b(?:at\s*)?(?:[01]?\d|2[0-3]):[0-5]\d\b/gi, '')
+    .replace(/\b(?:at\s*)?(?:24:00|(?:[01]?\d|2[0-3]):[0-5]\d)\b/gi, '')
     .replace(/\b(?:day\s+after\s+tomorrow|tomorrow|tmrw|tmw|tonight|today)\b/gi, '')
     .replace(/\b(?:(?:on|this|next)\s+)?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)\b/gi, '')
     .replace(/\bin\s+\d+\s*(?:mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)\b/gi, '')
@@ -721,7 +726,7 @@ function detectReminderKind(clause: string): ReminderKind | null {
     /\b(?:remind\s+me|remember\s+to|don'?t\s+forget|todo|need\s+to|have\s+to|must|call|visit|submit|renew|cancel|checkup|appointment)\b/i.test(clause) ||
     /\b(?:due|expires?|ending|ends|tomorrow|tmrw|tmw|tonight|next\s+\w+|in\s+\d+\s*(?:min|hr|hour|day|week|month))\b/i.test(clause) ||
     /\b(?:at\s*)?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(clause) ||
-    /\b(?:at\s*)?(?:[01]?\d|2[0-3]):[0-5]\d\b/i.test(clause);
+    /\b(?:at\s*)?(?:24:00|(?:[01]?\d|2[0-3]):[0-5]\d)\b/i.test(clause);
 
   const isAlreadyPaid = /\b(?:paid|spent|bought|ordered|recharged|received|got)\b/i.test(clause);
 

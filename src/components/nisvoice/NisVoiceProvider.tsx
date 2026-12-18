@@ -100,6 +100,12 @@ interface NisVoiceContextValue {
     groupId: string,
     expense: Omit<GroupExpenseEntry, "id">
   ) => Promise<void>;
+  updateGroupExpense: (
+    groupId: string,
+    expense: GroupExpenseEntry
+  ) => Promise<void>;
+  deleteGroupExpense: (groupId: string, expenseId: string) => Promise<void>;
+  deleteTripGroup: (groupId: string) => Promise<void>;
   toggleGroupSettlementPath: (
     groupId: string,
     pathKey: string
@@ -804,6 +810,59 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     [showToast, store]
   );
 
+  const updateGroupExpense = useCallback(
+    async (groupId: string, expense: GroupExpenseEntry) => {
+      await store.updateGroupExpense(groupId, expense);
+      void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
+      showToast("Group expense updated");
+    },
+    [showToast, store]
+  );
+
+  const deleteGroupExpense = useCallback(
+    async (groupId: string, expenseId: string) => {
+      const prevGroup = store
+        .getSnapshot()
+        .tripGroups?.find((g) => g.id === groupId);
+      if (!prevGroup) return;
+      const prevExpenses = prevGroup.expenses.map((ex) => ({ ...ex }));
+      const prevSettled = [...(prevGroup.settledPathKeys ?? [])];
+      await store.deleteGroupExpense(groupId, expenseId);
+      void hapticMedium(store.getSnapshot().settings.hapticsEnabled);
+      showToast("Group expense deleted", {
+        run: async () => {
+          await store.restoreGroupExpenses(groupId, prevExpenses, prevSettled);
+          void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
+          showToast("Restored group expense");
+        },
+      });
+    },
+    [showToast, store]
+  );
+
+  const deleteTripGroup = useCallback(
+    async (groupId: string) => {
+      const groups = store.getSnapshot().tripGroups ?? [];
+      const idx = groups.findIndex((g) => g.id === groupId);
+      if (idx < 0) return;
+      const groupCopy = {
+        ...groups[idx],
+        expenses: groups[idx].expenses.map((ex) => ({ ...ex })),
+        settledPathKeys: [...(groups[idx].settledPathKeys ?? [])],
+      };
+      await store.deleteTripGroup(groupId);
+      void hapticMedium(store.getSnapshot().settings.hapticsEnabled);
+      showToast(`Deleted group ${groupCopy.name}`, {
+        run: async () => {
+          await store.restoreTripGroup(groupCopy, idx);
+          void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
+          showToast(`Restored group ${groupCopy.name}`);
+        },
+      });
+    },
+    [showToast, store]
+  );
+
   const toggleGroupSettlementPath = useCallback(
     async (groupId: string, pathKey: string) => {
       const prevGroup = store
@@ -1340,6 +1399,9 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       updateNote,
       createTripGroup,
       addGroupExpense,
+      updateGroupExpense,
+      deleteGroupExpense,
+      deleteTripGroup,
       toggleGroupSettlementPath,
       addRecurringEvent,
       deleteRecurringEvent,
@@ -1391,6 +1453,9 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       updateNote,
       createTripGroup,
       addGroupExpense,
+      updateGroupExpense,
+      deleteGroupExpense,
+      deleteTripGroup,
       toggleGroupSettlementPath,
       addRecurringEvent,
       deleteRecurringEvent,

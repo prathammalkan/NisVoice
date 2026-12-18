@@ -1,25 +1,256 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ArrowRight, Check, Plus, Users, X } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Edit3, Plus, Trash2, Users, X } from "lucide-react";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import { formatMoney, simplifyGroupDebts } from "@/lib/nisvoice/ledger-math";
+import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 import {
   CURRENCY_META,
   SPEND_CATEGORIES,
+  type GroupExpenseEntry,
   type SpendCategory,
+  type SupportedCurrency,
 } from "@/lib/nisvoice/types";
+
+function EditGroupExpenseModal({
+  groupId,
+  members,
+  groupCurrency,
+  expense,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  groupId: string;
+  members: string[];
+  groupCurrency: SupportedCurrency;
+  expense: GroupExpenseEntry;
+  onClose: () => void;
+  onSave: (groupId: string, updated: GroupExpenseEntry) => Promise<void>;
+  onDelete: (groupId: string, expenseId: string) => Promise<void>;
+}) {
+  const [title, setTitle] = useState(expense.title);
+  const [amount, setAmount] = useState(String(expense.amount));
+  const [paidBy, setPaidBy] = useState(
+    members.includes(expense.paidBy) ? expense.paidBy : members[0] ?? expense.paidBy
+  );
+  const [category, setCategory] = useState<SpendCategory>(expense.category);
+  const [dateLabel, setDateLabel] = useState(expense.dateLabel);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dialogRef = useModalA11y<HTMLDivElement>(true, onClose);
+  const curSymbol = CURRENCY_META[groupCurrency]?.symbol.trim() ?? "₹";
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const cleanTitle = title.trim();
+    const parsedAmt = Number(amount);
+    if (!cleanTitle) {
+      setError("Expense title cannot be empty.");
+      return;
+    }
+    if (!Number.isFinite(parsedAmt) || parsedAmt < 0.01) {
+      setError("Enter an amount of at least 0.01.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave(groupId, {
+        ...expense,
+        title: cleanTitle,
+        amount: Math.round(parsedAmt * 100) / 100,
+        paidBy,
+        category,
+        dateLabel: dateLabel.trim() || expense.dateLabel,
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit group expense"
+      data-testid="edit-group-expense-sheet"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-3xl sm:rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-2xl overflow-hidden safe-bottom"
+      >
+        <div className="shrink-0 flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/10 px-5 py-4">
+          <h2 className="font-display text-[17px] font-bold tracking-[-0.01em]">
+            Edit Group Expense
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close group expense editor"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={(e) => void handleSave(e)} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-3">
+            <div>
+              <label htmlFor="nv-ge-title" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
+                Title
+              </label>
+              <input
+                id="nv-ge-title"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="nv-ge-amount" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
+                  Amount ({curSymbol})
+                </label>
+                <input
+                  id="nv-ge-amount"
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="font-mono-num min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px]"
+                />
+              </div>
+              <div>
+                <label htmlFor="nv-ge-date" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
+                  Date Label
+                </label>
+                <input
+                  id="nv-ge-date"
+                  type="text"
+                  value={dateLabel}
+                  onChange={(e) => setDateLabel(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[13px]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="nv-ge-paidby" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
+                  Paid By
+                </label>
+                <select
+                  id="nv-ge-paidby"
+                  value={paidBy}
+                  onChange={(e) => setPaidBy(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px]"
+                >
+                  {members.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="nv-ge-cat" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
+                  Category
+                </label>
+                <select
+                  id="nv-ge-cat"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as SpendCategory)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px]"
+                >
+                  {SPEND_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {error && (
+              <div role="alert" className="flex items-center gap-2 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/10 px-3 py-2 text-[12px] font-medium text-[#C81E1E] dark:text-red-400">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="shrink-0 space-y-2 border-t border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-5 py-2.5">
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={saving}
+                className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2.5 text-[13px] font-semibold text-[#575F6B] dark:text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] py-2.5 text-[13px] font-semibold text-white"
+              >
+                <Check className="h-4 w-4" />
+                Save Changes
+              </button>
+            </div>
+            <button
+              type="button"
+              data-testid="edit-delete-group-expense-btn"
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true);
+                try {
+                  await onDelete(groupId, expense.id);
+                  onClose();
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/5 py-2 text-[12px] font-semibold text-[#C81E1E] dark:text-red-400 hover:bg-[#C81E1E]/10"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Expense
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
 
 export function GroupSplitsView() {
   const {
     snapshot,
     createTripGroup,
     addGroupExpense,
+    updateGroupExpense,
+    deleteGroupExpense,
+    deleteTripGroup,
     toggleGroupSettlementPath,
   } = useNisVoice();
 
   const groups = useMemo(() => snapshot.tripGroups ?? [], [snapshot.tripGroups]);
   const [selectedGroupId, setSelectedGroupId] = useState<string>("");
+  const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<string | null>(null);
+  const [editingExpense, setEditingExpense] = useState<{
+    groupId: string;
+    expense: GroupExpenseEntry;
+  } | null>(null);
   const [visibleLedgerCount, setVisibleLedgerCount] = useState(35);
   const [showNewGroupForm, setShowNewGroupForm] = useState(false);
   const [showAddExpenseForm, setShowAddExpenseForm] = useState(false);
@@ -192,8 +423,8 @@ export function GroupSplitsView() {
       ) : (
         <>
           <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow">
-            <div className="flex items-start justify-between gap-2">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <h3 className="font-display text-[16px] font-bold tracking-[-0.01em] text-[#111315] dark:text-[#F3F4F6]">
                   {activeGroup.name}
                 </h3>
@@ -201,15 +432,58 @@ export function GroupSplitsView() {
                   {activeGroup.dateRange} · {groupCurrency} · {activeGroup.members.join(", ")}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowAddExpenseForm((v) => !v)}
-                className="min-h-[44px] shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white active:scale-95"
-              >
-                <Plus className="h-3.5 w-3.5 shrink-0" />
-                Add Expense
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  aria-label={`Delete group ${activeGroup.name}`}
+                  onClick={() =>
+                    setConfirmDeleteGroupId((prev) =>
+                      prev === activeGroup.id ? null : activeGroup.id
+                    )
+                  }
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAddExpenseForm((v) => !v)}
+                  className="min-h-[44px] shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white active:scale-95"
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
+                  Add Expense
+                </button>
+              </div>
             </div>
+
+            {confirmDeleteGroupId === activeGroup.id && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/10 px-3 py-2.5">
+                <p className="text-[12px] font-medium text-[#111315] dark:text-[#F3F4F6]">
+                  Delete &ldquo;{activeGroup.name}&rdquo; ({activeGroup.expenses.length} expenses)?
+                </p>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteGroupId(null)}
+                    className="min-h-[44px] rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-1.5 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const targetId = activeGroup.id;
+                      setConfirmDeleteGroupId(null);
+                      if (selectedGroupId === targetId) setSelectedGroupId("");
+                      await deleteTripGroup(targetId);
+                    }}
+                    className="min-h-[44px] rounded-lg border border-transparent bg-[#C81E1E] px-3 py-1.5 text-[11px] font-semibold text-white"
+                  >
+                    Confirm Delete Group
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="mt-3.5 grid grid-cols-2 gap-2.5">
               <div className="rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-3">
@@ -339,7 +613,7 @@ export function GroupSplitsView() {
                           className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-[11px] font-semibold ${
                             isPaid
                               ? "border border-[#15803D]/30 bg-[#15803D]/12 text-[#116932] dark:border-emerald-400/30 dark:bg-emerald-500/20 dark:text-emerald-300"
-                              : "bg-[#111315] dark:bg-[#2554EB] text-white"
+                              : "border border-transparent bg-[#111315] dark:bg-[#2554EB] text-white"
                           }`}
                         >
                           {isPaid && <Check className="h-3 w-3" />}
@@ -368,7 +642,7 @@ export function GroupSplitsView() {
                     key={ex.id}
                     className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-semibold text-[#111315] dark:text-[#F3F4F6]">
                         {ex.title}
                       </p>
@@ -376,9 +650,21 @@ export function GroupSplitsView() {
                         Paid by {ex.paidBy} · {ex.participants.length} way · {ex.dateLabel}
                       </p>
                     </div>
-                    <span className="font-mono-num shrink-0 text-[13px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-                      {formatMoney(ex.amount, groupCurrency)}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-mono-num text-[13px] font-bold text-[#111315] dark:text-[#F3F4F6]">
+                        {formatMoney(ex.amount, groupCurrency)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Edit ${ex.title}`}
+                        onClick={() =>
+                          setEditingExpense({ groupId: activeGroup.id, expense: ex })
+                        }
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
                 {activeGroup.expenses.length > visibleLedgerCount && (
@@ -397,6 +683,27 @@ export function GroupSplitsView() {
             )}
           </div>
         </>
+      )}
+
+      {editingExpense && (
+        <EditGroupExpenseModal
+          key={editingExpense.expense.id}
+          groupId={editingExpense.groupId}
+          members={
+            groups.find((g) => g.id === editingExpense.groupId)?.members ?? [
+              editingExpense.expense.paidBy,
+            ]
+          }
+          groupCurrency={
+            groups.find((g) => g.id === editingExpense.groupId)?.currency ??
+            snapshot.settings.currency ??
+            "INR"
+          }
+          expense={editingExpense.expense}
+          onClose={() => setEditingExpense(null)}
+          onSave={updateGroupExpense}
+          onDelete={deleteGroupExpense}
+        />
       )}
     </div>
   );

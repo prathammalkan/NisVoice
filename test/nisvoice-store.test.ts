@@ -415,3 +415,41 @@ test('NV-S14: FINAL-04 updates saved Vault note content and tags across reload',
   assert.deepEqual(reloaded.notes[0].tags, ['home', 'security']);
   assert.equal(reloaded.notes[0].pinned, true);
 });
+
+test('NV-S15: FINAL-05 updates/deletes group expenses with debt recompute and deletes/restores trip groups', async () => {
+  const store = new NisVoiceStore(new MemoryStorageDriver());
+  await store.hydrate();
+
+  const grp = await store.createTripGroup('Coorg', 'Dec 18-20', ['You', 'Aman']);
+  await store.addGroupExpense(grp.id, {
+    title: 'Villa',
+    paidBy: 'You',
+    amount: 2000,
+    participants: ['You', 'Aman'],
+    dateLabel: '18 Dec',
+    category: 'Travel',
+  });
+  await store.toggleGroupSettlementPath(grp.id, 'Aman->You');
+
+  const added = store.getSnapshot().tripGroups[0].expenses[0];
+  await store.updateGroupExpense(grp.id, { ...added, amount: 3000 });
+  const afterUpdate = store.getSnapshot().tripGroups[0];
+  assert.equal(afterUpdate.expenses[0].amount, 3000);
+  // Changing the expense amount invalidates stale Paid path
+  assert.equal(afterUpdate.settledPathKeys?.includes('Aman->You'), false);
+
+  await store.deleteGroupExpense(grp.id, added.id);
+  assert.equal(store.getSnapshot().tripGroups[0].expenses.length, 0);
+
+  await store.restoreGroupExpenses(grp.id, [added], ['Aman->You']);
+  assert.equal(store.getSnapshot().tripGroups[0].expenses[0].amount, 2000);
+  assert.deepEqual(store.getSnapshot().tripGroups[0].settledPathKeys, ['Aman->You']);
+
+  await store.deleteTripGroup(grp.id);
+  assert.equal(store.getSnapshot().tripGroups.length, 0);
+  assert.ok(store.getSnapshot().deletedItemIds?.includes(grp.id));
+
+  await store.restoreTripGroup(afterUpdate, 0);
+  assert.equal(store.getSnapshot().tripGroups.length, 1);
+  assert.equal(store.getSnapshot().deletedItemIds?.includes(grp.id), false);
+});

@@ -355,4 +355,49 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("nav-tab-vault").click();
     await expect(page.getByText("Locker code 3344 updated")).toBeVisible();
   });
+
+  test("Group expenses can be edited/deleted with recomputed debt and trip groups require delete confirmation (FINAL-05)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByTestId("nav-tab-money").click();
+    await page.getByRole("button", { name: /Trip Groups/i }).click();
+
+    await page.getByRole("button", { name: /New Group/i }).click();
+    await page.getByLabel("Group name").fill("Coorg");
+    await page.getByLabel("Group members").fill("You, Aman");
+    await page.getByRole("button", { name: "Create Group Ledger" }).click();
+
+    await page.getByRole("button", { name: /Add Expense/i }).click();
+    await page.getByLabel("Expense title").fill("Villa");
+    await page.getByLabel("Expense amount").fill("1000");
+    await page.getByRole("button", { name: /Save Group Expense/i }).click();
+    await expect(page.getByText("₹500").first()).toBeVisible();
+
+    // Edit expense amount and verify debt transfer updates
+    await page.getByRole("button", { name: "Edit Villa" }).click();
+    await expect(page.getByTestId("edit-group-expense-sheet")).toBeVisible();
+    await page.getByLabel(/Amount/i).fill("2000");
+    await page.getByRole("button", { name: "Save Changes" }).click();
+    await expect(page.getByText("₹2,000").first()).toBeVisible();
+    await expect(page.getByText("₹1,000").first()).toBeVisible();
+
+    // Delete expense from modal & test 5s Undo
+    await page.getByRole("button", { name: "Edit Villa" }).click();
+    await page.getByTestId("edit-delete-group-expense-btn").click();
+    await expect(page.getByText("Everyone in Coorg is balanced.")).toBeVisible();
+    await page.getByTestId("toast-undo-btn").click();
+    await expect(page.getByText("₹1,000").first()).toBeVisible();
+
+    // Delete Trip Group requires confirmation prompt
+    await page.getByRole("button", { name: "Delete group Coorg" }).click();
+    await expect(page.getByText(/Delete “Coorg”/i)).toBeVisible();
+    await page.getByRole("button", { name: "Confirm Delete Group" }).click();
+    await expect(page.getByText("No trip or group ledgers yet")).toBeVisible();
+
+    await page.reload();
+    await page.getByTestId("nav-tab-money").click();
+    await page.getByRole("button", { name: /Trip Groups/i }).click();
+    await expect(page.getByText("No trip or group ledgers yet")).toBeVisible();
+  });
 });

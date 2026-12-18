@@ -545,20 +545,16 @@ export class NisVoiceStore {
     return group;
   }
 
-  async addGroupExpense(
+  private async updateGroupExpenses(
     groupId: string,
-    expense: Omit<GroupExpenseEntry, 'id'>
+    buildNextExpenses: (expenses: GroupExpenseEntry[]) => GroupExpenseEntry[]
   ): Promise<void> {
-    const entry: GroupExpenseEntry = {
-      ...expense,
-      id: generateLocalId('ge'),
-    };
     const nowIso = new Date().toISOString();
     this.snapshot = {
       ...this.snapshot,
       tripGroups: (this.snapshot.tripGroups ?? []).map((g) => {
         if (g.id !== groupId) return g;
-        const nextExpenses = [entry, ...g.expenses];
+        const nextExpenses = buildNextExpenses(g.expenses);
         const prevTransfers = new Map(
           simplifyGroupDebts(g.members, g.expenses).transfers.map((t) => [
             `${t.from}->${t.to}`,
@@ -586,6 +582,83 @@ export class NisVoiceStore {
       }),
     };
     await this.emitAndPersist();
+  }
+
+  async addGroupExpense(
+    groupId: string,
+    expense: Omit<GroupExpenseEntry, 'id'>
+  ): Promise<void> {
+    const entry: GroupExpenseEntry = {
+      ...expense,
+      id: generateLocalId('ge'),
+    };
+    await this.updateGroupExpenses(groupId, (prev) => [entry, ...prev]);
+  }
+
+  async updateGroupExpense(
+    groupId: string,
+    updated: GroupExpenseEntry
+  ): Promise<void> {
+    await this.updateGroupExpenses(groupId, (prev) =>
+      prev.map((ex) => (ex.id === updated.id ? updated : ex))
+    );
+  }
+
+  async deleteGroupExpense(groupId: string, expenseId: string): Promise<void> {
+    await this.updateGroupExpenses(groupId, (prev) =>
+      prev.filter((ex) => ex.id !== expenseId)
+    );
+  }
+
+  async restoreGroupExpenses(
+    groupId: string,
+    expensesSnapshot: GroupExpenseEntry[],
+    settledPathKeys: string[]
+  ): Promise<void> {
+    const nowIso = new Date().toISOString();
+    this.snapshot = {
+      ...this.snapshot,
+      tripGroups: (this.snapshot.tripGroups ?? []).map((g) =>
+        g.id === groupId
+          ? {
+              ...g,
+              expenses: [...expensesSnapshot],
+              settledPathKeys: [...settledPathKeys],
+              updatedAt: nowIso,
+            }
+          : g
+      ),
+    };
+    await this.emitAndPersist();
+  }
+
+  async deleteTripGroup(groupId: string): Promise<void> {
+    const nextDeleted = Array.from(
+      new Set([groupId, ...(this.snapshot.deletedItemIds ?? [])])
+    ).slice(0, 500);
+    this.snapshot = {
+      ...this.snapshot,
+      tripGroups: (this.snapshot.tripGroups ?? []).filter((g) => g.id !== groupId),
+      deletedItemIds: nextDeleted,
+    };
+    await this.emitAndPersist();
+  }
+
+  async restoreTripGroup(group: TripGroup, originalIndex = 0): Promise<void> {
+    const current = this.snapshot.tripGroups ?? [];
+    if (current.some((g) => g.id === group.id)) return;
+    const idx = Math.max(0, Math.min(originalIndex, current.length));
+    const next = [...current];
+    next.splice(idx, 0, { ...group, updatedAt: new Date().toISOString() });
+    const deletedItemIds = (this.snapshot.deletedItemIds ?? []).filter(
+      (did) => did !== group.id
+    );
+    this.snapshot = {
+      ...this.snapshot,
+      tripGroups: next,
+      deletedItemIds,
+    };
+    await this.emitAndPersist({ prunedTombstoneIds: [group.id] });
   }
 
   async toggleGroupSettlementPath(

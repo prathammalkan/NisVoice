@@ -178,4 +178,31 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByLabel("Google Account Email")).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  test("Honors prefers-reduced-motion across transitions and voice bar animations (AUD-029)", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+
+    const motionCheck = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.className = "animate-voice-bar";
+      document.body.appendChild(probe);
+      const voiceStyle = getComputedStyle(probe);
+      const btn = document.querySelector("button");
+      const btnStyle = btn ? getComputedStyle(btn) : null;
+      const res = {
+        matchesReduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        voiceAnimationName: voiceStyle.animationName,
+        btnTransitionSeconds: btnStyle ? parseFloat(btnStyle.transitionDuration) : 0,
+      };
+      probe.remove();
+      return res;
+    });
+
+    expect(motionCheck.matchesReduced).toBe(true);
+    expect(motionCheck.voiceAnimationName).toBe("none");
+    expect(motionCheck.btnTransitionSeconds).toBeLessThanOrEqual(0.001);
+  });
 });

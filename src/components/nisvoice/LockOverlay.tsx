@@ -152,23 +152,23 @@ export function LockOverlay() {
   return (
     <div
       data-testid="lock-overlay"
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6] safe-top safe-bottom px-6 py-6"
+      className="fixed inset-0 z-50 overflow-y-auto flex flex-col justify-between bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6] safe-top safe-bottom px-6 py-6 [@media(max-height:500px)]:py-2"
     >
-      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-between">
-        <div className="pt-4 text-center">
-          <div className="mx-auto mb-3.5 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[#1648F5]/20 dark:border-[#4D78FF]/30 bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 text-[#1648F5] dark:text-[#4D78FF]">
-            <Lock className="h-5 w-5" />
+      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-between [@media(max-height:500px)]:justify-start [@media(max-height:500px)]:gap-2">
+        <div className="pt-4 [@media(max-height:500px)]:pt-1 text-center">
+          <div className="mx-auto mb-3.5 [@media(max-height:500px)]:mb-1.5 inline-flex h-12 w-12 [@media(max-height:500px)]:h-9 [@media(max-height:500px)]:w-9 items-center justify-center rounded-2xl border border-[#1648F5]/20 dark:border-[#4D78FF]/30 bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 text-[#1648F5] dark:text-[#4D78FF]">
+            <Lock className="h-5 w-5 [@media(max-height:500px)]:h-4 [@media(max-height:500px)]:w-4" />
           </div>
-          <h1 className="font-display text-[22px] font-bold tracking-[-0.02em]">
+          <h1 className="font-display text-[22px] [@media(max-height:500px)]:text-[18px] font-bold tracking-[-0.02em]">
             NisVoice Locked
           </h1>
-          <p className="mt-1 text-[13px] text-[#6C737E] dark:text-slate-400">
+          <p className="mt-1 [@media(max-height:500px)]:hidden text-[13px] text-[#6C737E] dark:text-slate-400">
             AES-256 encrypted storage sealed until unlocked
           </p>
 
           <div
             aria-label={`Entered ${pin.length} of up to 8 digits`}
-            className="mt-6 flex items-center justify-center gap-2.5"
+            className="mt-6 [@media(max-height:500px)]:mt-2 flex items-center justify-center gap-2.5"
           >
             {Array.from({ length: 8 }).map((_, idx) => {
               const filled = idx < pin.length;
@@ -188,7 +188,7 @@ export function LockOverlay() {
             })}
           </div>
 
-          <div className="mt-3 min-h-[42px] flex items-center justify-center">
+          <div className="mt-3 [@media(max-height:500px)]:mt-1.5 min-h-[42px] [@media(max-height:500px)]:min-h-[28px] flex items-center justify-center">
             {lockedOut ? (
               <div
                 role="alert"
@@ -214,15 +214,15 @@ export function LockOverlay() {
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-[292px] py-2">
-          <div className="grid grid-cols-3 gap-3">
+        <div className="mx-auto w-full max-w-[292px] py-2 [@media(max-height:500px)]:py-0.5">
+          <div className="grid grid-cols-3 gap-3 [@media(max-height:500px)]:gap-1.5">
             {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
               <button
                 key={digit}
                 type="button"
                 disabled={lockedOut || checking}
                 onClick={() => handleDigit(digit)}
-                className="font-mono-num flex h-14 items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[22px] font-semibold text-[#111315] dark:text-[#F3F4F6] shadow-xs active:scale-95 active:bg-[#EBEEF3] dark:active:bg-white/10 disabled:opacity-45 transition"
+                className="font-mono-num flex h-14 [@media(max-height:500px)]:h-11 items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[22px] [@media(max-height:500px)]:text-[18px] font-semibold text-[#111315] dark:text-[#F3F4F6] shadow-xs active:scale-95 active:bg-[#EBEEF3] dark:active:bg-white/10 disabled:opacity-45 transition"
               >
                 {digit}
               </button>
@@ -233,7 +233,7 @@ export function LockOverlay() {
               onClick={() => void handleBiometric()}
               disabled={!bioReady || checking}
               aria-label={`Unlock with ${biometryCapability.label}`}
-              className={`flex h-14 flex-col items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[10px] font-semibold tracking-tight active:scale-95 transition ${
+              className={`flex h-14 [@media(max-height:500px)]:h-11 flex-col items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[10px] font-semibold tracking-tight active:scale-95 transition ${
                 bioReady
                   ? "text-[#1648F5] dark:text-[#4D78FF]"
                   : "text-[#6C737E] dark:text-slate-400 opacity-75"
@@ -253,7 +253,7 @@ export function LockOverlay() {
               type="button"
               disabled={lockedOut || checking}
               onClick={() => handleDigit("0")}
-              className="font-mono-num flex h-14 items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[22px] font-semibold text-[#111315] dark:text-[#F3F4F6] shadow-xs active:scale-95 active:bg-[#EBEEF3] dark:active:bg-white/10 disabled:opacity-45 transition"
+              className="font-mono-num flex h-14 [@media(max-height:500px)]:h-11 items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[22px] [@media(max-height:500px)]:text-[18px] font-semibold text-[#111315] dark:text-[#F3F4F6] shadow-xs active:scale-95 active:bg-[#EBEEF3] dark:active:bg-white/10 disabled:opacity-45 transition"
             >
               0
             </button>
@@ -263,20 +263,20 @@ export function LockOverlay() {
               disabled={lockedOut || checking || pin.length === 0}
               onClick={handleBackspace}
               aria-label="Delete digit"
-              className="flex h-14 items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] active:scale-95 disabled:opacity-40 transition"
+              className="flex h-14 [@media(max-height:500px)]:h-11 items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] active:scale-95 disabled:opacity-40 transition"
             >
               <Delete className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        <div className="pb-2">
+        <div className="pb-2 [@media(max-height:500px)]:pb-1">
           <button
             type="button"
             data-testid="unlock-submit-btn"
             disabled={pin.length < 4 || lockedOut || checking}
             onClick={() => void handleSubmit()}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#111315] dark:bg-[#4D78FF] py-3.5 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-40 transition"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#111315] dark:bg-[#4D78FF] py-3.5 [@media(max-height:500px)]:py-2.5 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-40 transition"
           >
             <Lock className="h-4 w-4" />
             {checking ? "Decrypting Vault…" : "Unlock"}

@@ -68,6 +68,10 @@ function NisVoiceShell() {
     pendingNotificationPrompt,
     confirmNotificationPermission,
     dismissNotificationRationale,
+    hasDemoData,
+    demoBannerDismissed,
+    clearDemoData,
+    dismissDemoBanner,
   } = useNisVoice();
 
   const [editRequest, setEditRequest] = useState<{
@@ -110,6 +114,42 @@ function NisVoiceShell() {
     <div className="flex h-dvh flex-col overflow-hidden bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6]">
       <main className="flex-1 overflow-y-auto nis-scroll safe-top">
         <div className="mx-auto w-full max-w-md px-4 pt-1 pb-24">
+          {hasDemoData && !demoBannerDismissed && (
+            <div
+              role="region"
+              aria-label="Demo mode controls"
+              data-testid="demo-mode-banner"
+              className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/35 bg-amber-500/12 px-3.5 py-2.5 chassis-shadow"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] font-bold text-[#111315] dark:text-[#F3F4F6]">
+                  Exit Demo &amp; Clear Sample Data
+                </p>
+                <p className="text-[11px] text-[#575F6B] dark:text-slate-300">
+                  Sample records are active alongside your entries.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  data-testid="clear-demo-data-btn"
+                  onClick={() => void clearDemoData()}
+                  className="min-h-[44px] rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 py-1.5 text-[11px] font-semibold text-white"
+                >
+                  Clear Demo Data
+                </button>
+                <button
+                  type="button"
+                  aria-label="Dismiss demo banner"
+                  onClick={dismissDemoBanner}
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {pendingNotificationPrompt && (
             <div
               role="region"

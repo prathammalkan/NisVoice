@@ -453,3 +453,39 @@ test('NV-S15: FINAL-05 updates/deletes group expenses with debt recompute and de
   assert.equal(store.getSnapshot().tripGroups.length, 1);
   assert.equal(store.getSnapshot().deletedItemIds?.includes(grp.id), false);
 });
+
+test('NV-S16: FINAL-07 clearDemoData removes only demo records and preserves real user data', async () => {
+  const driver = new MemoryStorageDriver();
+  const storeA = new NisVoiceStore(driver);
+  await storeA.hydrate();
+
+  const d1 = parseDropInput('Paid 150 tea, Paid 250 bagel, Safe locker 9900 #real', NOW);
+  await storeA.commitDrop('seed real', d1.drafts, 'text', NOW);
+  const realGroup = await storeA.createTripGroup('Work Lunch', 'Today', ['You', 'Raj']);
+
+  await storeA.seedDemoWorkspace(NOW);
+  assert.ok(storeA.getSnapshot().spends.length > 2);
+  assert.ok(storeA.getSnapshot().tripGroups.length >= 2);
+  assert.equal(
+    storeA.getSnapshot().spends.find((s) => s.title === 'Tea')?.isDemo,
+    undefined
+  );
+  assert.equal(
+    storeA.getSnapshot().spends.find((s) => s.id === 'sp-demo-1')?.isDemo,
+    true
+  );
+
+  await storeA.clearDemoData();
+
+  const storeB = new NisVoiceStore(driver);
+  const after = await storeB.hydrate();
+  assert.deepEqual(
+    after.spends.map((s) => s.title),
+    ['Tea', 'Bagel']
+  );
+  assert.equal(after.notes.length, 1);
+  assert.equal(after.notes[0].content, 'Safe locker 9900 #real');
+  assert.equal(after.tripGroups.length, 1);
+  assert.equal(after.tripGroups[0].id, realGroup.id);
+  assert.equal(after.recurringEvents.length, 0);
+});

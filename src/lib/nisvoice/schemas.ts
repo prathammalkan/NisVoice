@@ -42,6 +42,7 @@ export const SpendEntrySchema = z.object({
   occurredAt: z.string().min(8).max(64),
   updatedAt: z.string().max(64).optional(),
   rawClause: z.string().max(600),
+  isDemo: z.boolean().optional(),
 });
 
 export const IouEntrySchema = z.object({
@@ -58,6 +59,7 @@ export const IouEntrySchema = z.object({
   settledAt: z.string().max(64).optional(),
   updatedAt: z.string().max(64).optional(),
   rawClause: z.string().max(600),
+  isDemo: z.boolean().optional(),
 });
 
 export const ReminderEntrySchema = z.object({
@@ -74,6 +76,7 @@ export const ReminderEntrySchema = z.object({
   updatedAt: z.string().max(64).optional(),
   notificationIds: z.array(z.number().int().nonnegative()).max(12),
   rawClause: z.string().max(600),
+  isDemo: z.boolean().optional(),
 });
 
 export const VaultNoteSchema = z.object({
@@ -85,6 +88,7 @@ export const VaultNoteSchema = z.object({
   createdAt: z.string().min(8).max(64),
   updatedAt: z.string().max(64).optional(),
   rawClause: z.string().max(600),
+  isDemo: z.boolean().optional(),
 });
 
 export const CaptureDropSchema = z.object({
@@ -98,6 +102,7 @@ export const CaptureDropSchema = z.object({
   reminderIds: z.array(z.string().max(80)).max(50),
   noteIds: z.array(z.string().max(80)).max(50),
   undone: z.boolean().optional(),
+  isDemo: z.boolean().optional(),
 });
 
 export const GroupExpenseSchema = z.object({
@@ -131,6 +136,7 @@ export const TripGroupSchema = z.object({
   expenses: z.array(GroupExpenseSchema).max(1000),
   settledPathKeys: z.array(z.string().max(160)).max(500).optional(),
   updatedAt: z.string().max(64).optional(),
+  isDemo: z.boolean().optional(),
 });
 
 export const RecurringEventSchema = z.object({
@@ -142,6 +148,7 @@ export const RecurringEventSchema = z.object({
   autopayMode: z.enum(['upi', 'card', 'cash', 'bank', 'other']).optional(),
   createdAt: z.string().min(8).max(64),
   updatedAt: z.string().max(64).optional(),
+  isDemo: z.boolean().optional(),
 });
 
 export const SnapshotStrictSchema = z.object({

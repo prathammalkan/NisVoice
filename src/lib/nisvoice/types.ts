@@ -58,6 +58,7 @@ export interface SpendEntry {
   occurredAt: string; // ISO string
   updatedAt?: string;
   rawClause: string;
+  isDemo?: boolean;
 }
 
 export interface IouEntry {
@@ -74,6 +75,7 @@ export interface IouEntry {
   settledAt?: string;
   updatedAt?: string;
   rawClause: string;
+  isDemo?: boolean;
 }
 
 export interface ReminderEntry {
@@ -90,6 +92,7 @@ export interface ReminderEntry {
   updatedAt?: string;
   notificationIds: number[];
   rawClause: string;
+  isDemo?: boolean;
 }
 
 export interface VaultNote {
@@ -101,6 +104,7 @@ export interface VaultNote {
   createdAt: string;
   updatedAt?: string;
   rawClause: string;
+  isDemo?: boolean;
 }
 
 export interface CaptureDrop {
@@ -114,6 +118,7 @@ export interface CaptureDrop {
   reminderIds: string[];
   noteIds: string[];
   undone?: boolean;
+  isDemo?: boolean;
 }
 
 export type ParsedActionDraft =
@@ -234,6 +239,7 @@ export interface TripGroup {
   expenses: GroupExpenseEntry[];
   settledPathKeys?: string[];
   updatedAt?: string;
+  isDemo?: boolean;
 }
 
 export type RecurringEventType =
@@ -251,6 +257,7 @@ export interface RecurringEvent {
   autopayMode?: PaymentMode;
   createdAt: string;
   updatedAt?: string;
+  isDemo?: boolean;
 }
 
 export interface SimplifiedTransfer {

@@ -487,14 +487,29 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           <p className="mt-1 text-[12px] leading-relaxed text-[#575F6B] dark:text-slate-400">
             Speak or type expenses, split IOUs, free-trial exits, and private vault codes in one drop. Everything stays privately on your device.
           </p>
-          <button
-            type="button"
-            onClick={() => void loadSampleDay()}
-            className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Experience Demo Day
-          </button>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                textareaRef.current?.focus();
+                if (speechMode !== "none" && !isListening) {
+                  void handleToggleMic();
+                }
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
+            >
+              <Mic className="h-3.5 w-3.5" />
+              Tap &amp; Speak Your First Drop
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadSampleDay()}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[12px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#1648F5] dark:text-[#4D78FF]" />
+              Experience Demo Day
+            </button>
+          </div>
         </section>
       )}
 

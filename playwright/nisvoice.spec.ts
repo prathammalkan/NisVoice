@@ -484,4 +484,45 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByTestId("mic-rationale-banner")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Stop$/i })).toBeVisible();
   });
+
+  test("Hero foregrounds voice CTA and Clear Demo Data removes only demo items (FINAL-07)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // Voice-first hero CTA sits alongside secondary Experience Demo Day
+    await expect(
+      page.getByRole("button", { name: /Tap & Speak Your First Drop/i })
+    ).toBeVisible();
+
+    // Log two real expenses first
+    const input = page.getByLabel("Capture note or transaction");
+    await input.fill("Paid 150 tea, Paid 250 bagel");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("save-celebration")).toBeVisible();
+
+    // Seed Demo Day from Vault and confirm demo data mixes with real data
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    await page.getByRole("button", { name: "Demo Day", exact: true }).click();
+    await expect(page.getByTestId("demo-mode-banner")).toBeVisible();
+
+    await page.getByTestId("nav-tab-money").click();
+    await expect(page.getByText("Petrol (HP Pump)")).toBeVisible();
+    await expect(page.getByText("Tea")).toBeVisible();
+    await expect(page.getByText("Bagel")).toBeVisible();
+
+    // Clear Demo Data leaves real entries intact across reload
+    await page.getByTestId("clear-demo-data-btn").click();
+    await expect(page.getByTestId("demo-mode-banner")).toHaveCount(0);
+    await expect(page.getByText("Petrol (HP Pump)")).toHaveCount(0);
+    await expect(page.getByText("Tea")).toBeVisible();
+    await expect(page.getByText("Bagel")).toBeVisible();
+
+    await page.reload();
+    await page.getByTestId("nav-tab-money").click();
+    await expect(page.getByText("Petrol (HP Pump)")).toHaveCount(0);
+    await expect(page.getByText("Tea")).toBeVisible();
+    await expect(page.getByText("Bagel")).toBeVisible();
+  });
 });

@@ -34,7 +34,7 @@ import {
   type NisVoiceSettings,
   type NisVoiceSnapshot,
 } from "@/lib/nisvoice/storage";
-import { NisVoiceStore } from "@/lib/nisvoice/store";
+import { NisVoiceStore, snapshotHasDemoData } from "@/lib/nisvoice/store";
 import type {
   GroupExpenseEntry,
   IouEntry,
@@ -141,7 +141,11 @@ interface NisVoiceContextValue {
   syncCloudTwoWay: () => Promise<{ ok: boolean; message: string }>;
   signOutCloud: () => Promise<void>;
   deleteCloudAccount: () => Promise<{ ok: boolean; message: string }>;
+  hasDemoData: boolean;
+  demoBannerDismissed: boolean;
   loadSampleDay: () => Promise<void>;
+  clearDemoData: () => Promise<void>;
+  dismissDemoBanner: () => void;
   eraseAllData: () => Promise<void>;
 }
 
@@ -252,6 +256,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   const [composerText, setComposerText] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
   const [pendingNotificationPrompt, setPendingNotificationPrompt] = useState(false);
+  const [demoBannerDismissed, setDemoBannerDismissed] = useState(false);
   const themePreference = useSyncExternalStore(
     subscribeThemeSnapshot,
     readThemeSnapshot,
@@ -1382,6 +1387,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   }, [showToast, store]);
 
   const loadSampleDay = useCallback(async () => {
+    setDemoBannerDismissed(false);
     const createdReminders = await store.seedDemoWorkspace();
     const notificationsEnabled = store.getSnapshot().settings.notificationsEnabled;
     for (const rem of createdReminders) {
@@ -1391,6 +1397,22 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     showToast("Demo workspace loaded");
     setActiveTabState("capture");
   }, [scheduleReminderWithRationale, showToast, store]);
+
+  const clearDemoData = useCallback(async () => {
+    const cancelledIds = await store.clearDemoData();
+    if (cancelledIds.length > 0) {
+      await cancelReminderAlarms(cancelledIds);
+    }
+    setDemoBannerDismissed(false);
+    void hapticMedium(store.getSnapshot().settings.hapticsEnabled);
+    showToast("Sample demo data cleared — your real entries are untouched");
+  }, [showToast, store]);
+
+  const dismissDemoBanner = useCallback(() => {
+    setDemoBannerDismissed(true);
+  }, []);
+
+  const hasDemoData = useMemo(() => snapshotHasDemoData(snapshot), [snapshot]);
 
   const eraseAllData = useCallback(async () => {
     const cancelledIds = await store.clearAllData();
@@ -1472,7 +1494,11 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       syncCloudTwoWay,
       signOutCloud,
       deleteCloudAccount,
+      hasDemoData,
+      demoBannerDismissed,
       loadSampleDay,
+      clearDemoData,
+      dismissDemoBanner,
       eraseAllData,
     }),
     [
@@ -1529,7 +1555,11 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       syncCloudTwoWay,
       signOutCloud,
       deleteCloudAccount,
+      hasDemoData,
+      demoBannerDismissed,
       loadSampleDay,
+      clearDemoData,
+      dismissDemoBanner,
       eraseAllData,
     ]
   );

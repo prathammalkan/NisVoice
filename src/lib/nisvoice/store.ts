@@ -26,6 +26,26 @@ import type {
   VaultNote,
 } from './types.ts';
 
+export function isDemoRecordId(id: string): boolean {
+  return /^(?:sp|iou|rem|note|dr|grp|rec)-demo-/.test(id);
+}
+
+export function isDemoRecord(item: { id: string; isDemo?: boolean }): boolean {
+  return item.isDemo === true || isDemoRecordId(item.id);
+}
+
+export function snapshotHasDemoData(snapshot: NisVoiceSnapshot): boolean {
+  return (
+    snapshot.spends.some(isDemoRecord) ||
+    snapshot.ious.some(isDemoRecord) ||
+    snapshot.reminders.some(isDemoRecord) ||
+    snapshot.notes.some(isDemoRecord) ||
+    snapshot.drops.some(isDemoRecord) ||
+    (snapshot.tripGroups ?? []).some(isDemoRecord) ||
+    (snapshot.recurringEvents ?? []).some(isDemoRecord)
+  );
+}
+
 function generateLocalId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}_${crypto.randomUUID().slice(0, 12)}`;
@@ -1105,23 +1125,97 @@ export class NisVoiceStore {
       const seen = new Set(existing.map((x) => x.id));
       return [...incoming.filter((x) => !seen.has(x.id)), ...existing];
     };
+    const markDemo = <T extends { id: string; isDemo?: boolean }>(items: T[]): T[] =>
+      items.map((x) => ({ ...x, isDemo: true }));
+
+    const taggedSpends = markDemo(demoSpends);
+    const taggedIous = markDemo(demoIous);
+    const taggedReminders = markDemo(demoReminders);
+    const taggedNotes = markDemo(demoNotes);
+    const taggedDrops = markDemo(demoDrops);
+    const taggedGroups = markDemo(demoGroups);
+    const taggedRecurring = markDemo(demoRecurring);
+
+    const demoIds = [
+      ...taggedSpends.map((x) => x.id),
+      ...taggedIous.map((x) => x.id),
+      ...taggedReminders.map((x) => x.id),
+      ...taggedNotes.map((x) => x.id),
+      ...taggedDrops.map((x) => x.id),
+      ...taggedGroups.map((x) => x.id),
+      ...taggedRecurring.map((x) => x.id),
+    ];
+    const demoIdSet = new Set(demoIds);
+    const prunedDeleted = (this.snapshot.deletedItemIds ?? []).filter(
+      (id) => !demoIdSet.has(id)
+    );
 
     this.snapshot = {
       ...this.snapshot,
-      spends: mergeById(this.snapshot.spends, demoSpends),
-      ious: mergeById(this.snapshot.ious, demoIous),
-      reminders: mergeById(this.snapshot.reminders, demoReminders),
-      notes: mergeById(this.snapshot.notes, demoNotes),
-      drops: mergeById(this.snapshot.drops, demoDrops).slice(0, 150),
-      tripGroups: mergeById(this.snapshot.tripGroups ?? [], demoGroups),
+      spends: mergeById(this.snapshot.spends, taggedSpends),
+      ious: mergeById(this.snapshot.ious, taggedIous),
+      reminders: mergeById(this.snapshot.reminders, taggedReminders),
+      notes: mergeById(this.snapshot.notes, taggedNotes),
+      drops: mergeById(this.snapshot.drops, taggedDrops).slice(0, 150),
+      tripGroups: mergeById(this.snapshot.tripGroups ?? [], taggedGroups),
       recurringEvents: mergeById(
         this.snapshot.recurringEvents ?? [],
-        demoRecurring
+        taggedRecurring
       ),
+      deletedItemIds: prunedDeleted,
+    };
+
+    await this.emitAndPersist({ prunedTombstoneIds: demoIds });
+    return taggedReminders.filter((r) => !r.completed);
+  }
+
+  async clearDemoData(): Promise<number[]> {
+    const removedIds: string[] = [];
+    const cancelledNotificationIds: number[] = [];
+
+    const keepReal = <T extends { id: string; isDemo?: boolean }>(items: T[]): T[] =>
+      items.filter((item) => {
+        if (isDemoRecord(item)) {
+          removedIds.push(item.id);
+          return false;
+        }
+        return true;
+      });
+
+    const keptReminders = this.snapshot.reminders.filter((rem) => {
+      if (isDemoRecord(rem)) {
+        removedIds.push(rem.id);
+        cancelledNotificationIds.push(...rem.notificationIds);
+        return false;
+      }
+      return true;
+    });
+
+    const nextSpends = keepReal(this.snapshot.spends);
+    const nextIous = keepReal(this.snapshot.ious);
+    const nextNotes = keepReal(this.snapshot.notes);
+    const nextDrops = keepReal(this.snapshot.drops);
+    const nextTripGroups = keepReal(this.snapshot.tripGroups ?? []);
+    const nextRecurring = keepReal(this.snapshot.recurringEvents ?? []);
+
+    const nextDeleted = Array.from(
+      new Set([...removedIds, ...(this.snapshot.deletedItemIds ?? [])])
+    ).slice(0, 500);
+
+    this.snapshot = {
+      ...this.snapshot,
+      spends: nextSpends,
+      ious: nextIous,
+      reminders: keptReminders,
+      notes: nextNotes,
+      drops: nextDrops,
+      tripGroups: nextTripGroups,
+      recurringEvents: nextRecurring,
+      deletedItemIds: nextDeleted,
     };
 
     await this.emitAndPersist();
-    return demoReminders.filter((r) => !r.completed);
+    return cancelledNotificationIds;
   }
 
   async restoreItem(

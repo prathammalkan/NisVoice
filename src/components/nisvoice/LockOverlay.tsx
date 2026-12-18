@@ -23,11 +23,14 @@ export function LockOverlay() {
     lockCooldownUntil,
     unlockWithPin,
     unlockWithBiometrics,
+    eraseAllData,
   } = useNisVoice();
 
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [forgotStep, setForgotStep] = useState<0 | 1 | 2>(0);
+  const [wiping, setWiping] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const didAutoPromptRef = useRef(false);
 
@@ -270,17 +273,101 @@ export function LockOverlay() {
           </div>
         </div>
 
-        <div className="pb-2 [@media(max-height:500px)]:pb-1">
+        <div className="pb-2 [@media(max-height:500px)]:pb-1 space-y-2">
           <button
             type="button"
             data-testid="unlock-submit-btn"
-            disabled={pin.length < 4 || lockedOut || checking}
+            disabled={pin.length < 4 || lockedOut || checking || wiping}
             onClick={() => void handleSubmit()}
             className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[#111315] dark:bg-[#2554EB] py-3.5 [@media(max-height:500px)]:py-2.5 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-40 transition"
           >
             <Lock className="h-4 w-4" />
             {checking ? "Decrypting Vault…" : "Unlock"}
           </button>
+
+          {forgotStep === 0 && (
+            <button
+              type="button"
+              data-testid="forgot-pin-btn"
+              onClick={() => setForgotStep(1)}
+              className="flex min-h-[44px] w-full items-center justify-center text-[12px] font-semibold text-[#575F6B] dark:text-slate-300 underline underline-offset-2 hover:text-[#111315] dark:hover:text-white"
+            >
+              Forgot PIN? Reset &amp; Erase Vault
+            </button>
+          )}
+
+          {forgotStep === 1 && (
+            <div
+              role="region"
+              aria-label="Reset Vault Step 1"
+              className="rounded-2xl border border-[#C81E1E]/35 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 space-y-2.5 text-left shadow-xs"
+            >
+              <p className="text-[12px] font-bold text-[#C81E1E] dark:text-red-400">
+                Resetting removes your Vault PIN and wipes all local data
+              </p>
+              <p className="text-[11px] leading-relaxed text-[#575F6B] dark:text-slate-400">
+                Because NisVoice encrypts secrets locally with your PIN, forgotten PINs cannot be recovered. Continuing permanently erases local expenses, splits, alerts, and Vault notes on this device.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setForgotStep(0)}
+                  className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-testid="forgot-pin-continue-btn"
+                  onClick={() => setForgotStep(2)}
+                  className="min-h-[44px] flex-1 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-3 py-2 text-[12px] font-semibold text-white"
+                >
+                  Continue Reset
+                </button>
+              </div>
+            </div>
+          )}
+
+          {forgotStep === 2 && (
+            <div
+              role="alertdialog"
+              aria-label="Confirm Permanent Vault Erase"
+              className="rounded-2xl border border-[#C81E1E]/50 bg-[#C81E1E]/10 p-3.5 space-y-2.5 text-left"
+            >
+              <p className="text-[12px] font-bold text-[#A91818] dark:text-red-300">
+                Final confirmation: erase everything?
+              </p>
+              <p className="text-[11px] leading-relaxed text-[#575F6B] dark:text-slate-300">
+                All on-device data will be destroyed unless you exported a .nisvault backup or enabled Cloud Sync.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={wiping}
+                  onClick={() => setForgotStep(0)}
+                  className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300"
+                >
+                  Go Back
+                </button>
+                <button
+                  type="button"
+                  data-testid="forgot-pin-confirm-btn"
+                  disabled={wiping}
+                  onClick={async () => {
+                    setWiping(true);
+                    try {
+                      await eraseAllData();
+                    } finally {
+                      setWiping(false);
+                    }
+                  }}
+                  className="min-h-[44px] flex-1 rounded-xl bg-[#C81E1E] px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
+                >
+                  {wiping ? "Erasing…" : "Confirm Wipe"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

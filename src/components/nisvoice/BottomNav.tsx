@@ -75,7 +75,7 @@ export function BottomNav({
                 <Icon className="h-[19px] w-[19px]" strokeWidth={isActive ? 2.2 : 1.85} />
                 {tab.badge !== undefined && (
                   <span
-                    className={`font-mono-num absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-semibold leading-none inline-flex items-center justify-center text-white ${
+                    className={`font-mono-num absolute -top-2 left-5 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-semibold leading-none inline-flex items-center justify-center text-white ring-2 ring-[#FFFFFF] dark:ring-[#16181D] ${
                       tab.badgeTone === "amber"
                         ? "bg-[#9A5B00] dark:bg-amber-400 dark:text-[#0D0E11]"
                         : "bg-[#1648F5] dark:bg-[#2554EB]"

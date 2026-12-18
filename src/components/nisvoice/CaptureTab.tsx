@@ -657,9 +657,14 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
 
       {/* 2x2 Quick Starters Grid */}
       <section className="space-y-2">
-        <p className="px-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-          Quick Starters
-        </p>
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
+            Quick Starters
+          </p>
+          <span className="text-[10px] font-medium text-[#575F6B] dark:text-slate-400">
+            Swipe combos →
+          </span>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           {QUICK_STARTERS.map((q) => (
             <button
@@ -669,14 +674,14 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
                 setComposerText(q.text);
                 textareaRef.current?.focus();
               }}
-              className="flex items-start gap-2.5 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3 text-left chassis-shadow active:scale-[0.98] transition"
+              className="flex items-start gap-2 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3 text-left chassis-shadow active:scale-[0.98] transition"
             >
-              <span className="text-[16px] leading-none pt-0.5">{q.icon}</span>
+              <span className="text-[16px] leading-none pt-0.5 shrink-0">{q.icon}</span>
               <div className="min-w-0">
                 <p className="text-[12px] font-bold text-[#111315] dark:text-[#F3F4F6]">
                   {q.title}
                 </p>
-                <p className="truncate text-[10px] text-[#575F6B] dark:text-slate-400">
+                <p className="mt-0.5 text-[11px] leading-snug text-[#575F6B] dark:text-slate-400 break-words">
                   {q.sub}
                 </p>
               </div>
@@ -685,13 +690,16 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
         </div>
 
         {/* Multi-Clause Combo Samples */}
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+        <div
+          aria-label="Multi-clause combo examples"
+          className="flex gap-2 overflow-x-auto no-scrollbar pt-0.5"
+        >
           {COMBO_SAMPLES.map((sample, i) => (
             <button
               key={i}
               type="button"
               onClick={() => setComposerText(sample)}
-              className="shrink-0 max-w-[260px] min-h-[44px] truncate rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2.5 text-[11px] font-medium text-[#575F6B] dark:text-slate-300 hover:border-[#1648F5]"
+              className="shrink-0 whitespace-nowrap min-h-[44px] rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2.5 text-[11px] font-medium text-[#575F6B] dark:text-slate-300 hover:border-[#1648F5]"
             >
               {sample}
             </button>

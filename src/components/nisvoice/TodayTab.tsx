@@ -289,31 +289,46 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
               </span>
             </div>
 
-            <div className="grid flex-1 grid-cols-3 divide-x divide-[#E4E6EB] dark:divide-white/[0.08]">
-              <div className="pr-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                  Overdue
-                </p>
-                <p className="font-mono-num mt-0.5 text-[17px] font-bold text-[#C81E1E] dark:text-red-400">
-                  {buckets.overdue.length}
-                </p>
+            <div className="flex-1 space-y-2">
+              <div className="grid grid-cols-3 divide-x divide-[#E4E6EB] dark:divide-white/[0.08]">
+                <div className="pr-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
+                    Overdue
+                  </p>
+                  <p
+                    data-testid="radar-count-overdue"
+                    className="font-mono-num mt-0.5 text-[17px] font-bold text-[#C81E1E] dark:text-red-400"
+                  >
+                    {buckets.overdue.length}
+                  </p>
+                </div>
+                <div className="px-2.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
+                    Today
+                  </p>
+                  <p
+                    data-testid="radar-count-today"
+                    className="font-mono-num mt-0.5 text-[17px] font-bold text-amber-700 dark:text-amber-300"
+                  >
+                    {buckets.today.length}
+                  </p>
+                </div>
+                <div className="pl-2.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
+                    Upcoming
+                  </p>
+                  <p
+                    data-testid="radar-count-upcoming"
+                    className="font-mono-num mt-0.5 text-[17px] font-bold text-[#1648F5] dark:text-[#7FA2FF]"
+                  >
+                    {buckets.next7Days.length + buckets.later.length}
+                  </p>
+                </div>
               </div>
-              <div className="px-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                  Today
-                </p>
-                <p className="font-mono-num mt-0.5 text-[17px] font-bold text-amber-700 dark:text-amber-300">
-                  {buckets.today.length}
-                </p>
-              </div>
-              <div className="pl-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                  Trials
-                </p>
-                <p className="font-mono-num mt-0.5 text-[17px] font-bold text-[#1648F5] dark:text-[#4D78FF]">
-                  {buckets.activeTrialsCount}
-                </p>
-              </div>
+              <p className="font-mono-num text-[11px] font-medium text-[#575F6B] dark:text-slate-400">
+                {totalPending} total pending · {buckets.activeTrialsCount} trial guard
+                {buckets.activeTrialsCount === 1 ? "" : "s"}
+              </p>
             </div>
           </section>
 

@@ -1,4 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import {
   computeAlertOffsets,
@@ -195,6 +194,7 @@ export async function smartParseDropWithOptionalAi(
           signal: controller.signal,
         });
       } else {
+        const { GoogleGenAI } = await import('@google/genai');
         const ai = new GoogleGenAI({ apiKey: cleanKey });
         interaction = await ai.interactions.create(requestParams, {
           signal: controller.signal,

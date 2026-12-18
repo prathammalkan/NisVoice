@@ -1,24 +1,53 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { RotateCcw, Shield, X } from "lucide-react";
 import { BottomNav } from "@/components/nisvoice/BottomNav";
 import { CaptureTab } from "@/components/nisvoice/CaptureTab";
-import {
-  EditEntrySheet,
-  type EditSheetTarget,
-} from "@/components/nisvoice/EditEntrySheet";
-import { LockOverlay } from "@/components/nisvoice/LockOverlay";
-import { MoneyTab } from "@/components/nisvoice/MoneyTab";
+import type { EditSheetTarget } from "@/components/nisvoice/EditEntrySheet";
 import {
   NisVoiceProvider,
   useNisVoice,
 } from "@/components/nisvoice/NisVoiceProvider";
-import { PrivacySheetModal } from "@/components/nisvoice/PrivacyPolicyDetails";
-import { TodayTab } from "@/components/nisvoice/TodayTab";
-import { VaultTab } from "@/components/nisvoice/VaultTab";
 import { aggregatePeopleBalances, bucketReminders } from "@/lib/nisvoice/ledger-math";
 import type { ParsedActionDraft } from "@/lib/nisvoice/types";
+
+const TabFallback = () => (
+  <div
+    aria-busy="true"
+    className="h-44 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] animate-pulse"
+  />
+);
+
+const LockOverlay = dynamic(
+  () => import("@/components/nisvoice/LockOverlay").then((m) => m.LockOverlay),
+  { ssr: false }
+);
+const TodayTab = dynamic(
+  () => import("@/components/nisvoice/TodayTab").then((m) => m.TodayTab),
+  { ssr: false, loading: TabFallback }
+);
+const MoneyTab = dynamic(
+  () => import("@/components/nisvoice/MoneyTab").then((m) => m.MoneyTab),
+  { ssr: false, loading: TabFallback }
+);
+const VaultTab = dynamic(
+  () => import("@/components/nisvoice/VaultTab").then((m) => m.VaultTab),
+  { ssr: false, loading: TabFallback }
+);
+const EditEntrySheet = dynamic(
+  () =>
+    import("@/components/nisvoice/EditEntrySheet").then((m) => m.EditEntrySheet),
+  { ssr: false }
+);
+const PrivacySheetModal = dynamic(
+  () =>
+    import("@/components/nisvoice/PrivacyPolicyDetails").then(
+      (m) => m.PrivacySheetModal
+    ),
+  { ssr: false }
+);
 
 function NisVoiceShell() {
   const {

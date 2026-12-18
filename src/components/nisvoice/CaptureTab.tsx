@@ -19,7 +19,6 @@ import {
   X,
 } from "lucide-react";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
-import { smartParseDropWithOptionalAi } from "@/lib/nisvoice/ai-parser";
 import { formatDueLabel, formatShortTimestamp } from "@/lib/nisvoice/format";
 import {
   aggregatePeopleBalances,
@@ -278,6 +277,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
     }
     setAiLoading(true);
     setVoiceError(null);
+    const { smartParseDropWithOptionalAi } = await import("@/lib/nisvoice/ai-parser");
     const res = await smartParseDropWithOptionalAi(
       clean,
       snapshot.settings.geminiApiKey,

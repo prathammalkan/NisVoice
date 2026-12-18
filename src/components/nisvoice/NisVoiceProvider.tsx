@@ -12,13 +12,6 @@ import React, {
 } from "react";
 import { App } from "@capacitor/app";
 import {
-  attachNativeOAuthCallbackListener,
-  deleteCloudAccountAndData,
-  pullSnapshotFromSupabase,
-  pushSnapshotToSupabase,
-  signOutCloudSync,
-} from "@/lib/nisvoice/sync/supabase-sync";
-import {
   cancelReminderAlarms,
   checkBiometricAvailable,
   clearBiometricVaultKey,
@@ -35,11 +28,6 @@ import {
   type BiometryCapability,
 } from "@/lib/nisvoice/native";
 import { formatMoney } from "@/lib/nisvoice/ledger-math";
-import {
-  copySensitiveText,
-  exportJsonBackupFile,
-  shareTextMessage,
-} from "@/lib/nisvoice/native/share";
 import {
   decryptSecretWithPin,
   encryptSecretWithPin,
@@ -331,11 +319,23 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   // Listen for mobile OAuth PKCE deep link redirect (nisvoice://auth-callback?code=...)
   useEffect(() => {
-    return attachNativeOAuthCallbackListener((email) => {
-      if (email) {
-        showToast(`Signed in as ${email}`);
+    if (!isNativeApp()) return;
+    let active = true;
+    let cleanup: (() => void) | undefined;
+    void import("@/lib/nisvoice/sync/supabase-sync").then(
+      ({ attachNativeOAuthCallbackListener }) => {
+        if (!active) return;
+        cleanup = attachNativeOAuthCallbackListener((email) => {
+          if (email) {
+            showToast(`Signed in as ${email}`);
+          }
+        });
       }
-    });
+    );
+    return () => {
+      active = false;
+      cleanup?.();
+    };
   }, [showToast]);
 
   // Re-lock cleanly & wipe decrypted memory on background using autoLockGraceSeconds
@@ -556,6 +556,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   const shareMessage = useCallback(
     async (title: string, text: string) => {
+      const { shareTextMessage } = await import("@/lib/nisvoice/native/share");
       const mode = await shareTextMessage(title, text);
       void hapticTap(store.getSnapshot().settings.hapticsEnabled);
       if (mode === "copied") {
@@ -567,6 +568,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   const copyNoteSecret = useCallback(
     async (text: string) => {
+      const { copySensitiveText } = await import("@/lib/nisvoice/native/share");
       const clearSec = store.getSnapshot().settings.clipboardClearSeconds ?? 30;
       const ok = await copySensitiveText(text, clearSec);
       void hapticTap(store.getSnapshot().settings.hapticsEnabled);
@@ -939,6 +941,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      const { exportJsonBackupFile } = await import("@/lib/nisvoice/native/share");
       const json = store.exportBackupJson();
       const dateTag = new Date().toISOString().slice(0, 10);
       const result = await exportJsonBackupFile(`nisvoice-backup-${dateTag}.json`, json);
@@ -955,6 +958,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   const exportEncryptedBackup = useCallback(
     async (passphrase: string) => {
+      const { exportJsonBackupFile } = await import("@/lib/nisvoice/native/share");
       const encJson = await store.exportEncryptedBackupJson(passphrase);
       const dateTag = new Date().toISOString().slice(0, 10);
       const result = await exportJsonBackupFile(
@@ -991,6 +995,10 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const syncCloudTwoWay = useCallback(async () => {
+    const {
+      pullSnapshotFromSupabase,
+      pushSnapshotToSupabase,
+    } = await import("@/lib/nisvoice/sync/supabase-sync");
     const syncPassphrase = store.getSnapshot().settings.cloudSyncPassphrase ?? "";
     const pullRes = await pullSnapshotFromSupabase(syncPassphrase);
     if (!pullRes.ok || !pullRes.items) {
@@ -1051,12 +1059,16 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   }, [showToast, store]);
 
   const signOutCloud = useCallback(async () => {
+    const { signOutCloudSync } = await import("@/lib/nisvoice/sync/supabase-sync");
     await signOutCloudSync();
     void hapticTap(store.getSnapshot().settings.hapticsEnabled);
     showToast("Signed out from cloud sync (local data kept safe)");
   }, [showToast, store]);
 
   const deleteCloudAccount = useCallback(async () => {
+    const { deleteCloudAccountAndData } = await import(
+      "@/lib/nisvoice/sync/supabase-sync"
+    );
     const res = await deleteCloudAccountAndData();
     if (!res.ok) {
       showToast(res.message);

@@ -1,6 +1,6 @@
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
-import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { isNativeApp } from '../native/platform.ts';
 import {
   CaptureDropSchema,
@@ -47,6 +47,7 @@ export interface PulledCloudItems {
 }
 
 let cachedClient: SupabaseClient | null = null;
+let clientPromise: Promise<SupabaseClient | null> | null = null;
 
 function getSupabaseEnv(): { url: string; key: string } | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? '';
@@ -71,23 +72,33 @@ export function isCloudSyncConfigured(): boolean {
   return getSupabaseEnv() !== null;
 }
 
-function getSupabaseClient(): SupabaseClient | null {
+async function getSupabaseClient(): Promise<SupabaseClient | null> {
   if (cachedClient) return cachedClient;
   const env = getSupabaseEnv();
   if (!env) return null;
-  cachedClient = createClient(env.url, env.key, {
-    auth: {
-      flowType: 'pkce',
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: true,
-    },
-  });
-  return cachedClient;
+  if (!clientPromise) {
+    clientPromise = import('@supabase/supabase-js')
+      .then(({ createClient }) => {
+        cachedClient = createClient(env.url, env.key, {
+          auth: {
+            flowType: 'pkce',
+            autoRefreshToken: true,
+            persistSession: true,
+            detectSessionInUrl: true,
+          },
+        });
+        return cachedClient;
+      })
+      .catch(() => {
+        clientPromise = null;
+        return null;
+      });
+  }
+  return clientPromise;
 }
 
 export async function getCloudSyncStatus(): Promise<CloudSyncStatus> {
-  const client = getSupabaseClient();
+  const client = await getSupabaseClient();
   if (!client) {
     return {
       configured: false,
@@ -118,51 +129,60 @@ export async function getCloudSyncStatus(): Promise<CloudSyncStatus> {
 export function subscribeCloudAuth(
   onAuthChange: (status: CloudSyncStatus) => void
 ): () => void {
-  const client = getSupabaseClient();
-  if (!client) return () => {};
+  let unsubscribed = false;
+  let subscription: { unsubscribe: () => void } | null = null;
 
-  const { data } = client.auth.onAuthStateChange((_event, session) => {
-    onAuthChange({
-      configured: true,
-      mode: 'supabase-ready',
-      email: session?.user?.email ?? null,
-      userId: session?.user?.id ?? null,
+  void getSupabaseClient().then((client) => {
+    if (!client || unsubscribed) return;
+    const { data } = client.auth.onAuthStateChange((_event, session) => {
+      onAuthChange({
+        configured: true,
+        mode: 'supabase-ready',
+        email: session?.user?.email ?? null,
+        userId: session?.user?.id ?? null,
+      });
     });
+    subscription = data.subscription;
   });
 
   return () => {
-    data.subscription.unsubscribe();
+    unsubscribed = true;
+    subscription?.unsubscribe();
   };
 }
 
 export function attachNativeOAuthCallbackListener(
   onSignedIn?: (email: string | null) => void
 ): () => void {
-  if (!isNativeApp()) return () => {};
-  const client = getSupabaseClient();
-  if (!client) return () => {};
+  if (!isNativeApp() || !isCloudSyncConfigured()) return () => {};
+  let cancelled = false;
+  let handlePromise: ReturnType<typeof App.addListener> | null = null;
 
-  const handlePromise = App.addListener('appUrlOpen', async ({ url }) => {
-    if (!url) return;
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'nisvoice:' || parsed.hostname !== 'auth-callback') {
-        return;
+  void getSupabaseClient().then((client) => {
+    if (!client || cancelled) return;
+    handlePromise = App.addListener('appUrlOpen', async ({ url }) => {
+      if (!url) return;
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'nisvoice:' || parsed.hostname !== 'auth-callback') {
+          return;
+        }
+        const code = parsed.searchParams.get('code');
+        if (code && code.length <= 512) {
+          const { data } = await client.auth.exchangeCodeForSession(code);
+          onSignedIn?.(data.session?.user?.email ?? null);
+        }
+      } catch {
+        // Ignore invalid or expired callback URL
+      } finally {
+        await Browser.close().catch(() => {});
       }
-      const code = parsed.searchParams.get('code');
-      if (code && code.length <= 512) {
-        const { data } = await client.auth.exchangeCodeForSession(code);
-        onSignedIn?.(data.session?.user?.email ?? null);
-      }
-    } catch {
-      // Ignore invalid or expired callback URL
-    } finally {
-      await Browser.close().catch(() => {});
-    }
+    });
   });
 
   return () => {
-    void handlePromise.then((h) => h.remove()).catch(() => {});
+    cancelled = true;
+    void handlePromise?.then((h) => h.remove()).catch(() => {});
   };
 }
 
@@ -170,7 +190,7 @@ export async function signInWithGoogleForSync(redirectPath = '/'): Promise<{
   ok: boolean;
   message: string;
 }> {
-  const client = getSupabaseClient();
+  const client = await getSupabaseClient();
   if (!client) {
     return {
       ok: false,
@@ -233,7 +253,7 @@ export async function signInWithGoogleForSync(redirectPath = '/'): Promise<{
 }
 
 export async function signOutCloudSync(): Promise<void> {
-  const client = getSupabaseClient();
+  const client = await getSupabaseClient();
   if (!client) return;
   await client.auth.signOut().catch(() => {});
 }
@@ -390,7 +410,7 @@ export async function ensureUserSyncSalt(
 export async function pushSnapshotToSupabase(
   snapshot: NisVoiceSnapshot
 ): Promise<{ syncedCount: number; error?: string }> {
-  const client = getSupabaseClient();
+  const client = await getSupabaseClient();
   if (!client) {
     return { syncedCount: 0, error: 'Cloud sync not connected yet.' };
   }
@@ -527,7 +547,7 @@ export async function pullSnapshotFromSupabase(passphrase = ''): Promise<{
   items?: PulledCloudItems;
   error?: string;
 }> {
-  const client = getSupabaseClient();
+  const client = await getSupabaseClient();
   if (!client) {
     return { ok: false, error: 'Cloud sync not connected yet.' };
   }
@@ -581,7 +601,7 @@ export async function deleteCloudAccountAndData(): Promise<{
   ok: boolean;
   message: string;
 }> {
-  const client = getSupabaseClient();
+  const client = await getSupabaseClient();
   if (!client) {
     return { ok: false, message: 'Cloud sync is not configured.' };
   }

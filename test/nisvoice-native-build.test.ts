@@ -94,4 +94,32 @@ test('NV-NAT03: iOS Info.plist, Entitlements, and Xcode project match NisVoice (
   const iosScript = fs.readFileSync(path.join(root, 'scripts', 'build-ios.sh'), 'utf8');
   assert.match(iosScript, /NisVoice\.xcarchive/);
   assert.match(iosScript, /npx cap sync ios/);
+
+  // AUD-027: iOS SPM plugin dependencies and PrivacyInfo.xcprivacy manifest
+  const spm = fs.readFileSync(path.join(root, 'ios', 'App', 'CapApp-SPM', 'Package.swift'), 'utf8');
+  for (const pluginName of [
+    'CapacitorApp',
+    'CapacitorBrowser',
+    'CapacitorFilesystem',
+    'CapacitorHaptics',
+    'CapacitorKeyboard',
+    'CapacitorLocalNotifications',
+    'CapacitorShare',
+    'CapacitorSplashScreen',
+    'CapacitorStatusBar',
+    'CapacitorCommunityPrivacyScreen',
+    'CapacitorCommunitySpeechRecognition',
+    'CapgoCapacitorNativeBiometric',
+  ]) {
+    assert.match(spm, new RegExp(`package:\\s*"${pluginName}"`));
+  }
+
+  const privacyManifest = fs.readFileSync(
+    path.join(root, 'ios', 'App', 'App', 'PrivacyInfo.xcprivacy'),
+    'utf8'
+  );
+  assert.match(privacyManifest, /NSPrivacyAccessedAPICategoryFileTimestamp/);
+  assert.match(privacyManifest, /C617\.1/);
+  assert.match(privacyManifest, /<key>NSPrivacyTracking<\/key>\s*<false\/>/);
+  assert.match(pbxproj, /PrivacyInfo\.xcprivacy in Resources/);
 });

@@ -10,11 +10,40 @@ import "@fontsource/ibm-plex-mono/latin-600.css";
 import "@fontsource/ibm-plex-mono/latin-700.css";
 import "./globals.css";
 
+const siteUrl = (
+  process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://nisvoice.vercel.app"
+).replace(/\/+$/, "");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  applicationName: "NisVoice",
   title: "NisVoice — Say It Once. Stay Organized.",
   description:
     "100% offline-first voice and 1-line daily capture for money, split IOUs, free-trial alerts, and private vault notes.",
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    siteName: "NisVoice",
+    title: "NisVoice — Say It Once. Stay Organized.",
+    description:
+      "100% offline-first voice and 1-line daily capture for money, split IOUs, free-trial alerts, and private vault notes.",
+    url: "/",
+    images: [
+      {
+        url: "/icon-512.png",
+        width: 512,
+        height: 512,
+        alt: "NisVoice app icon",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "NisVoice — Say It Once. Stay Organized.",
+    description:
+      "100% offline-first voice and 1-line daily capture for money, split IOUs, free-trial alerts, and private vault notes.",
+    images: ["/icon-512.png"],
+  },
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },

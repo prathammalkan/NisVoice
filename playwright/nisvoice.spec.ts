@@ -52,7 +52,18 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("nav-tab-vault").click();
     await page.getByRole("button", { name: /Security & Backup/i }).click();
 
+    // Step 1 -> Step 2 mismatch must NOT seal vault and returns to Step 1 with error
     await page.getByLabel("Set 4 to 8 digit Vault PIN").fill("4291");
+    await page.getByRole("button", { name: /^Next$/i }).click();
+    await page.getByLabel("Confirm 4 to 8 digit Vault PIN").fill("9999");
+    await page.getByRole("button", { name: /Enable Lock/i }).click();
+    await expect(page.getByText(/PINs did not match/i)).toBeVisible();
+    await expect(page.getByText("PIN Vault Lock Active")).toHaveCount(0);
+
+    // Matching PINs seal vault cleanly and unlock works
+    await page.getByLabel("Set 4 to 8 digit Vault PIN").fill("4291");
+    await page.getByRole("button", { name: /^Next$/i }).click();
+    await page.getByLabel("Confirm 4 to 8 digit Vault PIN").fill("4291");
     await page.getByRole("button", { name: /Enable Lock/i }).click();
     await expect(page.getByText("PIN Vault Lock Active")).toBeVisible();
 

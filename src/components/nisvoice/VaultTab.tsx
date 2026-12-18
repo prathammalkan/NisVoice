@@ -120,6 +120,8 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
 
   // Security & Backup states
   const [pinDraft, setPinDraft] = useState("");
+  const [pinConfirmDraft, setPinConfirmDraft] = useState("");
+  const [pinSetupStep, setPinSetupStep] = useState<"enter" | "confirm">("enter");
   const [pinBioOpt, setPinBioOpt] = useState(true);
   const [pinError, setPinError] = useState<string | null>(null);
   const [showDisablePinBox, setShowDisablePinBox] = useState(false);
@@ -159,6 +161,8 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
 
   const resetSecretDrafts = () => {
     setPinDraft("");
+    setPinConfirmDraft("");
+    setPinSetupStep("enter");
     setDisablePinDraft("");
     setShowDisablePinBox(false);
     setPlainExportPin("");
@@ -229,12 +233,28 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
 
   const handleEnablePin = async () => {
     setPinError(null);
-    if (!/^\d{4,8}$/.test(pinDraft.trim())) {
-      setPinError("Enter a 4 to 8 digit PIN.");
+    if (pinSetupStep === "enter") {
+      if (!/^\d{4,8}$/.test(pinDraft.trim())) {
+        setPinError("Enter a 4 to 8 digit PIN.");
+        return;
+      }
+      setPinConfirmDraft("");
+      setPinSetupStep("confirm");
       return;
     }
+
+    if (pinConfirmDraft.trim() !== pinDraft.trim()) {
+      setPinError("PINs did not match — please enter your PIN again.");
+      setPinDraft("");
+      setPinConfirmDraft("");
+      setPinSetupStep("enter");
+      return;
+    }
+
     await setupPinLock(pinDraft.trim(), pinBioOpt);
     setPinDraft("");
+    setPinConfirmDraft("");
+    setPinSetupStep("enter");
   };
 
   const handleSyncAction = async () => {
@@ -736,27 +756,76 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               ) : (
                 <div className="space-y-2">
                   <p className="text-[12px] font-medium">
-                    Set 4–8 Digit Vault PIN
+                    {pinSetupStep === "enter"
+                      ? "Set 4–8 Digit Vault PIN (Step 1 of 2)"
+                      : "Confirm 4–8 Digit Vault PIN (Step 2 of 2)"}
                   </p>
-                  <div className="flex gap-2">
-                    <input
-                      type="password"
-                      aria-label="Set 4 to 8 digit Vault PIN"
-                      inputMode="numeric"
-                      maxLength={8}
-                      value={pinDraft}
-                      onChange={(e) => setPinDraft(e.target.value)}
-                      placeholder="4–8 digits"
-                      className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleEnablePin()}
-                      className="min-h-[44px] shrink-0 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
-                    >
-                      Enable Lock
-                    </button>
-                  </div>
+                  {pinSetupStep === "enter" ? (
+                    <div className="flex gap-2">
+                      <input
+                        type="password"
+                        aria-label="Set 4 to 8 digit Vault PIN"
+                        inputMode="numeric"
+                        maxLength={8}
+                        value={pinDraft}
+                        onChange={(e) => setPinDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void handleEnablePin();
+                          }
+                        }}
+                        placeholder="4–8 digits"
+                        className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleEnablePin()}
+                        className="min-h-[44px] shrink-0 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="password"
+                          aria-label="Confirm 4 to 8 digit Vault PIN"
+                          inputMode="numeric"
+                          maxLength={8}
+                          value={pinConfirmDraft}
+                          onChange={(e) => setPinConfirmDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleEnablePin();
+                            }
+                          }}
+                          placeholder="Re-enter PIN"
+                          className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPinConfirmDraft("");
+                            setPinError(null);
+                            setPinSetupStep("enter");
+                          }}
+                          className="min-h-[44px] shrink-0 rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300"
+                        >
+                          Back
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleEnablePin()}
+                          className="min-h-[44px] shrink-0 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
+                        >
+                          Enable Lock
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {biometricAvailable ? (
                     <label className="flex min-h-[44px] items-center gap-2 text-[11px] text-[#575F6B] dark:text-slate-400">
                       <input

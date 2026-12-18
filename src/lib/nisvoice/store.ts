@@ -64,6 +64,54 @@ export interface UndoDropResult {
 
 export type StoreListener = (snapshot: NisVoiceSnapshot) => void;
 
+export function searchSnapshotVault(
+  snapshot: NisVoiceSnapshot,
+  query: string
+): SearchHits {
+  const q = query.trim().toLowerCase();
+  if (!q) {
+    return {
+      spends: snapshot.spends,
+      ious: snapshot.ious,
+      reminders: snapshot.reminders,
+      notes: [...snapshot.notes].sort(
+        (a, b) => Number(b.pinned) - Number(a.pinned)
+      ),
+    };
+  }
+
+  const cleanTagQuery = q.startsWith('#') ? q.slice(1) : q;
+
+  return {
+    spends: snapshot.spends.filter(
+      (s) =>
+        s.title.toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q) ||
+        s.paymentMode.toLowerCase().includes(q) ||
+        String(s.amount).includes(q)
+    ),
+    ious: snapshot.ious.filter(
+      (i) =>
+        i.person.toLowerCase().includes(q) ||
+        i.note.toLowerCase().includes(q) ||
+        String(i.amount).includes(q)
+    ),
+    reminders: snapshot.reminders.filter(
+      (r) =>
+        r.title.toLowerCase().includes(q) ||
+        r.kind.toLowerCase().includes(q) ||
+        r.rawClause.toLowerCase().includes(q)
+    ),
+    notes: snapshot.notes
+      .filter(
+        (n) =>
+          n.content.toLowerCase().includes(q) ||
+          n.tags.some((t) => t.toLowerCase().includes(cleanTagQuery))
+      )
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned)),
+  };
+}
+
 export class NisVoiceStore {
   private driver: StorageDriver;
   private snapshot: NisVoiceSnapshot;
@@ -1037,48 +1085,7 @@ export class NisVoiceStore {
   }
 
   searchVault(query: string): SearchHits {
-    const q = query.trim().toLowerCase();
-    if (!q) {
-      return {
-        spends: this.snapshot.spends,
-        ious: this.snapshot.ious,
-        reminders: this.snapshot.reminders,
-        notes: [...this.snapshot.notes].sort(
-          (a, b) => Number(b.pinned) - Number(a.pinned)
-        ),
-      };
-    }
-
-    const cleanTagQuery = q.startsWith('#') ? q.slice(1) : q;
-
-    return {
-      spends: this.snapshot.spends.filter(
-        (s) =>
-          s.title.toLowerCase().includes(q) ||
-          s.category.toLowerCase().includes(q) ||
-          s.paymentMode.toLowerCase().includes(q) ||
-          String(s.amount).includes(q)
-      ),
-      ious: this.snapshot.ious.filter(
-        (i) =>
-          i.person.toLowerCase().includes(q) ||
-          i.note.toLowerCase().includes(q) ||
-          String(i.amount).includes(q)
-      ),
-      reminders: this.snapshot.reminders.filter(
-        (r) =>
-          r.title.toLowerCase().includes(q) ||
-          r.kind.toLowerCase().includes(q) ||
-          r.rawClause.toLowerCase().includes(q)
-      ),
-      notes: this.snapshot.notes
-        .filter(
-          (n) =>
-            n.content.toLowerCase().includes(q) ||
-            n.tags.some((t) => t.toLowerCase().includes(cleanTagQuery))
-        )
-        .sort((a, b) => Number(b.pinned) - Number(a.pinned)),
-    };
+    return searchSnapshotVault(this.snapshot, query);
   }
 
   exportBackupJson(now: Date = new Date()): string {

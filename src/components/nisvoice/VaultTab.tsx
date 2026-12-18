@@ -29,8 +29,7 @@ import {
 } from "@/components/nisvoice/NisVoiceProvider";
 import { formatShortTimestamp } from "@/lib/nisvoice/format";
 import { formatMoney } from "@/lib/nisvoice/ledger-math";
-import { MemoryStorageDriver } from "@/lib/nisvoice/storage";
-import { NisVoiceStore } from "@/lib/nisvoice/store";
+import { searchSnapshotVault } from "@/lib/nisvoice/store";
 import {
   CURRENCY_META,
   SPEECH_LOCALE_OPTIONS,
@@ -148,6 +147,15 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const resetSecretDrafts = () => {
     setPinDraft("");
@@ -179,9 +187,8 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
   }, [snapshot.notes]);
 
   const searchResults = useMemo(() => {
-    const tempStore = new NisVoiceStore(new MemoryStorageDriver(), snapshot);
     const effectiveQuery = selectedTag ? `#${selectedTag} ${query}`.trim() : query;
-    const raw = tempStore.searchVault(effectiveQuery);
+    const raw = searchSnapshotVault(snapshot, effectiveQuery);
     if (selectedTag && query.trim()) {
       const q = query.trim().toLowerCase();
       return {
@@ -211,8 +218,12 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
   const handleCopyNote = async (id: string, content: string) => {
     await copyNoteSecret(content);
     setCopiedId(id);
-    window.setTimeout(() => {
+    if (copiedTimerRef.current) {
+      clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = setTimeout(() => {
       setCopiedId((cur) => (cur === id ? null : cur));
+      copiedTimerRef.current = null;
     }, 2500);
   };
 
@@ -371,7 +382,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               type="search"
               aria-label="Search vault notes, codes, expenses, and friends"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setVisibleNoteCount(35);
+              }}
               placeholder="Search gate codes, notes, expenses, friends..."
               className="min-h-[44px] w-full rounded-md bg-transparent text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1648F5] dark:focus-visible:ring-[#7FA2FF]"
             />
@@ -379,7 +393,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               <button
                 type="button"
                 aria-label="Clear search"
-                onClick={() => setQuery("")}
+                onClick={() => {
+                  setQuery("");
+                  setVisibleNoteCount(35);
+                }}
                 className="inline-flex min-h-[44px] min-w-[44px] -mr-2 items-center justify-center rounded-full text-[#575F6B] hover:text-[#111315] dark:text-slate-300"
               >
                 <X className="h-4 w-4" />
@@ -392,7 +409,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               <button
                 type="button"
-                onClick={() => setSelectedTag(null)}
+                onClick={() => {
+                  setSelectedTag(null);
+                  setVisibleNoteCount(35);
+                }}
                 className={`min-h-[44px] shrink-0 rounded-full px-3.5 py-2 text-[11px] font-semibold transition ${
                   selectedTag === null
                     ? "bg-[#111315] dark:bg-[#2554EB] text-white"
@@ -405,9 +425,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                 <button
                   key={tag}
                   type="button"
-                  onClick={() =>
-                    setSelectedTag((prev) => (prev === tag ? null : tag))
-                  }
+                  onClick={() => {
+                    setSelectedTag((prev) => (prev === tag ? null : tag));
+                    setVisibleNoteCount(35);
+                  }}
                   className={`min-h-[44px] shrink-0 rounded-full px-3.5 py-2 text-[11px] font-semibold transition ${
                     selectedTag === tag
                       ? "bg-[#1648F5] dark:bg-[#2554EB] text-white"

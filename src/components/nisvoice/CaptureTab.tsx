@@ -177,6 +177,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savingRef = useRef(false);
+  const listenShortcutHandledRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -247,9 +248,11 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
 
   const hasAiKey = Boolean(snapshot.settings.geminiApiKey.trim());
 
-  const beginVoiceCapture = async () => {
+  const beginVoiceCapture = async (options?: { keepComposerFocus?: boolean }) => {
     try {
-      textareaRef.current?.blur();
+      if (!options?.keepComposerFocus) {
+        textareaRef.current?.blur();
+      }
       setCaptureSource("voice");
       const basePrefix = composerText.trim() ? `${composerText.trim()}, ` : "";
       const handle = await startVoiceCapture({
@@ -271,6 +274,62 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
       textareaRef.current?.focus();
     }
   };
+
+  useEffect(() => {
+    if (listenShortcutHandledRef.current || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("listen") !== "1") return;
+    listenShortcutHandledRef.current = true;
+    url.searchParams.delete("listen");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    textareaRef.current?.focus();
+    if (detectSpeechSupport() === "none") return;
+
+    try {
+      window.localStorage.setItem(MIC_RATIONALE_KEY, "1");
+    } catch {
+      // Ignore
+    }
+    let cancelled = false;
+    void startVoiceCapture({
+      language: snapshot.settings.speechLocale ?? "en-IN",
+      onStateChange: (listening) => {
+        if (!cancelled) setIsListening(listening);
+      },
+      onPartial: (spoken) => {
+        if (!cancelled) setComposerText(spoken);
+      },
+      onFinal: (spoken) => {
+        if (!cancelled) setComposerText(spoken);
+      },
+      onError: (msg) => {
+        if (!cancelled) {
+          setVoiceError(msg);
+          setIsListening(false);
+        }
+      },
+    })
+      .then((handle) => {
+        if (cancelled) {
+          void handle.stop();
+          return;
+        }
+        sessionRef.current = handle;
+        setCaptureSource("voice");
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setIsListening(false);
+          setVoiceError(
+            err instanceof Error ? err.message : "Could not access microphone"
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [setComposerText, snapshot.settings.speechLocale]);
 
   const handleToggleMic = async () => {
     setVoiceError(null);

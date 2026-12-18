@@ -556,4 +556,50 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.locator("html")).toHaveClass(/dark/);
     await expect(page.getByRole("button", { name: "Encrypted Backup (.nisvault)" })).toBeVisible();
   });
+
+  test("PWA Voice Capture shortcut in manifest deep-links /?listen=1 to focus composer and start listening (FINAL-10)", async ({
+    page,
+  }) => {
+    const manifestRes = await page.request.get("/manifest.webmanifest");
+    expect(manifestRes.status()).toBe(200);
+    const manifest = (await manifestRes.json()) as {
+      shortcuts?: Array<{ name: string; url: string }>;
+    };
+    expect(manifest.shortcuts?.some((s) => s.url === "/?listen=1")).toBe(true);
+
+    await page.addInitScript(() => {
+      (window as unknown as Record<string, unknown>).__shortcutListenCount = 0;
+      class FakeSpeechRecognition {
+        lang = "en-IN";
+        interimResults = true;
+        continuous = true;
+        maxAlternatives = 1;
+        onstart: (() => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: ((e: unknown) => void) | null = null;
+        onresult: ((e: unknown) => void) | null = null;
+        start() {
+          const cur = Number((window as unknown as Record<string, unknown>).__shortcutListenCount ?? 0);
+          (window as unknown as Record<string, unknown>).__shortcutListenCount = cur + 1;
+          this.onstart?.();
+        }
+        stop() {
+          this.onend?.();
+        }
+      }
+      Object.defineProperty(window, "SpeechRecognition", {
+        value: FakeSpeechRecognition,
+        configurable: true,
+      });
+    });
+
+    await page.goto("/?listen=1");
+    await expect(page.getByText("Listening... speak naturally")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Stop$/i })).toBeVisible();
+    await expect(page.getByLabel("Capture note or transaction")).toBeFocused();
+    const count = await page.evaluate(
+      () => (window as unknown as Record<string, unknown>).__shortcutListenCount
+    );
+    expect(count).toBe(1);
+  });
 });

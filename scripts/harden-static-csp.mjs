@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const outDir = path.join(process.cwd(), 'out');
+const syncVercel = process.argv.includes('--sync-vercel');
+const allStaticHashes = new Set();
 
 function walkHtml(dir, acc = []) {
   if (!fs.existsSync(dir)) return acc;
@@ -33,26 +35,45 @@ for (const file of htmlFiles) {
     if (/\bsrc\s*=/.test(attrs) || body.trim().length === 0) continue;
     const digest = crypto.createHash('sha256').update(body, 'utf8').digest('base64');
     hashes.add(`'sha256-${digest}'`);
+    allStaticHashes.add(`'sha256-${digest}'`);
   }
 
   const hashTokens = Array.from(hashes).join(' ');
   const replacement = hashTokens ? `script-src 'self' ${hashTokens}` : `script-src 'self'`;
 
   // Rewrite ONLY the HTML <meta http-equiv="Content-Security-Policy"> tag (never touch __next_f script JSON!)
-  const nextHtml = html.replace(
-    /<meta\s+http-equiv="Content-Security-Policy"[^>]*>/i,
-    (metaTag) =>
-      metaTag.replace(
-        /script-src\s+(?:'|&#x27;|&#39;)self(?:'|&#x27;|&#39;)\s+(?:'|&#x27;|&#39;)unsafe-inline(?:'|&#x27;|&#39;)/,
-        replacement
-      )
+  const metaRe = /<meta\s+http-equiv="Content-Security-Policy"[^>]*>/i;
+  if (!metaRe.test(html)) {
+    throw new Error(`Missing <meta Content-Security-Policy> in ${file}`);
+  }
+  const nextHtml = html.replace(metaRe, (metaTag) =>
+    metaTag.replace(/script-src\s+(?:&#x27;|&#39;|[^";])+/, replacement)
   );
 
-  if (nextHtml === html) {
-    throw new Error(`Failed to rewrite <meta Content-Security-Policy> in ${file}`);
+  if (nextHtml !== html) {
+    fs.writeFileSync(file, nextHtml, 'utf8');
   }
-  fs.writeFileSync(file, nextHtml, 'utf8');
   updatedCount += 1;
 }
 
 console.log(`Hardened script-src SHA-256 CSP across ${updatedCount}/${htmlFiles.length} static HTML files.`);
+
+if (syncVercel) {
+  const vercelPath = path.join(process.cwd(), 'vercel.json');
+  if (fs.existsSync(vercelPath)) {
+    const cfg = JSON.parse(fs.readFileSync(vercelPath, 'utf8'));
+    const scriptDirective =
+      allStaticHashes.size > 0
+        ? `script-src 'self' ${Array.from(allStaticHashes).sort().join(' ')}`
+        : `script-src 'self'`;
+    for (const rule of cfg.headers ?? []) {
+      for (const h of rule.headers ?? []) {
+        if (h.key === 'Content-Security-Policy' && typeof h.value === 'string') {
+          h.value = h.value.replace(/script-src\s+[^;]+/, scriptDirective);
+        }
+      }
+    }
+    fs.writeFileSync(vercelPath, `${JSON.stringify(cfg, null, 2)}\n`, 'utf8');
+    console.log(`Synced ${allStaticHashes.size} script-src hashes into vercel.json.`);
+  }
+}

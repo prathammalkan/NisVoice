@@ -1,5 +1,13 @@
-const CACHE_NAME = 'nisvoice-offline-v2';
-const PRECACHE_URLS = ['/', '/privacy', '/manifest.webmanifest'];
+const CACHE_NAME = 'nisvoice-offline-v3';
+const PRECACHE_URLS = [
+  '/',
+  '/privacy/',
+  '/terms/',
+  '/delete-account/',
+  '/manifest.webmanifest',
+  '/icon.svg',
+  '/icon-192.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -24,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname === '/sw.js') return;
 
   if (req.mode === 'navigate') {
     event.respondWith(
@@ -36,7 +44,19 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match('/') || caches.match(req))
+        .catch(() =>
+          caches
+            .match(req)
+            .then((matched) => matched || caches.match('/'))
+            .then(
+              (fallback) =>
+                fallback ||
+                new Response('Offline — reconnect to load this page.', {
+                  status: 503,
+                  headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                })
+            )
+        )
     );
     return;
   }
@@ -45,7 +65,14 @@ self.addEventListener('fetch', (event) => {
     caches.match(req).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
-        if (res.ok && (url.pathname.startsWith('/_next/') || url.pathname.endsWith('.webmanifest'))) {
+        if (
+          res.ok &&
+          (url.pathname.startsWith('/_next/') ||
+            url.pathname.endsWith('.webmanifest') ||
+            url.pathname.endsWith('.svg') ||
+            url.pathname.endsWith('.png') ||
+            url.pathname.endsWith('.woff2'))
+        ) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }

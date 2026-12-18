@@ -2,14 +2,25 @@
   "framework": "nextjs",
   "buildCommand": "npm run build",
   "outputDirectory": "out",
-  "regions": ["bom1"],
+  "regions": [
+    "bom1"
+  ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
         {
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(self), geolocation=(), browsing-topics=()"
@@ -20,7 +31,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self'; media-src 'self'; manifest-src 'self'; child-src 'none'; connect-src 'self' https://generativelanguage.googleapis.com https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' 'sha256-4F8UJLo3VjP/i00CcCbbm80CiL4ojdCGh7evqqedzxM=' 'sha256-4dQUa8bH5LvLzYIcBms1vpzoyfCvkXLdtcnr1VWH+j0=' 'sha256-5hNnlBygIdkoMD6JnzUmI+I3Bv+dr4RE71aTp0zm+RQ=' 'sha256-6d+MuiKqDWcdDbS/qi4rPPSJnH1E2Tkyn3dqiVDPC/I=' 'sha256-AaCF3+oFUinSHAfzRFFBFcRgrlmHoN5KpidEdguA06s=' 'sha256-AcLz4m5oxckRROmEcXpCZKeKd8v6D6nXDWGqwn/CZGI=' 'sha256-Aq718Nd9ouJhR6In7eysZiCiKo+5k2EvuBBmO+ct2yA=' 'sha256-CK28+kOqS5CKQIjN0sliQwjLxHXKUMVA4a4PxlD0Kws=' 'sha256-GMV1EhMpfrO3begcLYw1Ty0Hqjz/IrHfHEgU75Jz0ZM=' 'sha256-KC9wnDgAUP2AYp7n5NC9N+vvdQQCw+LPirTOmTm+BZY=' 'sha256-N/XKCBYCRAO+jaNj19n3cc07/Jx5hGvA2yM4+gFO1xs=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-RLff46INbckYbhU+GwU7yO6mZnsLByZruYlKjQ0xfNE=' 'sha256-TQSCO1JCdr2NqK22Jfy667sJkalqdmQFJn6IAHEcY1o=' 'sha256-f5+KMTG8Y2yKa5Xi/6Phb79p0H1wxlTFST0FoKTd+1o=' 'sha256-fbv0SouAVCPwjxByaLjEwbN6X7PBzlYa3HBanA76wrI=' 'sha256-hwrezOhOMp1QOzxFhWtEBmS470ODmVXZfPAZwR3poQU=' 'sha256-iY6Bwlt/eOw6aCs6PYEE9lee9mkhEoZdgdExAp4RjgI=' 'sha256-mHo2H2unjJCr70h1kL/08Dxhm35y3ZVKSc3zuB9Eca4=' 'sha256-mz9tHGX23rJFP5wFh53fpOQMbNagtDdF2TwK5RNcRHM=' 'sha256-nhuikEusglCyea4qUCtlU2aPvOv9hey5+Wg1BlwdeEg=' 'sha256-re520FvMI9OUzi+gpMH0FLmp61XldXdMI+6rLpkshHY=' 'sha256-sLt7QLQ7jNyVOFtv8fxXUghQ+hl2v7Oc3CMXeOL6RO0=' 'sha256-tjRtNC90ofbXz3ebhgWMG+tykYfMKOhY+qFBRW5Jsrs=' 'sha256-vAdPzeOK8rlecmVTIOGS2f38BiQ4lj/PG2o4cUy/lb8=' 'sha256-wkcBJIjYSJaDv8bgdzdB/H9dGc/Fm1TZ/t6VqoLIWE4=' 'sha256-xLpYEtHX0s5WbA90pkXAh9+sMRxUO6oBjDhIFS8aaEg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self'; media-src 'self'; manifest-src 'self'; child-src 'none'; connect-src 'self' https://generativelanguage.googleapis.com https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
         }
       ]
     }

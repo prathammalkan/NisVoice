@@ -49,6 +49,8 @@ import {
 } from "@/lib/nisvoice/security";
 import {
   createEmptySnapshot,
+  getSyncChannelName,
+  getTabInstanceId,
   IndexedDbStorageDriver,
   type NisVoiceSettings,
   type NisVoiceSnapshot,
@@ -288,8 +290,38 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
 
+    let broadcastChannel: BroadcastChannel | null = null;
+    if (typeof window !== "undefined" && typeof BroadcastChannel !== "undefined") {
+      try {
+        broadcastChannel = new BroadcastChannel(getSyncChannelName());
+        broadcastChannel.onmessage = (event: MessageEvent) => {
+          const msg = event.data as { senderId?: string; type?: string } | null;
+          if (!msg || msg.senderId === getTabInstanceId()) return;
+          void (async () => {
+            if (msg.type === "cleared") {
+              driver.setSealContext(null);
+              await store.hydrate();
+              setIsLocked(false);
+              return;
+            }
+            const sealed = await driver.peekSealedState();
+            if (sealed && !driver.getSealContext()) {
+              store.wipeMemoryForLock(sealed.publicSettings);
+              writeLockHint(true);
+              setIsLocked(true);
+              return;
+            }
+            await store.hydrate();
+          })();
+        };
+      } catch {
+        broadcastChannel = null;
+      }
+    }
+
     return () => {
       unsubscribe();
+      broadcastChannel?.close();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, [driver, store]);

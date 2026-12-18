@@ -87,10 +87,147 @@ export interface LockGuardState {
   cooldownUntil: number | null;
 }
 
+export interface SaveOptions {
+  replace?: boolean;
+  prunedTombstoneIds?: string[];
+}
+
 export interface StorageDriver {
   load(): Promise<NisVoiceSnapshot | null>;
-  save(snapshot: NisVoiceSnapshot): Promise<void>;
+  save(snapshot: NisVoiceSnapshot, options?: SaveOptions): Promise<void>;
   clear(): Promise<void>;
+}
+
+const DB_LOCK_NAME = 'nisvoice-db';
+const SYNC_CHANNEL_NAME = 'nisvoice-workspace-sync';
+const TAB_INSTANCE_ID =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `tab_${Math.random().toString(36).slice(2, 10)}`;
+
+export function resolveItemTimestampMs(item: {
+  updatedAt?: string;
+  settledAt?: string;
+  completedAt?: string;
+  createdAt?: string;
+  occurredAt?: string;
+}): number {
+  const candidates = [
+    item.updatedAt,
+    item.settledAt,
+    item.completedAt,
+    item.createdAt,
+    item.occurredAt,
+  ];
+  let best = 0;
+  for (const field of candidates) {
+    if (typeof field === 'string') {
+      const parsed = Date.parse(field);
+      if (Number.isFinite(parsed) && parsed > best) {
+        best = parsed;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Combines an existing persisted snapshot with an incoming mutation snapshot so
+ * concurrent tabs writing without a reload preserve each other's additions,
+ * latest item edits (Last-Write-Wins), and deletion tombstones.
+ */
+export function mergeSnapshotsForSave(
+  onDisk: NisVoiceSnapshot,
+  incoming: NisVoiceSnapshot,
+  options?: SaveOptions
+): NisVoiceSnapshot {
+  const prunedSet = new Set(options?.prunedTombstoneIds ?? []);
+  const deletedItemIds = Array.from(
+    new Set([...(incoming.deletedItemIds ?? []), ...(onDisk.deletedItemIds ?? [])])
+  )
+    .filter((id) => !prunedSet.has(id))
+    .slice(0, 500);
+  const deletedSet = new Set(deletedItemIds);
+
+  const mergeCollection = <
+    T extends {
+      id: string;
+      updatedAt?: string;
+      settledAt?: string;
+      completedAt?: string;
+      createdAt?: string;
+      occurredAt?: string;
+    },
+  >(
+    diskItems: T[],
+    incomingItems: T[]
+  ): T[] => {
+    const byId = new Map<string, T>();
+    for (const item of diskItems) {
+      if (!deletedSet.has(item.id)) {
+        byId.set(item.id, item);
+      }
+    }
+    for (const item of incomingItems) {
+      if (deletedSet.has(item.id)) continue;
+      const existing = byId.get(item.id);
+      if (
+        !existing ||
+        resolveItemTimestampMs(item) >= resolveItemTimestampMs(existing)
+      ) {
+        byId.set(item.id, item);
+      }
+    }
+    return Array.from(byId.values());
+  };
+
+  return {
+    schemaVersion: 1,
+    updatedAt: incoming.updatedAt || onDisk.updatedAt,
+    spends: mergeCollection(onDisk.spends, incoming.spends),
+    ious: mergeCollection(onDisk.ious, incoming.ious),
+    reminders: mergeCollection(onDisk.reminders, incoming.reminders),
+    notes: mergeCollection(onDisk.notes, incoming.notes),
+    drops: mergeCollection(onDisk.drops, incoming.drops).slice(0, 150),
+    tripGroups: mergeCollection(onDisk.tripGroups ?? [], incoming.tripGroups ?? []),
+    recurringEvents: mergeCollection(
+      onDisk.recurringEvents ?? [],
+      incoming.recurringEvents ?? []
+    ),
+    deletedItemIds,
+    settings: { ...incoming.settings },
+  };
+}
+
+export function getSyncChannelName(): string {
+  return SYNC_CHANNEL_NAME;
+}
+
+export function getTabInstanceId(): string {
+  return TAB_INSTANCE_ID;
+}
+
+function postWorkspaceBroadcast(type: 'updated' | 'cleared'): void {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      ch.postMessage({ senderId: TAB_INSTANCE_ID, type, ts: Date.now() });
+      ch.close();
+    }
+  } catch {
+    // Ignore when BroadcastChannel is unsupported or closed
+  }
+}
+
+async function withDbLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.locks &&
+    typeof navigator.locks.request === 'function'
+  ) {
+    return navigator.locks.request(DB_LOCK_NAME, fn);
+  }
+  return fn();
 }
 
 export const DEFAULT_SETTINGS: NisVoiceSettings = {
@@ -315,8 +452,12 @@ export class MemoryStorageDriver implements StorageDriver {
     return this.data ? cloneSnapshot(this.data) : null;
   }
 
-  async save(snapshot: NisVoiceSnapshot): Promise<void> {
-    this.data = cloneSnapshot(snapshot);
+  async save(snapshot: NisVoiceSnapshot, options?: SaveOptions): Promise<void> {
+    const incoming = cloneSnapshot(snapshot);
+    this.data =
+      !options?.replace && this.data
+        ? mergeSnapshotsForSave(this.data, incoming, options)
+        : incoming;
   }
 
   async clear(): Promise<void> {
@@ -511,6 +652,27 @@ export class IndexedDbStorageDriver implements StorageDriver {
     }
   }
 
+  private async readUnlockedSnapshotFromIdb(
+    activeSeal: SealContext | null
+  ): Promise<NisVoiceSnapshot | null> {
+    const loaded = await this.readIdbKey(SNAPSHOT_KEY);
+    if (!loaded) return null;
+
+    if (isSealedRecord(loaded)) {
+      if (!activeSeal) {
+        throw new Error('Workspace sealed on disk; unlock required before saving.');
+      }
+      const jsonText = await decryptWithPassphrase(
+        loaded.encryptedSnapshot,
+        activeSeal.vaultKey
+      );
+      const clean = sanitizeParsedJsonTree(JSON.parse(jsonText));
+      return validateSnapshotShape(clean);
+    }
+
+    return validateSnapshotShape(loaded);
+  }
+
   async load(): Promise<NisVoiceSnapshot | null> {
     if (typeof window === 'undefined' || !('indexedDB' in window)) {
       return readLegacyLocalStorageOnce();
@@ -556,30 +718,41 @@ export class IndexedDbStorageDriver implements StorageDriver {
     }
   }
 
-  async save(snapshot: NisVoiceSnapshot): Promise<void> {
+  async save(snapshot: NisVoiceSnapshot, options?: SaveOptions): Promise<void> {
     const copy = cloneSnapshot(snapshot);
     const activeSeal = this.sealContext;
     this.writeQueue = this.writeQueue.then(async () => {
       if (typeof window === 'undefined' || !('indexedDB' in window)) return;
       try {
-        if (copy.settings.lockEnabled && activeSeal) {
-          const encryptedSnapshot = await encryptWithPassphrase(
-            JSON.stringify(copy),
-            activeSeal.vaultKey
-          );
-          const sealedRecord: SealedWorkspaceRecord = {
-            kind: 'nisvoice-sealed-v1',
-            publicSettings: buildPublicSettings(copy.settings),
-            wrappedKeyPin: activeSeal.wrappedKeyPin,
-            encryptedSnapshot,
-          };
-          await this.writeIdbKey(SNAPSHOT_KEY, sealedRecord);
-        } else {
-          await this.writeIdbKey(SNAPSHOT_KEY, copy);
-        }
-        clearLegacyLocalStorageSnapshot();
+        await withDbLock(async () => {
+          let snapshotToWrite = copy;
+          if (!options?.replace) {
+            const onDisk = await this.readUnlockedSnapshotFromIdb(activeSeal);
+            if (onDisk) {
+              snapshotToWrite = mergeSnapshotsForSave(onDisk, copy, options);
+            }
+          }
+
+          if (snapshotToWrite.settings.lockEnabled && activeSeal) {
+            const encryptedSnapshot = await encryptWithPassphrase(
+              JSON.stringify(snapshotToWrite),
+              activeSeal.vaultKey
+            );
+            const sealedRecord: SealedWorkspaceRecord = {
+              kind: 'nisvoice-sealed-v1',
+              publicSettings: buildPublicSettings(snapshotToWrite.settings),
+              wrappedKeyPin: activeSeal.wrappedKeyPin,
+              encryptedSnapshot,
+            };
+            await this.writeIdbKey(SNAPSHOT_KEY, sealedRecord);
+          } else {
+            await this.writeIdbKey(SNAPSHOT_KEY, snapshotToWrite);
+          }
+          clearLegacyLocalStorageSnapshot();
+        });
+        postWorkspaceBroadcast('updated');
       } catch {
-        // Ignore IDB failure cleanly
+        // Ignore IDB or sealed-tab failure cleanly
       }
     });
     return this.writeQueue;
@@ -598,15 +771,18 @@ export class IndexedDbStorageDriver implements StorageDriver {
       }
       if (typeof window === 'undefined' || !('indexedDB' in window)) return;
       try {
-        const db = await openDatabase();
-        await new Promise<void>((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, 'readwrite');
-          tx.objectStore(STORE_NAME).delete(SNAPSHOT_KEY);
-          tx.objectStore(STORE_NAME).delete(LOCK_GUARD_KEY);
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
+        await withDbLock(async () => {
+          const db = await openDatabase();
+          await new Promise<void>((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).delete(SNAPSHOT_KEY);
+            tx.objectStore(STORE_NAME).delete(LOCK_GUARD_KEY);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          db.close();
         });
-        db.close();
+        postWorkspaceBroadcast('cleared');
       } catch {
         // Ignore
       }

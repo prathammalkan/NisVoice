@@ -90,16 +90,25 @@ export class NisVoiceStore {
     };
   }
 
-  private emitAndPersist(): Promise<void> {
+  private async emitAndPersist(options?: {
+    replace?: boolean;
+    prunedTombstoneIds?: string[];
+  }): Promise<void> {
     this.snapshot = {
       ...this.snapshot,
       updatedAt: new Date().toISOString(),
     };
     const current = this.snapshot;
-    for (const listener of this.listeners) {
-      listener(current);
+    await this.driver.save(current, options);
+    if (!options?.replace) {
+      const latest = await this.driver.load();
+      if (latest) {
+        this.snapshot = latest;
+      }
     }
-    return this.driver.save(current);
+    for (const listener of this.listeners) {
+      listener(this.snapshot);
+    }
   }
 
   wipeMemoryForLock(publicSettings: Partial<NisVoiceSettings>): void {
@@ -127,7 +136,7 @@ export class NisVoiceStore {
       ...this.snapshot,
       deletedItemIds: remaining,
     };
-    await this.emitAndPersist();
+    await this.emitAndPersist({ prunedTombstoneIds: idsToRemove });
   }
 
   async hydrate(): Promise<NisVoiceSnapshot> {
@@ -405,14 +414,14 @@ export class NisVoiceStore {
   }
 
   async updateSpend(updated: SpendEntry): Promise<void> {
+    const prev = this.snapshot.spends.find((s) => s.id === updated.id);
     const stamped: SpendEntry = {
       ...updated,
-      updatedAt: updated.updatedAt ?? new Date().toISOString(),
+      updatedAt: prev ? new Date().toISOString() : (updated.updatedAt ?? new Date().toISOString()),
     };
-    const exists = this.snapshot.spends.some((s) => s.id === stamped.id);
     this.snapshot = {
       ...this.snapshot,
-      spends: exists
+      spends: prev
         ? this.snapshot.spends.map((s) => (s.id === stamped.id ? stamped : s))
         : [stamped, ...this.snapshot.spends],
     };
@@ -420,15 +429,15 @@ export class NisVoiceStore {
   }
 
   async updateIou(updated: IouEntry): Promise<void> {
+    const prev = this.snapshot.ious.find((i) => i.id === updated.id);
     const normalized: IouEntry = {
       ...updated,
       personKey: normalizePersonKey(updated.person),
-      updatedAt: updated.updatedAt ?? new Date().toISOString(),
+      updatedAt: prev ? new Date().toISOString() : (updated.updatedAt ?? new Date().toISOString()),
     };
-    const exists = this.snapshot.ious.some((i) => i.id === normalized.id);
     this.snapshot = {
       ...this.snapshot,
-      ious: exists
+      ious: prev
         ? this.snapshot.ious.map((i) => (i.id === normalized.id ? normalized : i))
         : [normalized, ...this.snapshot.ious],
     };
@@ -436,14 +445,14 @@ export class NisVoiceStore {
   }
 
   async updateReminder(updated: ReminderEntry): Promise<void> {
+    const prev = this.snapshot.reminders.find((r) => r.id === updated.id);
     const stamped: ReminderEntry = {
       ...updated,
-      updatedAt: updated.updatedAt ?? new Date().toISOString(),
+      updatedAt: prev ? new Date().toISOString() : (updated.updatedAt ?? new Date().toISOString()),
     };
-    const exists = this.snapshot.reminders.some((r) => r.id === stamped.id);
     this.snapshot = {
       ...this.snapshot,
-      reminders: exists
+      reminders: prev
         ? this.snapshot.reminders.map((r) => (r.id === stamped.id ? stamped : r))
         : [stamped, ...this.snapshot.reminders],
     };
@@ -1179,7 +1188,7 @@ export class NisVoiceStore {
       };
     }
 
-    await this.emitAndPersist();
+    await this.emitAndPersist({ replace: mode === 'replace' });
     const importedCount =
       valid.spends.length +
       valid.ious.length +
@@ -1303,7 +1312,7 @@ export class NisVoiceStore {
     );
     this.snapshot = createEmptySnapshot();
     await this.driver.clear();
-    await this.emitAndPersist();
+    await this.emitAndPersist({ replace: true });
     return cancelledNotificationIds;
   }
 }

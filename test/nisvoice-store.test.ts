@@ -277,3 +277,28 @@ test('NV-S09: AUD-006 Last-Write-Wins merge keeps newer unsynced local edits ove
   assert.equal(s2?.title, 'Newer Remote Title');
   assert.equal(s2?.amount, 250);
 });
+
+test('NV-S10: AUD-007 sequential writes across two concurrent tab stores preserve both records', async () => {
+  const sharedDriver = new MemoryStorageDriver();
+  const tab1Store = new NisVoiceStore(sharedDriver);
+  const tab2Store = new NisVoiceStore(sharedDriver);
+  await tab1Store.hydrate();
+  await tab2Store.hydrate();
+
+  const p1 = parseDropInput('Paid 111 tab one coffee', NOW);
+  await tab1Store.commitDrop('Paid 111 tab one coffee', p1.drafts, 'text', NOW);
+
+  // Tab 2 saves without hydrating Tab 1's write first
+  const p2 = parseDropInput('Paid 222 tab two lunch', new Date(NOW.getTime() + 1000));
+  await tab2Store.commitDrop(
+    'Paid 222 tab two lunch',
+    p2.drafts,
+    'text',
+    new Date(NOW.getTime() + 1000)
+  );
+
+  const reloadStore = new NisVoiceStore(sharedDriver);
+  const reloaded = await reloadStore.hydrate();
+  const amounts = reloaded.spends.map((s) => s.amount).sort((a, b) => a - b);
+  assert.deepEqual(amounts, [111, 222]);
+});

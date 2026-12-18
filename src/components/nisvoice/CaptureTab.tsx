@@ -144,6 +144,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
     map: Record<number, ParsedActionDraft>;
   }>({ text: "", map: {} });
   const [aiLoading, setAiLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [aiOverride, setAiOverride] = useState<{
     text: string;
     drafts: ParsedActionDraft[];
@@ -163,6 +164,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
   const sessionRef = useRef<VoiceSessionHandle | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savingRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -282,31 +284,38 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
   };
 
   const handleSave = async () => {
-    if (!composerText.trim() || activeDrafts.length === 0) return;
-    if (isListening && sessionRef.current) {
-      await sessionRef.current.stop();
-      sessionRef.current = null;
-    }
-    const savedCount = activeDrafts.length;
-    const nextDropNumber = snapshot.drops.length + 1;
-    await saveDrop(composerText, activeDrafts, captureSource);
-    setComposerText("");
-    setExcludedState({ text: "", indices: [] });
-    setDraftOverrides({ text: "", map: {} });
-    setAiOverride(null);
-    setCaptureSource("text");
-    setVoiceError(null);
+    if (savingRef.current || !composerText.trim() || activeDrafts.length === 0) return;
+    savingRef.current = true;
+    setIsSaving(true);
+    try {
+      if (isListening && sessionRef.current) {
+        await sessionRef.current.stop();
+        sessionRef.current = null;
+      }
+      const savedCount = activeDrafts.length;
+      const nextDropNumber = snapshot.drops.length + 1;
+      await saveDrop(composerText, activeDrafts, captureSource);
+      setComposerText("");
+      setExcludedState({ text: "", indices: [] });
+      setDraftOverrides({ text: "", map: {} });
+      setAiOverride(null);
+      setCaptureSource("text");
+      setVoiceError(null);
 
-    if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
-    setCelebration({
-      count: savedCount,
-      dropNumber: nextDropNumber,
-      headline:
-        savedCount > 1
-          ? `Auto-split into ${savedCount} organized channels`
-          : "Captured & filed cleanly on device",
-    });
-    celebrationTimerRef.current = setTimeout(() => setCelebration(null), 4500);
+      if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+      setCelebration({
+        count: savedCount,
+        dropNumber: nextDropNumber,
+        headline:
+          savedCount > 1
+            ? `Auto-split into ${savedCount} organized channels`
+            : "Captured & filed cleanly on device",
+      });
+      celebrationTimerRef.current = setTimeout(() => setCelebration(null), 4500);
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+    }
   };
 
   const toggleExcludeDraft = (idx: number) => {
@@ -529,12 +538,12 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           <button
             type="button"
             data-testid="save-drop-btn"
-            disabled={!composerText.trim() || activeDrafts.length === 0}
+            disabled={isSaving || !composerText.trim() || activeDrafts.length === 0}
             onClick={() => void handleSave()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#4D78FF] px-4 py-2 text-[12px] font-semibold text-white shadow-xs active:scale-95 disabled:opacity-40 transition"
           >
             <Check className="h-3.5 w-3.5" />
-            Save ({activeDrafts.length})
+            {isSaving ? "Saving..." : `Save (${activeDrafts.length})`}
           </button>
         </div>
       </section>

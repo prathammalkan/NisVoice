@@ -417,52 +417,60 @@ export function simplifyGroupDebts(
   members: string[],
   expenses: GroupExpenseEntry[]
 ): GroupDebtSummary {
-  const balances: Record<string, number> = {};
-  for (const m of members) balances[m] = 0;
+  const balancesMinor: Record<string, number> = {};
+  for (const m of members) balancesMinor[m] = 0;
 
-  let totalSpend = 0;
+  let totalMinor = 0;
   for (const exp of expenses) {
-    totalSpend += exp.amount;
-    const share = exp.amount / Math.max(1, exp.participants.length);
-    balances[exp.paidBy] = (balances[exp.paidBy] ?? 0) + exp.amount;
+    const expMinor = Math.round(exp.amount * 100);
+    if (!Number.isFinite(expMinor) || expMinor <= 0) continue;
+    totalMinor += expMinor;
+    const participantCount = Math.max(1, exp.participants.length);
+    const baseShare = Math.trunc(expMinor / participantCount);
+    let remainder = expMinor - baseShare * participantCount;
+
+    balancesMinor[exp.paidBy] = (balancesMinor[exp.paidBy] ?? 0) + expMinor;
     for (const p of exp.participants) {
-      balances[p] = (balances[p] ?? 0) - share;
+      const extra = remainder > 0 ? 1 : 0;
+      if (remainder > 0) remainder -= 1;
+      balancesMinor[p] = (balancesMinor[p] ?? 0) - (baseShare + extra);
     }
   }
 
-  const debtors: Array<{ name: string; amt: number }> = [];
-  const creditors: Array<{ name: string; amt: number }> = [];
+  const balances: Record<string, number> = {};
+  const debtors: Array<{ name: string; minor: number }> = [];
+  const creditors: Array<{ name: string; minor: number }> = [];
 
-  for (const [name, bal] of Object.entries(balances)) {
-    const rounded = Math.round(bal);
-    if (rounded < -1) debtors.push({ name, amt: -rounded });
-    else if (rounded > 1) creditors.push({ name, amt: rounded });
+  for (const [name, minor] of Object.entries(balancesMinor)) {
+    balances[name] = minor / 100;
+    if (minor < 0) debtors.push({ name, minor: -minor });
+    else if (minor > 0) creditors.push({ name, minor });
   }
 
-  debtors.sort((a, b) => b.amt - a.amt);
-  creditors.sort((a, b) => b.amt - a.amt);
+  debtors.sort((a, b) => b.minor - a.minor);
+  creditors.sort((a, b) => b.minor - a.minor);
 
   const transfers: SimplifiedTransfer[] = [];
   let i = 0;
   let j = 0;
   while (i < debtors.length && j < creditors.length) {
-    const transferAmt = Math.min(debtors[i].amt, creditors[j].amt);
-    if (transferAmt > 0) {
+    const transferMinor = Math.min(debtors[i].minor, creditors[j].minor);
+    if (transferMinor > 0) {
       transfers.push({
         from: debtors[i].name,
         to: creditors[j].name,
-        amount: transferAmt,
+        amount: transferMinor / 100,
       });
     }
-    debtors[i].amt -= transferAmt;
-    creditors[j].amt -= transferAmt;
-    if (debtors[i].amt === 0) i += 1;
-    if (creditors[j].amt === 0) j += 1;
+    debtors[i].minor -= transferMinor;
+    creditors[j].minor -= transferMinor;
+    if (debtors[i].minor === 0) i += 1;
+    if (creditors[j].minor === 0) j += 1;
   }
 
   return {
-    totalSpend: roundMoney(totalSpend),
-    perHeadAvg: members.length > 0 ? Math.round(totalSpend / members.length) : 0,
+    totalSpend: roundMoney(totalMinor / 100),
+    perHeadAvg: members.length > 0 ? roundMoney(totalMinor / 100 / members.length) : 0,
     balances,
     transfers,
   };

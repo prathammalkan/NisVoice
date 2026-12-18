@@ -302,3 +302,28 @@ test('NV-S10: AUD-007 sequential writes across two concurrent tab stores preserv
   const amounts = reloaded.spends.map((s) => s.amount).sort((a, b) => a - b);
   assert.deepEqual(amounts, [111, 222]);
 });
+
+test('NV-S11: AUD-014 auto-reopens settled group transfer path when new expense changes balance', async () => {
+  const store = new NisVoiceStore(new MemoryStorageDriver());
+  await store.hydrate();
+  await store.seedDemoWorkspace(NOW);
+
+  const coorg = store.getSnapshot().tripGroups.find((g) => g.id === 'grp-demo-coorg');
+  assert.ok(coorg);
+  await store.toggleGroupSettlementPath(coorg.id, 'Kabir->You');
+  assert.ok(
+    store.getSnapshot().tripGroups[0].settledPathKeys?.includes('Kabir->You')
+  );
+
+  await store.addGroupExpense(coorg.id, {
+    title: 'Extra Flight',
+    paidBy: 'You',
+    amount: 4000,
+    participants: ['You', 'Aman', 'Priya', 'Kabir'],
+    dateLabel: '18 Dec',
+    category: 'Travel',
+  });
+
+  const afterGroup = store.getSnapshot().tripGroups.find((g) => g.id === coorg.id);
+  assert.equal(afterGroup?.settledPathKeys?.includes('Kabir->You'), false);
+});

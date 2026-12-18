@@ -1,4 +1,4 @@
-import { normalizePersonKey } from './ledger-math.ts';
+import { normalizePersonKey, simplifyGroupDebts } from './ledger-math.ts';
 import {
   decryptWithPassphrase,
   encryptWithPassphrase,
@@ -492,15 +492,34 @@ export class NisVoiceStore {
     const nowIso = new Date().toISOString();
     this.snapshot = {
       ...this.snapshot,
-      tripGroups: (this.snapshot.tripGroups ?? []).map((g) =>
-        g.id === groupId
-          ? {
-              ...g,
-              expenses: [entry, ...g.expenses],
-              updatedAt: nowIso,
-            }
-          : g
-      ),
+      tripGroups: (this.snapshot.tripGroups ?? []).map((g) => {
+        if (g.id !== groupId) return g;
+        const nextExpenses = [entry, ...g.expenses];
+        const prevTransfers = new Map(
+          simplifyGroupDebts(g.members, g.expenses).transfers.map((t) => [
+            `${t.from}->${t.to}`,
+            t.amount,
+          ])
+        );
+        const nextTransfers = new Map(
+          simplifyGroupDebts(g.members, nextExpenses).transfers.map((t) => [
+            `${t.from}->${t.to}`,
+            t.amount,
+          ])
+        );
+        const nextSettled = (g.settledPathKeys ?? []).filter(
+          (key) =>
+            nextTransfers.has(key) &&
+            prevTransfers.has(key) &&
+            Math.abs((nextTransfers.get(key) ?? 0) - (prevTransfers.get(key) ?? 0)) < 0.005
+        );
+        return {
+          ...g,
+          expenses: nextExpenses,
+          settledPathKeys: nextSettled,
+          updatedAt: nowIso,
+        };
+      }),
     };
     await this.emitAndPersist();
   }

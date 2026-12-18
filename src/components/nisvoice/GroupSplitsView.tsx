@@ -242,7 +242,8 @@ export function GroupSplitsView() {
                   />
                   <input
                     type="number"
-                    min="1"
+                    min="0.01"
+                    step="any"
                     value={expAmount}
                     onChange={(e) => setExpAmount(e.target.value)}
                     placeholder={`${curSymbol} Amt`}

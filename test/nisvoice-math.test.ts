@@ -362,3 +362,21 @@ test('NV-M07: AUD-003 summarizes mixed currencies separately without cross-curre
   assert.equal(agg.owedToMeByCurrency.INR, 800);
   assert.equal(agg.iOweByCurrency.USD, 20);
 });
+
+test('NV-M08: AUD-014 preserves sub-unit (<1) group debt transfers using minor units', () => {
+  const members = ['You', 'Aman'];
+  const expenses: GroupExpenseEntry[] = [
+    {
+      id: 'ge_sub1',
+      title: 'Small tip',
+      amount: 1.5,
+      paidBy: 'You',
+      participants: ['You', 'Aman'],
+      dateLabel: '18 Dec',
+      category: 'Other',
+    },
+  ];
+  const debt = simplifyGroupDebts(members, expenses);
+  assert.equal(debt.transfers.length, 1);
+  assert.deepEqual(debt.transfers[0], { from: 'Aman', to: 'You', amount: 0.75 });
+});

@@ -18,6 +18,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { SettingsTriggerButton } from "@/components/nisvoice/SettingsControls";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import { formatDueLabel, formatShortTimestamp } from "@/lib/nisvoice/format";
 import {
@@ -41,6 +42,7 @@ interface CaptureTabProps {
     draft: ParsedActionDraft,
     onSave: (idx: number, nextDraft: ParsedActionDraft) => void
   ) => void;
+  onOpenSettings?: () => void;
 }
 
 const QUICK_STARTERS = [
@@ -131,7 +133,7 @@ function draftBadgeMeta(
   };
 }
 
-export function CaptureTab({ onEditDraft }: CaptureTabProps) {
+export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
   const {
     snapshot,
     composerText,
@@ -433,7 +435,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
   return (
     <div className="space-y-4 pb-4" data-testid="capture-screen">
       {/* Compact Header with inline On-Device & Lock pill */}
-      <header className="flex items-center justify-between gap-2 pt-1">
+      <header className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2.5 min-w-0">
           <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
             NisVoice
@@ -444,26 +446,29 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           </span>
         </div>
 
-        {snapshot.settings.lockEnabled ? (
-          <button
-            type="button"
-            onClick={lockAppNow}
-            aria-label="Lock NisVoice"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
-          >
-            <Lock className="h-3 w-3 text-[#1648F5] dark:text-[#4D78FF]" />
-            Lock
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setActiveTab("vault")}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
-          >
-            <Lock className="h-3 w-3" />
-            Set PIN
-          </button>
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {snapshot.settings.lockEnabled ? (
+            <button
+              type="button"
+              onClick={lockAppNow}
+              aria-label="Lock NisVoice"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
+            >
+              <Lock className="h-3 w-3 text-[#1648F5] dark:text-[#4D78FF]" />
+              Lock
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setActiveTab("vault")}
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
+            >
+              <Lock className="h-3 w-3" />
+              Set PIN
+            </button>
+          )}
+          <SettingsTriggerButton onClick={onOpenSettings} />
+        </div>
       </header>
 
       {/* 3-Column Daily Summary Strip */}

@@ -49,6 +49,13 @@ const PrivacySheetModal = dynamic(
     ),
   { ssr: false }
 );
+const SettingsSheet = dynamic(
+  () =>
+    import("@/components/nisvoice/SettingsSheet").then(
+      (m) => m.SettingsSheet
+    ),
+  { ssr: false }
+);
 
 function NisVoiceShell() {
   const {
@@ -79,6 +86,7 @@ function NisVoiceShell() {
     onDraftSave?: (index: number, nextDraft: ParsedActionDraft) => void;
   } | null>(null);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   const radarBadge = useMemo(() => {
     const buckets = bucketReminders(snapshot.reminders);
@@ -187,6 +195,7 @@ function NisVoiceShell() {
                   onDraftSave,
                 })
               }
+              onOpenSettings={() => setShowSettingsModal(true)}
             />
           )}
           {activeTab === "today" && (
@@ -194,6 +203,7 @@ function NisVoiceShell() {
               onEditReminder={(entry) =>
                 setEditRequest({ target: { mode: "saved-reminder", entry } })
               }
+              onOpenSettings={() => setShowSettingsModal(true)}
             />
           )}
           {activeTab === "money" && (
@@ -204,6 +214,7 @@ function NisVoiceShell() {
               onEditIou={(entry) =>
                 setEditRequest({ target: { mode: "saved-iou", entry } })
               }
+              onOpenSettings={() => setShowSettingsModal(true)}
             />
           )}
           {activeTab === "vault" && (
@@ -212,6 +223,7 @@ function NisVoiceShell() {
               onEditNote={(entry) =>
                 setEditRequest({ target: { mode: "saved-note", entry } })
               }
+              onOpenSettings={() => setShowSettingsModal(true)}
             />
           )}
         </div>
@@ -284,6 +296,11 @@ function NisVoiceShell() {
       <PrivacySheetModal
         open={showPrivacyModal}
         onClose={() => setShowPrivacyModal(false)}
+      />
+
+      <SettingsSheet
+        open={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
       />
     </div>
   );

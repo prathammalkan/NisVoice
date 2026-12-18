@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { SettingsTriggerButton } from "@/components/nisvoice/SettingsControls";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import { RadarCalendarView } from "@/components/nisvoice/RadarCalendarView";
 import { formatDueLabel } from "@/lib/nisvoice/format";
@@ -22,6 +23,7 @@ import type { ReminderEntry } from "@/lib/nisvoice/types";
 
 interface TodayTabProps {
   onEditReminder: (rem: ReminderEntry) => void;
+  onOpenSettings?: () => void;
 }
 
 type RadarMode = "timeline" | "calendar";
@@ -55,7 +57,7 @@ function kindBadge(kind: ReminderEntry["kind"]) {
   };
 }
 
-export function TodayTab({ onEditReminder }: TodayTabProps) {
+export function TodayTab({ onEditReminder, onOpenSettings }: TodayTabProps) {
   const {
     snapshot,
     toggleReminder,
@@ -198,7 +200,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
   return (
     <div className="space-y-4 pb-4" data-testid="radar-screen">
       {/* Header */}
-      <header className="flex items-center justify-between gap-2 pt-1">
+      <header className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div>
           <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
             Radar
@@ -208,14 +210,17 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => prefillCapture("Cancel Netflix 7 day trial Sunday 6pm")}
-          className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Trial Guard
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => prefillCapture("Cancel Netflix 7 day trial Sunday 6pm")}
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Trial Guard
+          </button>
+          <SettingsTriggerButton onClick={onOpenSettings} />
+        </div>
       </header>
 
       {/* Timeline | Calendar Segmented Switcher */}

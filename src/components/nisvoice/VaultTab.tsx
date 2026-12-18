@@ -24,19 +24,14 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import {
-  useNisVoice,
-  type ThemePreference,
-} from "@/components/nisvoice/NisVoiceProvider";
+  SettingsTriggerButton,
+  ToggleSwitch as SwissSwitch,
+} from "@/components/nisvoice/SettingsControls";
 import { formatShortTimestamp } from "@/lib/nisvoice/format";
 import { formatMoney } from "@/lib/nisvoice/ledger-math";
 import { searchSnapshotVault } from "@/lib/nisvoice/store";
-import {
-  CURRENCY_META,
-  SPEECH_LOCALE_OPTIONS,
-  type SupportedCurrency,
-  type SupportedSpeechLocale,
-} from "@/lib/nisvoice/types";
 import {
   getCloudSyncStatus,
   signInWithGoogleForSync,
@@ -47,46 +42,12 @@ import {
 interface VaultTabProps {
   onOpenPrivacy: () => void;
   onEditNote?: (entry: import("@/lib/nisvoice/types").VaultNote) => void;
+  onOpenSettings?: () => void;
 }
 
 type VaultSubTab = "notes" | "security";
 
-function SwissSwitch({
-  checked,
-  onToggle,
-  label,
-}: {
-  checked: boolean;
-  onToggle: (next: boolean) => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onToggle(!checked)}
-      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-end rounded-full"
-    >
-      <span
-        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-          checked
-            ? "bg-[#1648F5] dark:bg-[#2554EB]"
-            : "bg-[#757C87] dark:bg-white/35"
-        }`}
-      >
-        <span
-          className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
-            checked ? "translate-x-[22px]" : "translate-x-[3px]"
-          }`}
-        />
-      </span>
-    </button>
-  );
-}
-
-export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
+export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTabProps) {
   const {
     snapshot,
     biometricAvailable,
@@ -97,8 +58,6 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
     disablePinLock,
     setBiometricLock,
     lockAppNow,
-    themePreference,
-    setThemePreference,
     exportBackup,
     exportEncryptedBackup,
     importBackup,
@@ -303,7 +262,7 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
   return (
     <div className="space-y-4 pb-4" data-testid="vault-screen">
       {/* Header */}
-      <header className="flex items-center justify-between gap-2 pt-1">
+      <header className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div>
           <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
             Vault
@@ -313,16 +272,19 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
           </p>
         </div>
 
-        {snapshot.settings.lockEnabled && (
-          <button
-            type="button"
-            onClick={lockAppNow}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
-          >
-            <Lock className="h-3 w-3 text-[#1648F5] dark:text-[#4D78FF]" />
-            Lock
-          </button>
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {snapshot.settings.lockEnabled && (
+            <button
+              type="button"
+              onClick={lockAppNow}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
+            >
+              <Lock className="h-3 w-3 text-[#1648F5] dark:text-[#4D78FF]" />
+              Lock
+            </button>
+          )}
+          <SettingsTriggerButton onClick={onOpenSettings} />
+        </div>
       </header>
 
       {/* 3-State Security Posture Bar */}
@@ -637,6 +599,19 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
                 label="Toggle Screen Shield"
                 onToggle={(next) =>
                   void updateSettings({ privacyScreenEnabled: next })
+                }
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-3 py-1">
+              <span className="text-[13px] font-medium">
+                Auto-Clear Copied Secrets (30s)
+              </span>
+              <SwissSwitch
+                checked={(snapshot.settings.clipboardClearSeconds ?? 30) > 0}
+                label="Toggle Auto-Clear Copied Secrets"
+                onToggle={(next) =>
+                  void updateSettings({ clipboardClearSeconds: next ? 30 : 0 })
                 }
               />
             </div>
@@ -969,109 +944,6 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
                 {syncMessage}
               </p>
             )}
-          </section>
-
-          {/* Appearance & Alerts */}
-          <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-3">
-            <h2 className="text-[13px] font-bold">Appearance &amp; Alerts</h2>
-
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-1">
-              {(["system", "light", "dark"] as ThemePreference[]).map((pref) => (
-                <button
-                  key={pref}
-                  type="button"
-                  onClick={() => setThemePreference(pref)}
-                  className={`min-h-[44px] rounded-lg py-2 text-[11px] font-semibold capitalize transition ${
-                    themePreference === pref
-                      ? "bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-xs"
-                      : "text-[#575F6B] dark:text-slate-400"
-                  }`}
-                >
-                  {pref}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[12px] font-medium">Haptic Feedback</span>
-              <SwissSwitch
-                checked={snapshot.settings.hapticsEnabled}
-                label="Toggle Haptic Feedback"
-                onToggle={(next) => void updateSettings({ hapticsEnabled: next })}
-              />
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span className="text-[12px] font-medium">
-                48h / 12h Pre-Alarms
-              </span>
-              <SwissSwitch
-                checked={snapshot.settings.notificationsEnabled}
-                label="Toggle Pre-Alarms"
-                onToggle={(next) =>
-                  void updateSettings({ notificationsEnabled: next })
-                }
-              />
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span className="text-[12px] font-medium">
-                Auto-Clear Copied Secrets (30s)
-              </span>
-              <SwissSwitch
-                checked={(snapshot.settings.clipboardClearSeconds ?? 30) > 0}
-                label="Toggle Auto-Clear Copied Secrets"
-                onToggle={(next) =>
-                  void updateSettings({ clipboardClearSeconds: next ? 30 : 0 })
-                }
-              />
-            </div>
-
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2 pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
-              <label className="space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                  Currency
-                </span>
-                <select
-                  aria-label="Preferred Currency"
-                  value={activeCurrency}
-                  onChange={(e) =>
-                    void updateSettings({
-                      currency: e.target.value as SupportedCurrency,
-                    })
-                  }
-                  className="min-h-[44px] w-full rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2 text-[12px] font-medium"
-                >
-                  {(Object.keys(CURRENCY_META) as SupportedCurrency[]).map((code) => (
-                    <option key={code} value={code}>
-                      {CURRENCY_META[code].label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                  Voice Language
-                </span>
-                <select
-                  aria-label="Voice Recognition Language"
-                  value={snapshot.settings.speechLocale ?? "en-IN"}
-                  onChange={(e) =>
-                    void updateSettings({
-                      speechLocale: e.target.value as SupportedSpeechLocale,
-                    })
-                  }
-                  className="min-h-[44px] w-full rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2 text-[12px] font-medium"
-                >
-                  {SPEECH_LOCALE_OPTIONS.map((loc) => (
-                    <option key={loc.code} value={loc.code}>
-                      {loc.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
           </section>
 
           {/* Custom AI Key (Gemini) */}

@@ -29,6 +29,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { GroupSplitsView } from "@/components/nisvoice/GroupSplitsView";
+import { SettingsTriggerButton } from "@/components/nisvoice/SettingsControls";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import { formatShortTimestamp } from "@/lib/nisvoice/format";
 import {
@@ -49,6 +50,7 @@ import type {
 interface MoneyTabProps {
   onEditSpend: (entry: SpendEntry) => void;
   onEditIou: (entry: IouEntry) => void;
+  onOpenSettings?: () => void;
 }
 
 type MoneyView = "spending" | "splits" | "groups";
@@ -114,7 +116,7 @@ const CATEGORY_VISUALS: Record<
   },
 };
 
-export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
+export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabProps) {
   const {
     snapshot,
     settlePerson,
@@ -184,7 +186,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
   return (
     <div className="space-y-4 pb-4" data-testid="money-screen">
       {/* Header */}
-      <header className="flex items-center justify-between gap-2 pt-1">
+      <header className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div>
           <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
             Money
@@ -194,14 +196,17 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => prefillCapture("Paid 250 lunch via UPI")}
-          className="shrink-0 whitespace-nowrap inline-flex min-h-[44px] items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
-        >
-          <Plus className="h-3.5 w-3.5 shrink-0" />
-          Quick Add
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => prefillCapture("Paid 250 lunch via UPI")}
+            className="shrink-0 whitespace-nowrap inline-flex min-h-[44px] items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" />
+            Quick Add
+          </button>
+          <SettingsTriggerButton onClick={onOpenSettings} />
+        </div>
       </header>
 
       {/* Proportional 3-Way Switcher */}

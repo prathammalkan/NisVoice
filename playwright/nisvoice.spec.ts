@@ -300,14 +300,13 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByRole("button", { name: /Save Group Expense/i }).click();
     await expect(page.getByText("₹500").first()).toBeVisible();
 
-    // Switch global default currency to USD
-    await page.getByTestId("nav-tab-vault").click();
-    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    // Switch global default currency to USD via Settings sheet
+    await page.getByTestId("open-settings-btn").click();
+    await expect(page.getByTestId("settings-sheet")).toBeVisible();
     await page.getByLabel("Preferred Currency").selectOption("USD");
+    await page.getByRole("button", { name: "Close settings" }).click();
 
     // Existing Goa group retains INR currency and ₹500 display
-    await page.getByTestId("nav-tab-money").click();
-    await page.getByRole("button", { name: /Trip Groups/i }).click();
     await expect(page.getByText(/· INR ·/)).toBeVisible();
     await expect(page.getByText("₹500").first()).toBeVisible();
   });
@@ -552,8 +551,10 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByRole("button", { name: "Encrypted Backup (.nisvault)" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Export Unencrypted JSON" })).toBeVisible();
 
+    await page.getByTestId("open-settings-btn").click();
     await page.getByRole("button", { name: "dark", exact: true }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
     await expect(page.getByRole("button", { name: "Encrypted Backup (.nisvault)" })).toBeVisible();
   });
 
@@ -601,5 +602,55 @@ test.describe("NisVoice pre-release E2E suite", () => {
       () => (window as unknown as Record<string, unknown>).__shortcutListenCount
     );
     expect(count).toBe(1);
+  });
+
+  test("Settings sheet is reachable across tabs with all general prefs while Vault keeps security/backup (FINAL-08)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // Open Settings directly from Capture header
+    await page.getByTestId("open-settings-btn").click();
+    const sheet = page.getByTestId("settings-sheet");
+    await expect(sheet).toBeVisible();
+
+    // Update every moved preference and confirm immediate + persisted effect
+    await sheet.getByRole("button", { name: "dark", exact: true }).click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await sheet.getByLabel("Preferred Currency").selectOption("EUR");
+    await sheet.getByLabel("Voice Recognition Language").selectOption("en-GB");
+    await sheet.getByRole("switch", { name: "Toggle Haptic Feedback" }).click();
+    await sheet.getByRole("switch", { name: "Toggle Pre-Alarms" }).click();
+
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+
+    // Reload and verify persisted settings via Settings button on Vault tab
+    await page.reload();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: /Security & Backup/i }).click();
+
+    // General preferences were removed from Vault -> Security & Backup
+    await expect(page.getByText("Appearance & Alerts")).toHaveCount(0);
+    // Security & Backup controls genuinely stayed in Vault
+    await expect(page.getByText("Security & Privacy Guard")).toBeVisible();
+    await expect(
+      page.getByRole("switch", { name: "Toggle Auto-Clear Copied Secrets" })
+    ).toBeVisible();
+    await expect(page.getByLabel("Set 4 to 8 digit Vault PIN")).toBeVisible();
+    await expect(page.getByText("Optional Google Cloud Sync")).toBeVisible();
+    await expect(page.getByText("Custom AI Key (Gemini)")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Encrypted Backup (.nisvault)" })).toBeVisible();
+
+    await page.getByTestId("open-settings-btn").click();
+    await expect(page.getByLabel("Preferred Currency")).toHaveValue("EUR");
+    await expect(page.getByLabel("Voice Recognition Language")).toHaveValue("en-GB");
+    await expect(
+      page.getByRole("switch", { name: "Toggle Haptic Feedback" })
+    ).toHaveAttribute("aria-checked", "false");
+    await expect(
+      page.getByRole("switch", { name: "Toggle Pre-Alarms" })
+    ).toHaveAttribute("aria-checked", "false");
   });
 });

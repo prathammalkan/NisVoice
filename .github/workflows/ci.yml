@@ -35,11 +35,15 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
           NEXT_PUBLIC_APP_URL: https://nisvoice.vercel.app
         run: npm run build && test -f out/robots.txt && test -f out/sitemap.xml
-      - name: Android JVM unit tests
+      - name: Android JVM unit tests & androidTest compilation
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+      # Runs real NisVoice JVM unit tests (testDebugUnitTest covering MainActivity WebSettings hardening
+      # and SensitiveClipboardPlugin logic) and compiles com.nisvoice.app.ExampleInstrumentedTest
+      # (compileDebugAndroidTestJavaWithJavac). Full emulator execution of ExampleInstrumentedTest's
+      # runtime applicationId assertion is out of scope for headless CI and verified on real device (AUD-036).
       - run: npm run android:test
       - name: Install Playwright Chromium for E2E
         run: npx playwright install --with-deps chromium

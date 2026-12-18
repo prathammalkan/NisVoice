@@ -20,7 +20,7 @@
     "android:build:debug": "node scripts/build-android.mjs assembleDebug",
     "android:build:release": "node scripts/build-android.mjs assembleRelease",
     "android:bundle": "node scripts/build-android.mjs bundleRelease",
-    "android:test": "node scripts/build-android.mjs testDebugUnitTest",
+    "android:test": "node scripts/build-android.mjs testDebugUnitTest compileDebugAndroidTestJavaWithJavac",
     "test:all": "npm run test && npm run lint && npm run build"
   },
   "dependencies": {

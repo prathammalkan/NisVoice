@@ -131,6 +131,9 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
   const [inspectedCurrency, setInspectedCurrency] = useState<SupportedCurrency | null>(
     null
   );
+  const [visibleSpendCount, setVisibleSpendCount] = useState(40);
+  const [visiblePeopleCount, setVisiblePeopleCount] = useState(25);
+  const [expandedPeople, setExpandedPeople] = useState<Record<string, boolean>>({});
 
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -423,7 +426,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
               </div>
             ) : (
               <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08]">
-                {snapshot.spends.map((item) => {
+                {snapshot.spends.slice(0, visibleSpendCount).map((item) => {
                   const vis = CATEGORY_VISUALS[item.category] ?? CATEGORY_VISUALS.Other;
                   const Icon = vis.icon;
                   const isIncome = item.direction === "income";
@@ -480,6 +483,19 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                     </div>
                   );
                 })}
+                {snapshot.spends.length > visibleSpendCount && (
+                  <div className="p-3">
+                    <button
+                      type="button"
+                      data-testid="money-load-more-spends"
+                      onClick={() => setVisibleSpendCount((c) => c + 40)}
+                      className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+                    >
+                      Show {Math.min(40, snapshot.spends.length - visibleSpendCount)} more (
+                      {snapshot.spends.length - visibleSpendCount} remaining)
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -528,11 +544,16 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
             </div>
           ) : (
             <div className="space-y-3">
-              {peopleAgg.people.map((person) => {
+              {peopleAgg.people.slice(0, visiblePeopleCount).map((person) => {
                 const theyOweMe = person.netAmount > 0;
+                const cardKey = `${person.personKey}-${person.currency ?? "INR"}`;
+                const isExpanded = Boolean(expandedPeople[cardKey]);
+                const shownEntries = isExpanded
+                  ? person.entries
+                  : person.entries.slice(0, 8);
                 return (
                   <section
-                    key={`${person.personKey}-${person.currency ?? "INR"}`}
+                    key={cardKey}
                     className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -569,7 +590,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                     </div>
 
                     <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08] rounded-xl border border-[#E4E6EB] dark:border-white/[0.08] bg-[#F4F5F6]/70 dark:bg-[#0D0E11] px-3">
-                      {person.entries.map((entry) => (
+                      {shownEntries.map((entry) => (
                         <div
                           key={entry.id}
                           className="flex items-center justify-between gap-2 py-2"
@@ -606,6 +627,22 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                           </div>
                         </div>
                       ))}
+                      {person.entries.length > 8 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedPeople((prev) => ({
+                              ...prev,
+                              [cardKey]: !isExpanded,
+                            }))
+                          }
+                          className="min-h-[44px] w-full text-center text-[11px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+                        >
+                          {isExpanded
+                            ? "Show fewer entries"
+                            : `Show all ${person.entries.length} entries`}
+                        </button>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
@@ -636,6 +673,16 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                   </section>
                 );
               })}
+              {peopleAgg.people.length > visiblePeopleCount && (
+                <button
+                  type="button"
+                  onClick={() => setVisiblePeopleCount((c) => c + 25)}
+                  className="min-h-[44px] w-full rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] py-2.5 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF] chassis-shadow"
+                >
+                  Show {Math.min(25, peopleAgg.people.length - visiblePeopleCount)} more people (
+                  {peopleAgg.people.length - visiblePeopleCount} remaining)
+                </button>
+              )}
             </div>
           )}
         </div>

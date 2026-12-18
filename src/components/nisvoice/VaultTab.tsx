@@ -117,6 +117,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
   const [query, setQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [visibleNoteCount, setVisibleNoteCount] = useState(35);
 
   // Security & Backup states
   const [pinDraft, setPinDraft] = useState("");
@@ -442,7 +443,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
             </div>
           ) : (
             <div className="space-y-2">
-              {searchResults.notes.map((note) => {
+              {searchResults.notes.slice(0, visibleNoteCount).map((note) => {
                 const isCopied = copiedId === note.id;
                 return (
                   <article
@@ -516,6 +517,17 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                   </article>
                 );
               })}
+              {searchResults.notes.length > visibleNoteCount && (
+                <button
+                  type="button"
+                  data-testid="vault-load-more-notes"
+                  onClick={() => setVisibleNoteCount((c) => c + 35)}
+                  className="min-h-[44px] w-full rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] py-2.5 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF] chassis-shadow"
+                >
+                  Show {Math.min(35, searchResults.notes.length - visibleNoteCount)} more notes (
+                  {searchResults.notes.length - visibleNoteCount} remaining)
+                </button>
+              )}
             </div>
           )}
 
@@ -526,10 +538,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               searchResults.reminders.length > 0) && (
               <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-2.5">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                  Other Matches Across Ledger
+                  Other Matches Across Ledger ({searchResults.spends.length + searchResults.ious.length + searchResults.reminders.length})
                 </p>
                 <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08] text-[12px]">
-                  {searchResults.spends.map((s) => (
+                  {searchResults.spends.slice(0, 20).map((s) => (
                     <div key={s.id} className="flex justify-between py-2">
                       <span className="font-medium truncate">{s.title}</span>
                       <span className="font-mono-num font-semibold">
@@ -537,7 +549,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       </span>
                     </div>
                   ))}
-                  {searchResults.ious.map((i) => (
+                  {searchResults.ious.slice(0, 20).map((i) => (
                     <div key={i.id} className="flex justify-between py-2">
                       <span className="font-medium truncate">
                         {i.person} · {i.note || "Split"}
@@ -547,7 +559,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       </span>
                     </div>
                   ))}
-                  {searchResults.reminders.map((r) => (
+                  {searchResults.reminders.slice(0, 20).map((r) => (
                     <div key={r.id} className="flex justify-between py-2">
                       <span className="font-medium truncate">{r.title}</span>
                       <span className="text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-300">

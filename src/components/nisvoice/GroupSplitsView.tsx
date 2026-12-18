@@ -22,6 +22,7 @@ export function GroupSplitsView() {
 
   const groups = useMemo(() => snapshot.tripGroups ?? [], [snapshot.tripGroups]);
   const [selectedGroupId, setSelectedGroupId] = useState<string>("");
+  const [visibleLedgerCount, setVisibleLedgerCount] = useState(35);
   const [showNewGroupForm, setShowNewGroupForm] = useState(false);
   const [showAddExpenseForm, setShowAddExpenseForm] = useState(false);
 
@@ -362,7 +363,7 @@ export function GroupSplitsView() {
               </p>
             ) : (
               <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08]">
-                {activeGroup.expenses.map((ex) => (
+                {activeGroup.expenses.slice(0, visibleLedgerCount).map((ex) => (
                   <div
                     key={ex.id}
                     className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
@@ -380,6 +381,18 @@ export function GroupSplitsView() {
                     </span>
                   </div>
                 ))}
+                {activeGroup.expenses.length > visibleLedgerCount && (
+                  <div className="pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLedgerCount((c) => c + 35)}
+                      className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+                    >
+                      Show {Math.min(35, activeGroup.expenses.length - visibleLedgerCount)} more (
+                      {activeGroup.expenses.length - visibleLedgerCount} remaining)
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

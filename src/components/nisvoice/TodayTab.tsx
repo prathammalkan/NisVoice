@@ -68,6 +68,8 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
 
   const [viewMode, setViewMode] = useState<RadarMode>("timeline");
   const [showCompleted, setShowCompleted] = useState(false);
+  const [visibleCompletedCount, setVisibleCompletedCount] = useState(25);
+  const [sectionLimits, setSectionLimits] = useState<Record<string, number>>({});
 
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -377,7 +379,26 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
                         </span>
                       </div>
                       <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08]">
-                        {sec.items.map(renderReminderRow)}
+                        {sec.items
+                          .slice(0, sectionLimits[sec.key] ?? 30)
+                          .map(renderReminderRow)}
+                        {sec.items.length > (sectionLimits[sec.key] ?? 30) && (
+                          <div className="p-3">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSectionLimits((prev) => ({
+                                  ...prev,
+                                  [sec.key]: (prev[sec.key] ?? 30) + 30,
+                                }))
+                              }
+                              className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+                            >
+                              Show {Math.min(30, sec.items.length - (sectionLimits[sec.key] ?? 30))} more (
+                              {sec.items.length - (sectionLimits[sec.key] ?? 30)} remaining)
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </section>
                   )
@@ -404,7 +425,19 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
               </button>
               {showCompleted && (
                 <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08] border-t border-[#E4E6EB] dark:border-white/[0.08]">
-                  {buckets.completed.map(renderReminderRow)}
+                  {buckets.completed.slice(0, visibleCompletedCount).map(renderReminderRow)}
+                  {buckets.completed.length > visibleCompletedCount && (
+                    <div className="p-3">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCompletedCount((c) => c + 25)}
+                        className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+                      >
+                        Show {Math.min(25, buckets.completed.length - visibleCompletedCount)} more (
+                        {buckets.completed.length - visibleCompletedCount} remaining)
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </section>

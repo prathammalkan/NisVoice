@@ -265,3 +265,32 @@ test('NV-P10: AUD-015 respects dynamic USD currency, preserves yesterday spend o
     assert.equal(aiRes.result.drafts[0].occurredAt, '2026-12-15T12:00:00.000Z');
   }
 });
+
+test('NV-P11: AUD-030 resolves "this <weekday>" vs "next <weekday>" consistently across week boundaries', () => {
+  const daysBetween = (laterIso: string, anchor: Date) =>
+    Math.round(
+      (new Date(laterIso).setHours(0, 0, 0, 0) - new Date(anchor).setHours(0, 0, 0, 0)) / 86_400_000
+    );
+
+  // Anchor: Wednesday 2026-12-16
+  assert.equal(daysBetween(resolveDateTime('remind me call dentist this Monday', FIXED_NOW).dueAt, FIXED_NOW), 5);
+  assert.equal(daysBetween(resolveDateTime('remind me call dentist next Monday', FIXED_NOW).dueAt, FIXED_NOW), 12);
+  assert.equal(daysBetween(resolveDateTime('remind me pay utility Sunday', FIXED_NOW).dueAt, FIXED_NOW), 4);
+  assert.equal(daysBetween(resolveDateTime('remind me pay utility next Sunday', FIXED_NOW).dueAt, FIXED_NOW), 11);
+  assert.equal(daysBetween(resolveDateTime('remind me meet Aman Friday', FIXED_NOW).dueAt, FIXED_NOW), 2);
+  assert.equal(daysBetween(resolveDateTime('remind me meet Aman next Friday', FIXED_NOW).dueAt, FIXED_NOW), 9);
+  assert.equal(daysBetween(resolveDateTime('remind me review next Wednesday', FIXED_NOW).dueAt, FIXED_NOW), 7);
+
+  // Anchor: Friday 2026-12-18 (previously broken for Sunday=0 and Monday=1 vs wantedDay > currentDay)
+  const fridayNow = new Date('2026-12-18T10:00:00.000Z');
+  assert.equal(daysBetween(resolveDateTime('remind me Sunday', fridayNow).dueAt, fridayNow), 2);
+  assert.equal(daysBetween(resolveDateTime('remind me next Sunday', fridayNow).dueAt, fridayNow), 9);
+  assert.equal(daysBetween(resolveDateTime('remind me this Monday', fridayNow).dueAt, fridayNow), 3);
+  assert.equal(daysBetween(resolveDateTime('remind me next Monday', fridayNow).dueAt, fridayNow), 10);
+
+  const parsed = parseDropInput('remind me call dentist next Monday at 5pm', FIXED_NOW);
+  assert.equal(parsed.drafts[0]?.kind, 'reminder');
+  if (parsed.drafts[0]?.kind === 'reminder') {
+    assert.equal(parsed.drafts[0].title, 'Call dentist');
+  }
+});

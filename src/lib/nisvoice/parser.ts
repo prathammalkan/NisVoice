@@ -474,17 +474,19 @@ export function resolveDateTime(clause: string, now: Date): ParsedDateResult {
     }
   }
 
-  // Weekday ("Friday", "next Monday")
+  // Weekday ("Friday", "this Monday", "next Monday")
   if (!dateMatched) {
-    const wdMatch = clause.match(/\b(next\s+)?(sunday|sun|monday|mon|tuesday|tue|tues|wednesday|wed|thursday|thu|thurs|friday|fri|saturday|sat)\b/i);
+    const wdMatch = clause.match(/\b(?:(this|next)\s+)?(sunday|sun|monday|mon|tuesday|tue|tues|wednesday|wed|thursday|thu|thurs|friday|fri|saturday|sat)\b/i);
     if (wdMatch) {
-      const forceNext = Boolean(wdMatch[1]);
+      const forceNext = wdMatch[1]?.toLowerCase() === 'next';
       const wantedDay = WEEKDAYS[wdMatch[2].toLowerCase()];
       const currentDay = target.getDay();
       let delta = (wantedDay - currentDay + 7) % 7;
-      if (delta === 0 || (forceNext && delta <= 7)) {
-        if (delta === 0) delta = 7;
-        else if (forceNext && delta < 7 && wantedDay > currentDay) delta += 7;
+      if (delta === 0) {
+        delta = 7;
+      } else if (forceNext) {
+        // Consistently advance 7 days beyond the immediate upcoming occurrence regardless of Sun=0 wrap-around
+        delta += 7;
       }
       target.setDate(target.getDate() + delta);
       dateMatched = true;
@@ -680,8 +682,8 @@ function cleanReminderTitle(clause: string, kind: ReminderKind): string {
     .replace(/^(?:please\s+)?(?:remind\s+me\s+(?:to\s+)?|remember\s+(?:to\s+)?|don'?t\s+forget\s+(?:to\s+)?|todo\s*:?\s*|need\s+to\s+|have\s+to\s+)/i, '')
     .replace(/\b(?:at\s*)?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi, '')
     .replace(/\b(?:at\s*)?(?:[01]?\d|2[0-3]):[0-5]\d\b/gi, '')
-    .replace(/\b(?:day\s+after\s+tomorrow|tomorrow|tmrw|tmw|tonight|today|next\s+\w+day)\b/gi, '')
-    .replace(/\b(?:on\s+)?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)\b/gi, '')
+    .replace(/\b(?:day\s+after\s+tomorrow|tomorrow|tmrw|tmw|tonight|today)\b/gi, '')
+    .replace(/\b(?:(?:on|this|next)\s+)?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)\b/gi, '')
     .replace(/\bin\s+\d+\s*(?:mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)\b/gi, '')
     .replace(/\b(?:on|by|before)\s+\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/gi, '')
     .replace(/\b(?:on|by|before)\s+(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\w*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\w*\s+\d{1,2}(?:st|nd|rd|th)?)\b/gi, '')

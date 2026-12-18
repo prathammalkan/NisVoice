@@ -319,29 +319,66 @@ export async function validatePulledCloudRows(
   };
 }
 
-async function ensureUserSyncSalt(
-  client: SupabaseClient,
+export async function ensureUserSyncSalt(
+  client: Pick<SupabaseClient, 'from'>,
   userId: string
 ): Promise<string> {
-  const { data } = await client
+  const { data, error } = await client
     .from('nisvoice_profiles')
     .select('encryption_salt')
     .eq('user_id', userId)
     .maybeSingle();
 
+  if (error) {
+    throw new Error(error.message || 'Failed to read cloud encryption salt.');
+  }
+
   const existing = (data as { encryption_salt?: string | null } | null)?.encryption_salt;
   if (typeof existing === 'string' && existing.length >= 12) {
     return existing;
   }
+  if (typeof existing === 'string' && existing.length > 0) {
+    throw new Error('Existing cloud encryption salt is malformed; aborting to avoid data loss.');
+  }
 
   const freshSalt = generateEncryptionSalt();
-  const { error: upsertErr } = await client
-    .from('nisvoice_profiles')
-    .upsert({ user_id: userId, encryption_salt: freshSalt }, { onConflict: 'user_id' });
-  if (upsertErr) {
-    throw new Error(upsertErr.message);
+  if (data === null) {
+    const { error: insertErr } = await client
+      .from('nisvoice_profiles')
+      .upsert(
+        { user_id: userId, encryption_salt: freshSalt },
+        { onConflict: 'user_id', ignoreDuplicates: true }
+      );
+    if (insertErr) {
+      throw new Error(insertErr.message);
+    }
+  } else {
+    // Profile row existed without an encryption_salt yet: claim only while NULL
+    const { error: updateErr } = await client
+      .from('nisvoice_profiles')
+      .update({ encryption_salt: freshSalt })
+      .eq('user_id', userId)
+      .is('encryption_salt', null);
+    if (updateErr) {
+      throw new Error(updateErr.message);
+    }
   }
-  return freshSalt;
+
+  const { data: confirmed, error: confirmErr } = await client
+    .from('nisvoice_profiles')
+    .select('encryption_salt')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (confirmErr) {
+    throw new Error(confirmErr.message || 'Failed to confirm cloud encryption salt.');
+  }
+
+  const canonicalSalt = (confirmed as { encryption_salt?: string | null } | null)?.encryption_salt;
+  if (typeof canonicalSalt === 'string' && canonicalSalt.length >= 12) {
+    return canonicalSalt;
+  }
+  throw new Error('Unable to initialize canonical cloud encryption salt.');
 }
 
 export async function pushSnapshotToSupabase(

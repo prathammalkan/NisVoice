@@ -22,6 +22,7 @@ import { parseDropInput } from '../src/lib/nisvoice/parser.ts';
 import { MemoryStorageDriver } from '../src/lib/nisvoice/storage.ts';
 import { NisVoiceStore } from '../src/lib/nisvoice/store.ts';
 import {
+  ensureUserSyncSalt,
   getCloudSyncStatus,
   isCloudSyncConfigured,
   validatePulledCloudRows,
@@ -332,4 +333,73 @@ test('NV-SEC09: cloud sync E2EE encrypts payloads client-side and migration 002 
   assert.match(mig002, /\(select auth\.uid\(\)\)/i);
   assert.match(mig002, /'trip_group'/);
   assert.match(mig002, /'recurring'/);
+});
+
+test('NV-SEC10: AUD-002 aborts on transient profile select errors and never clobbers encryption_salt', async () => {
+  let writeAttempted = false;
+  const errorClient = {
+    from() {
+      return {
+        select() {
+          return {
+            eq() {
+              return {
+                maybeSingle: async () => ({
+                  data: null,
+                  error: { message: '503 upstream timeout' },
+                }),
+              };
+            },
+          };
+        },
+        upsert: async () => {
+          writeAttempted = true;
+          return { error: null };
+        },
+        update() {
+          writeAttempted = true;
+          return { eq: () => ({ is: async () => ({ error: null }) }) };
+        },
+      };
+    },
+  } as unknown as Parameters<typeof ensureUserSyncSalt>[0];
+
+  await assert.rejects(
+    () => ensureUserSyncSalt(errorClient, 'user_123'),
+    /503 upstream timeout/
+  );
+  assert.equal(writeAttempted, false);
+
+  // Verify race path uses ignoreDuplicates: true and returns canonical winner salt on re-select
+  let selectCallCount = 0;
+  let capturedUpsertOpts: Record<string, unknown> | undefined;
+  const raceClient = {
+    from() {
+      return {
+        select() {
+          return {
+            eq() {
+              return {
+                maybeSingle: async () => {
+                  selectCallCount += 1;
+                  if (selectCallCount === 1) {
+                    return { data: null, error: null };
+                  }
+                  return { data: { encryption_salt: 'canonical_winner_salt_123' }, error: null };
+                },
+              };
+            },
+          };
+        },
+        upsert: async (_row: unknown, opts?: Record<string, unknown>) => {
+          capturedUpsertOpts = opts;
+          return { error: null };
+        },
+      };
+    },
+  } as unknown as Parameters<typeof ensureUserSyncSalt>[0];
+
+  const salt = await ensureUserSyncSalt(raceClient, 'user_123');
+  assert.equal(salt, 'canonical_winner_salt_123');
+  assert.deepEqual(capturedUpsertOpts, { onConflict: 'user_id', ignoreDuplicates: true });
 });

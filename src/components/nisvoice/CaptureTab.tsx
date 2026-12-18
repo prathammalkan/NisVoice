@@ -479,7 +479,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
       {!hasAnyData && !composerText.trim() && (
         <section className="rounded-2xl border border-[#1648F5]/20 dark:border-[#4D78FF]/25 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1648F5] dark:text-[#4D78FF]">
-            Zero-Server Offline Engine
+            Private &amp; Offline First
           </p>
           <h2 className="font-display mt-1 text-[17px] font-bold tracking-[-0.01em]">
             One messy line. Four calm workspaces.

@@ -42,7 +42,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByText("They Owe You")).toBeVisible();
 
     await page.getByRole("button", { name: /Trip Groups/i }).click();
-    await expect(page.getByText("Simplified Settle-Up")).toBeVisible();
+    await expect(page.getByText(/Who Pays Whom/i)).toBeVisible();
   });
 
   test("PIN lock and unlock work including at landscape 667x375 viewport", async ({
@@ -138,7 +138,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
       .fill(passphrase);
 
     const downloadPromise = page.waitForEvent("download");
-    await page.getByRole("button", { name: /AES \.nisvault/i }).click();
+    await page.getByRole("button", { name: /Encrypted Backup \(\.nisvault\)/i }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.nisvault$/);
 
@@ -524,5 +524,36 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByText("Petrol (HP Pump)")).toHaveCount(0);
     await expect(page.getByText("Tea")).toBeVisible();
     await expect(page.getByText("Bagel")).toBeVisible();
+  });
+
+  test("Plain-language terminology, neutral Money icon, and truthful calendar toast work across themes (FINAL-09)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByText("Private & Offline First")).toBeVisible();
+    await expect(page.getByText(/Zero-Server/i)).toHaveCount(0);
+
+    // Calendar recurring toast states Added to Calendar without overclaiming OS notification
+    await page.getByTestId("nav-tab-today").click();
+    await page.getByRole("button", { name: "Calendar", exact: true }).click();
+    await page.getByRole("button", { name: /Add Recurring/i }).click();
+    await page.getByLabel("Recurring alert title").fill("Netflix");
+    await page.getByRole("button", { name: "Save Monthly Alert" }).click();
+    await expect(page.getByText("Added Netflix to Calendar")).toBeVisible();
+
+    // Vault copy updates in light and dark themes
+    await page.getByTestId("nav-tab-vault").click();
+    await expect(page.getByText("Screen Blur", { exact: true })).toBeVisible();
+    await expect(page.getByText("App Lock", { exact: true })).toBeVisible();
+    await expect(page.getByText("Backup", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    await expect(page.getByText("Hides ledger when switching apps")).toBeVisible();
+    await expect(page.getByText("Custom AI Key (Gemini)")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Encrypted Backup (.nisvault)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Export Unencrypted JSON" })).toBeVisible();
+
+    await page.getByRole("button", { name: "dark", exact: true }).click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect(page.getByRole("button", { name: "Encrypted Backup (.nisvault)" })).toBeVisible();
   });
 });

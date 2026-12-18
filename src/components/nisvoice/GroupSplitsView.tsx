@@ -570,7 +570,7 @@ export function GroupSplitsView() {
           <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow">
             <div className="flex items-center justify-between pb-2.5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                Simplified Settle-Up (Min paths)
+                Who Pays Whom (Fewest Transfers)
               </p>
               <span className="font-mono-num text-[11px] font-semibold text-[#1648F5] dark:text-[#4D78FF]">
                 {debtSummary.transfers.length} transfer{debtSummary.transfers.length === 1 ? "" : "s"}

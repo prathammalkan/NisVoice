@@ -211,7 +211,7 @@ export function LockOverlay() {
             ) : (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#575F6B] dark:text-slate-400">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#15803D] dark:text-emerald-400" />
-                PBKDF2-SHA256 Zero-Server Lock
+                Locked safely on your device
               </span>
             )}
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { BellRing, IndianRupee, Mic, Shield } from "lucide-react";
+import { BellRing, Mic, Shield, Wallet } from "lucide-react";
 import type { NisVoiceTab } from "@/components/nisvoice/NisVoiceProvider";
 
 interface BottomNavProps {
@@ -35,7 +35,7 @@ export function BottomNav({
     {
       id: "money",
       label: "Money",
-      icon: IndianRupee,
+      icon: Wallet,
       badge: splitsBadge > 0 ? splitsBadge : undefined,
       badgeTone: "cobalt",
     },

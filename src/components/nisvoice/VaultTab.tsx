@@ -329,7 +329,7 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
       <section className="grid grid-cols-3 divide-x divide-[#E4E6EB] dark:divide-white/[0.08] rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] chassis-shadow">
         <div className="px-3 py-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            Shield
+            Screen Blur
           </p>
           <p
             className={`font-mono-num mt-0.5 text-[14px] font-bold ${
@@ -338,13 +338,13 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
                 : "text-amber-700 dark:text-amber-300"
             }`}
           >
-            {snapshot.settings.privacyScreenEnabled ? "Armed" : "Off"}
+            {snapshot.settings.privacyScreenEnabled ? "On" : "Off"}
           </p>
         </div>
 
         <div className="px-3 py-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            PIN Lock
+            App Lock
           </p>
           <p
             className={`font-mono-num mt-0.5 text-[14px] font-bold ${
@@ -353,20 +353,16 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
                 : "text-[#575F6B] dark:text-slate-300"
             }`}
           >
-            {snapshot.settings.lockEnabled ? "Active" : "Open"}
+            {snapshot.settings.lockEnabled ? "Active" : "Off"}
           </p>
         </div>
 
         <div className="px-3 py-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            Cloud Sync
+            Backup
           </p>
           <p className="font-mono-num mt-0.5 truncate text-[14px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-            {syncStatus.email
-              ? "Synced"
-              : syncStatus.configured
-              ? "Ready"
-              : "Local"}
+            {syncStatus.email ? "Cloud" : "Local"}
           </p>
         </div>
       </section>
@@ -630,10 +626,10 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
             <div className="flex items-center justify-between gap-3 py-1">
               <div>
                 <p className="text-[13px] font-medium">
-                  Screen Shield (Blur Recents)
+                  Screen Blur
                 </p>
                 <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
-                  Hides ledger in Android App Switcher
+                  Hides ledger when switching apps
                 </p>
               </div>
               <SwissSwitch
@@ -929,7 +925,7 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
             {syncStatus.email && (
               <div className="flex items-center justify-between pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
                 <span className="text-[11px] text-[#575F6B] dark:text-slate-400">
-                  Play / App Store Account Removal
+                  Cloud Sync Account
                 </span>
                 {confirmDeleteAccount ? (
                   <button
@@ -1078,11 +1074,11 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
             </div>
           </section>
 
-          {/* Optional Gemini BYOK Key */}
+          {/* Custom AI Key (Gemini) */}
           <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-2.5">
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-[#1648F5] dark:text-[#4D78FF]" />
-              <h2 className="text-[13px] font-bold">Optional Gemini Key (BYOK)</h2>
+              <h2 className="text-[13px] font-bold">Custom AI Key (Gemini)</h2>
             </div>
             <div className="flex gap-2">
               <input
@@ -1124,7 +1120,7 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
               className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
             />
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-2">
               <button
                 type="button"
                 onClick={() => {
@@ -1135,10 +1131,10 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
                   }
                   void exportEncryptedBackup(backupPassphrase.trim());
                 }}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[11px] font-semibold text-white"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 py-2.5 text-[12px] font-semibold text-white"
               >
                 <Download className="h-3.5 w-3.5" />
-                AES .nisvault
+                Encrypted Backup (.nisvault)
               </button>
               <button
                 type="button"
@@ -1152,10 +1148,10 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
                     setShowPlainExportPinBox(false);
                   }
                 }}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2.5 text-[11px] font-semibold"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[11px] font-medium text-[#575F6B] dark:text-slate-300"
               >
-                <Download className="h-3.5 w-3.5" />
-                Plain JSON
+                <Download className="h-3 w-3" />
+                Export Unencrypted JSON
               </button>
             </div>
 
@@ -1166,7 +1162,7 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
                 className="space-y-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3"
               >
                 <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
-                  Unencrypted Plaintext Warning: this JSON file is NOT encrypted and exposes all Vault notes, expenses, and split IOUs in readable text. Prefer AES .nisvault for sharing or cloud storage.
+                  Unencrypted Plaintext Warning: this JSON file is NOT encrypted and exposes all Vault notes, expenses, and split IOUs in readable text. Prefer Encrypted Backup (.nisvault) for sharing or cloud storage.
                 </p>
                 <div className="flex gap-2">
                   <button
@@ -1184,7 +1180,8 @@ export function VaultTab({ onOpenPrivacy, onEditNote }: VaultTabProps) {
                     }}
                     className="min-h-[44px] flex-1 rounded-lg bg-[#9A5B00] px-3 py-2 text-[11px] font-semibold text-white"
                   >
-                    Export Plain JSON Anyway
+                    <Download className="h-3.5 w-3.5" />
+                    Export Unencrypted JSON Anyway
                   </button>
                 </div>
               </div>

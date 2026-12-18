@@ -945,7 +945,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     async (event: Omit<RecurringEvent, "id" | "createdAt">) => {
       const created = await store.addRecurringEvent(event);
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
-      showToast(`Scheduled ${created.title}`);
+      showToast(`Added ${created.title} to Calendar`);
       return created;
     },
     [showToast, store]

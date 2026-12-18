@@ -1,0 +1,181 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("NisVoice pre-release E2E suite", () => {
+  test("Capture happy path splits multi-clause input and persists across reload", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const composer = page.getByLabel("Capture note or transaction");
+    await composer.fill(
+      "Paid 240 petrol via UPI, Aman owes me 800 dinner, gate code 4491 #home"
+    );
+
+    const preview = page.getByTestId("live-preview-card");
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText("3 / 3 active");
+
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("save-celebration")).toBeVisible();
+    await expect(page.getByText("Recent Drops (1)")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText("Recent Drops (1)")).toBeVisible();
+    await expect(
+      page.getByText("Paid 240 petrol via UPI, Aman owes me 800 dinner, gate code 4491 #home")
+    ).toBeVisible();
+  });
+
+  test("Money tab renders spending flow, splits, and trip groups", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /Experience Demo Day/i }).click();
+    await expect(page.getByTestId("nav-tab-money")).toBeVisible();
+
+    await page.getByTestId("nav-tab-money").click();
+    await expect(page.getByTestId("money-screen")).toBeVisible();
+    await expect(page.getByTestId("money-month-total")).not.toHaveText("₹0");
+    await expect(page.getByText("Categories This Month")).toBeVisible();
+    await expect(page.getByText("Recent Activity")).toBeVisible();
+
+    await page.getByRole("button", { name: /People Splits/i }).click();
+    await expect(page.getByText("They Owe You")).toBeVisible();
+
+    await page.getByRole("button", { name: /Trip Groups/i }).click();
+    await expect(page.getByText("Simplified Settle-Up")).toBeVisible();
+  });
+
+  test("PIN lock and unlock work including at landscape 667x375 viewport", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: /Security & Backup/i }).click();
+
+    await page.getByLabel("Set 4 to 8 digit Vault PIN").fill("4291");
+    await page.getByRole("button", { name: /Enable Lock/i }).click();
+    await expect(page.getByText("PIN Vault Lock Active")).toBeVisible();
+
+    await page.getByRole("button", { name: /Lock Now/i }).click();
+    await expect(page.getByTestId("lock-overlay")).toBeVisible();
+
+    await page.setViewportSize({ width: 667, height: 375 });
+    for (const digit of ["4", "2", "9", "1"]) {
+      const btn = page.getByRole("button", { name: digit, exact: true });
+      await btn.scrollIntoViewIfNeeded();
+      await expect(btn).toBeVisible();
+      await btn.click();
+    }
+
+    const unlockBtn = page.getByTestId("unlock-submit-btn");
+    await unlockBtn.scrollIntoViewIfNeeded();
+    await expect(unlockBtn).toBeEnabled();
+    await unlockBtn.click();
+
+    await expect(page.getByTestId("lock-overlay")).toHaveCount(0);
+    await expect(page.getByTestId("vault-screen")).toBeVisible();
+    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    await expect(page.getByText("PIN Vault Lock Active")).toBeVisible();
+  });
+
+  test("Edit modal opens, saves sub-1 decimal amounts, and closes via Escape at 667x375", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByLabel("Capture note or transaction").fill("Paid 10 coffee via UPI");
+    await page.getByTestId("save-drop-btn").click();
+    await page.getByTestId("nav-tab-money").click();
+
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.getByRole("button", { name: "Edit Coffee" }).click();
+
+    const sheet = page.getByTestId("edit-entry-sheet");
+    await expect(sheet).toBeVisible();
+
+    const amountInput = page.getByLabel(/Amount/i);
+    await amountInput.fill("0.50");
+    const saveBtn = page.getByRole("button", { name: "Save Changes" });
+    await expect(saveBtn).toBeInViewport();
+    await saveBtn.click();
+
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId("money-month-total")).toContainText("0.5");
+
+    // Verify Escape closes modal and preserves edit
+    await page.getByRole("button", { name: "Edit Coffee" }).click();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  });
+
+  test("Encrypted .nisvault backup export and import round-trip restores erased data", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page
+      .getByLabel("Capture note or transaction")
+      .fill("Safe locker pin 9876 #bank");
+    await page.getByTestId("save-drop-btn").click();
+
+    await page.getByTestId("nav-tab-vault").click();
+    await expect(page.getByText("Safe locker pin 9876 #bank")).toBeVisible();
+
+    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    const passphrase = "vault-backup-pass-99";
+    await page
+      .getByLabel("Vault passphrase for AES-256 export")
+      .fill(passphrase);
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: /AES \.nisvault/i }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.(nisvault|nisvoice\.json)$/);
+
+    const stream = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(Buffer.from(chunk));
+    }
+    const encryptedBytes = Buffer.concat(chunks);
+    expect(encryptedBytes.toString("utf8")).not.toContain("9876");
+
+    // Wipe local workspace cleanly
+    await page.getByRole("button", { name: /Erase Data/i }).click();
+    await page.getByRole("button", { name: /Confirm Wipe/i }).click();
+
+    await page.getByRole("button", { name: /Notes & Search/i }).click();
+    await expect(page.getByText("Safe locker pin 9876 #bank")).toHaveCount(0);
+
+    // Import encrypted backup and verify restored note
+    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    await page
+      .getByLabel("Import .nisvault or .json backup file")
+      .setInputFiles({
+        name: download.suggestedFilename(),
+        mimeType: "application/json",
+        buffer: encryptedBytes,
+      });
+
+    await page.getByLabel("Backup decryption passphrase").fill(passphrase);
+    await page.getByRole("button", { name: "Unlock", exact: true }).click();
+
+    await page.getByRole("button", { name: /Notes & Search/i }).click();
+    await expect(page.getByText("Safe locker pin 9876 #bank")).toBeVisible();
+  });
+
+  test("Privacy, Terms, and unauthenticated Delete Account routes render cleanly", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    for (const route of ["/privacy/", "/terms/", "/delete-account/"]) {
+      const res = await page.goto(route);
+      expect(res?.status()).toBe(200);
+      await expect(page.locator("main h1")).toBeVisible();
+    }
+
+    await expect(page.getByLabel("Google Account Email")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});

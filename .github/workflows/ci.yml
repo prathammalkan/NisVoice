@@ -35,4 +35,14 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
           NEXT_PUBLIC_APP_URL: https://nisvoice.vercel.app
         run: npm run build
+      - name: Android JVM unit tests
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm run android:test
+      - name: Install Playwright Chromium for E2E
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright E2E suite
+        run: npm run playwright:e2e
       - run: npm audit --omit=dev --audit-level=critical

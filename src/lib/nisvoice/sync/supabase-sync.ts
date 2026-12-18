@@ -166,7 +166,7 @@ export function attachNativeOAuthCallbackListener(
   };
 }
 
-export async function signInWithGoogleForSync(): Promise<{
+export async function signInWithGoogleForSync(redirectPath = '/'): Promise<{
   ok: boolean;
   message: string;
 }> {
@@ -206,8 +206,14 @@ export async function signInWithGoogleForSync(): Promise<{
     return { ok: true, message: 'Complete Google Sign-In in the secure browser window…' };
   }
 
+  const safeRedirectPath =
+    redirectPath.startsWith('/') && !redirectPath.startsWith('//')
+      ? redirectPath
+      : '/';
   const redirectTo =
-    typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${safeRedirectPath}`
+      : undefined;
 
   const { error } = await client.auth.signInWithOAuth({
     provider: 'google',

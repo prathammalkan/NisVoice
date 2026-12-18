@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Bookmark,
   Check,
@@ -1129,6 +1130,24 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               </button>
             )}
           </div>
+
+          <nav
+            aria-label="Legal and account deletion links"
+            className="flex flex-wrap items-center justify-center gap-4 pt-1"
+          >
+            <Link
+              href="/terms/"
+              className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+            >
+              Terms of Service
+            </Link>
+            <Link
+              href="/delete-account/"
+              className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+            >
+              Data &amp; Account Deletion
+            </Link>
+          </nav>
         </div>
       )}
     </div>

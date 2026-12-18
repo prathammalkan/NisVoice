@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { ShieldCheck, X } from "lucide-react";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 
@@ -12,8 +13,8 @@ const POLICY_SECTIONS = [
   },
   {
     num: "02",
-    title: "Voice Audio Never Leaves Your Phone",
-    body: "Mic capture routes directly through Android/iOS OS Speech Recognition or browser Web Speech API. NisVoice never records or uploads audio files to third-party servers.",
+    title: "Voice Input & OS Speech Recognition",
+    body: "NisVoice never stores audio recordings or operates its own speech server. When you tap Speak, speech-to-text is performed by your browser Web Speech API or your OS speech recognizer (Google Speech Services on Android / Chrome, or Apple Siri Dictation on iOS), which may transmit audio to that vendor under its privacy policy. Typing entries stays 100% offline with zero audio capture.",
   },
   {
     num: "03",
@@ -32,8 +33,13 @@ const POLICY_SECTIONS = [
   },
   {
     num: "06",
-    title: "Instant Wipe & Play Store Account Deletion",
-    body: "You can wipe all on-device data in two taps at any time, or tap Delete Cloud Account inside Security & Backup to permanently erase your Google-linked cloud items, profile, encryption salt, and auth record via an authenticated server RPC.",
+    title: "Instant Wipe & Account Deletion",
+    body: "You can wipe all on-device data in two taps inside Vault -> Security & Backup, tap Delete Cloud Account while signed in, or use the public /delete-account page from any browser (no login or app install needed) to submit a cloud data deletion request.",
+  },
+  {
+    num: "07",
+    title: "Data Controller & DPDP Grievance Officer",
+    body: "Organisation: NisFlow · Data Controller & DPDP Grievance Officer: Pratham Malkan (Co-founder, NisFlow) · Email: prathammalkan04@gmail.com. Write to this address for access, correction, grievance redressal, or cloud account deletion requests under India's DPDP Act or other applicable privacy laws.",
   },
 ];
 
@@ -71,6 +77,24 @@ export function PrivacyPolicyDetails() {
           </div>
         ))}
       </div>
+
+      <nav
+        aria-label="Terms and deletion links"
+        className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E6EB] dark:border-white/10 pt-3"
+      >
+        <Link
+          href="/terms/"
+          className="inline-flex min-h-[44px] items-center px-1 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+        >
+          Terms of Service
+        </Link>
+        <Link
+          href="/delete-account/"
+          className="inline-flex min-h-[44px] items-center px-1 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+        >
+          Delete Account &amp; Data
+        </Link>
+      </nav>
     </div>
   );
 }

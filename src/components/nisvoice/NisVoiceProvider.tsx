@@ -218,12 +218,13 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   const [biometryCapability, setBiometryCapability] = useState<BiometryCapability>({
     available: false,
     strong: false,
+    weakOnly: false,
     faceSupported: false,
     fingerprintSupported: false,
     biometryType: "none",
     label: "Biometric",
   });
-  const biometricAvailable = biometryCapability.available;
+  const biometricAvailable = biometryCapability.available && biometryCapability.strong;
   const [failedLockAttempts, setFailedLockAttempts] = useState(0);
   const backgroundedAtRef = useRef<number | null>(null);
   const graceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -667,11 +668,8 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       const wrappedKeyPin = await encryptSecretWithPin(vaultKey, pin);
       let bioStored = false;
       let bioMethod: "strong" | "face" = "strong";
-      if (enableBiometrics && biometryCapability.available) {
-        const res = await storeBiometricVaultKey(
-          vaultKey,
-          biometryCapability.faceSupported
-        );
+      if (enableBiometrics && biometryCapability.available && biometryCapability.strong) {
+        const res = await storeBiometricVaultKey(vaultKey);
         bioStored = res.ok;
         if (res.method) bioMethod = res.method;
       }
@@ -742,16 +740,13 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       const s = store.getSnapshot().settings;
       if (!s.lockEnabled) return;
       if (enabled) {
-        if (!biometryCapability.available) return;
+        if (!biometryCapability.available || !biometryCapability.strong) return;
         const vaultKey = driver.getSealContext()?.vaultKey;
         if (!vaultKey) {
-          showToast("Unlock once with PIN first to bind Face / Biometric unlock");
+          showToast("Unlock once with PIN first to bind Biometric unlock");
           return;
         }
-        const res = await storeBiometricVaultKey(
-          vaultKey,
-          biometryCapability.faceSupported
-        );
+        const res = await storeBiometricVaultKey(vaultKey);
         if (!res.ok) {
           showToast(`Could not verify ${biometryCapability.label}`);
           return;
@@ -846,7 +841,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
     const sealed = await driver.peekSealedState();
     const s = sealed ? sealed.publicSettings : store.getSnapshot().settings;
-    if (!s.lockEnabled || !s.biometricLockEnabled) {
+    if (!s.lockEnabled || !s.biometricLockEnabled || s.biometricMethod === "face") {
       return false;
     }
 

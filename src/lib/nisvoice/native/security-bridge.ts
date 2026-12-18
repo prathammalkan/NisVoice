@@ -9,17 +9,117 @@ import {
 import { isNativeApp } from './platform.ts';
 
 const VAULT_BIO_DATA_KEY = 'nisvoice.vault.master';
-const VAULT_BIO_FACE_KEY = 'nisvoice.vault.master.face';
+const LEGACY_WEAK_BIO_KEY = 'nisvoice.vault.master.face';
 
 export type BiometricStorageMode = 'strong' | 'face';
 
 export interface BiometryCapability {
   available: boolean;
   strong: boolean;
+  weakOnly: boolean;
   faceSupported: boolean;
   fingerprintSupported: boolean;
   biometryType: 'face' | 'fingerprint' | 'face_and_fingerprint' | 'none';
   label: string;
+}
+
+export interface BiometryAvailabilityRaw {
+  isAvailable: boolean;
+  strongBiometryIsAvailable: boolean;
+  biometryType: BiometryType;
+}
+
+export interface BiometricStorageDriver {
+  platform: string;
+  isNative: boolean;
+  isAvailable: (opts: {
+    useFallback: boolean;
+    preferMultipleBiometryType?: boolean;
+  }) => Promise<BiometryAvailabilityRaw>;
+  verifyIdentity: (opts: Parameters<typeof NativeBiometric.verifyIdentity>[0]) => Promise<void>;
+  setData: (opts: Parameters<typeof NativeBiometric.setData>[0]) => Promise<void>;
+  getSecureData: (opts: Parameters<typeof NativeBiometric.getSecureData>[0]) => Promise<{ value?: string }>;
+  deleteData: (opts: Parameters<typeof NativeBiometric.deleteData>[0]) => Promise<void>;
+}
+
+function getDefaultBiometricDriver(): BiometricStorageDriver {
+  return {
+    platform: Capacitor.getPlatform(),
+    isNative: isNativeApp(),
+    isAvailable: (opts) => NativeBiometric.isAvailable(opts),
+    verifyIdentity: (opts) => NativeBiometric.verifyIdentity(opts),
+    setData: (opts) => NativeBiometric.setData(opts),
+    getSecureData: (opts) => NativeBiometric.getSecureData(opts),
+    deleteData: (opts) => NativeBiometric.deleteData(opts),
+  };
+}
+
+/**
+ * Classifies native biometric availability. Devices without Class 3 strong
+ * hardware biometrics (weakOnly = true) are marked unavailable so they fall back
+ * strictly to Device PIN instead of weakening Keystore protections.
+ */
+export function resolveBiometryCapability(
+  isNative: boolean,
+  info?: BiometryAvailabilityRaw
+): BiometryCapability {
+  if (!isNative || !info) {
+    return {
+      available: false,
+      strong: false,
+      weakOnly: false,
+      faceSupported: false,
+      fingerprintSupported: false,
+      biometryType: 'none',
+      label: 'Biometric',
+    };
+  }
+
+  const rawType = info.biometryType;
+  const faceSupported =
+    rawType === BiometryType.FACE_ID ||
+    rawType === BiometryType.FACE_AUTHENTICATION ||
+    rawType === BiometryType.IRIS_AUTHENTICATION ||
+    rawType === BiometryType.MULTIPLE;
+  const fingerprintSupported =
+    rawType === BiometryType.TOUCH_ID ||
+    rawType === BiometryType.FINGERPRINT ||
+    rawType === BiometryType.MULTIPLE;
+
+  let biometryType: BiometryCapability['biometryType'] = 'none';
+  let label = 'Biometric Unlock';
+  if (rawType === BiometryType.FACE_ID) {
+    biometryType = 'face';
+    label = 'Face ID';
+  } else if (rawType === BiometryType.MULTIPLE) {
+    biometryType = 'face_and_fingerprint';
+    label = 'Face & Fingerprint';
+  } else if (
+    rawType === BiometryType.FACE_AUTHENTICATION ||
+    rawType === BiometryType.IRIS_AUTHENTICATION
+  ) {
+    biometryType = 'face';
+    label = 'Face Recognition';
+  } else if (
+    rawType === BiometryType.FINGERPRINT ||
+    rawType === BiometryType.TOUCH_ID
+  ) {
+    biometryType = 'fingerprint';
+    label = rawType === BiometryType.TOUCH_ID ? 'Touch ID' : 'Fingerprint';
+  }
+
+  const hasStrong = Boolean(info.isAvailable && info.strongBiometryIsAvailable);
+  const weakOnly = Boolean(info.isAvailable && !info.strongBiometryIsAvailable);
+
+  return {
+    available: hasStrong,
+    strong: hasStrong,
+    weakOnly,
+    faceSupported,
+    fingerprintSupported,
+    biometryType,
+    label,
+  };
 }
 
 export async function syncPrivacyScreen(enabled: boolean): Promise<void> {
@@ -44,94 +144,41 @@ export async function initNativeKeyboard(): Promise<void> {
   }
 }
 
-export async function checkBiometricAvailable(): Promise<BiometryCapability> {
-  if (!isNativeApp()) {
-    return {
-      available: false,
-      strong: false,
-      faceSupported: false,
-      fingerprintSupported: false,
-      biometryType: 'none',
-      label: 'Biometric',
-    };
+export async function checkBiometricAvailable(
+  driver: BiometricStorageDriver = getDefaultBiometricDriver()
+): Promise<BiometryCapability> {
+  if (!driver.isNative) {
+    return resolveBiometryCapability(false);
   }
   try {
-    const info = await NativeBiometric.isAvailable({
+    const info = await driver.isAvailable({
       useFallback: false,
       preferMultipleBiometryType: true,
     });
-    const rawType = info.biometryType;
-    const faceSupported =
-      rawType === BiometryType.FACE_ID ||
-      rawType === BiometryType.FACE_AUTHENTICATION ||
-      rawType === BiometryType.IRIS_AUTHENTICATION ||
-      rawType === BiometryType.MULTIPLE;
-    const fingerprintSupported =
-      rawType === BiometryType.TOUCH_ID ||
-      rawType === BiometryType.FINGERPRINT ||
-      rawType === BiometryType.MULTIPLE;
-
-    let biometryType: BiometryCapability['biometryType'] = 'none';
-    let label = 'Biometric Unlock';
-    if (rawType === BiometryType.FACE_ID) {
-      biometryType = 'face';
-      label = 'Face ID';
-    } else if (rawType === BiometryType.MULTIPLE) {
-      biometryType = 'face_and_fingerprint';
-      label = 'Face & Fingerprint';
-    } else if (
-      rawType === BiometryType.FACE_AUTHENTICATION ||
-      rawType === BiometryType.IRIS_AUTHENTICATION
-    ) {
-      biometryType = 'face';
-      label = 'Face Recognition';
-    } else if (
-      rawType === BiometryType.FINGERPRINT ||
-      rawType === BiometryType.TOUCH_ID
-    ) {
-      biometryType = 'fingerprint';
-      label = rawType === BiometryType.TOUCH_ID ? 'Touch ID' : 'Fingerprint';
-    }
-
-    return {
-      available: info.isAvailable,
-      strong: info.strongBiometryIsAvailable,
-      faceSupported,
-      fingerprintSupported,
-      biometryType,
-      label,
-    };
+    return resolveBiometryCapability(true, info);
   } catch {
-    return {
-      available: false,
-      strong: false,
-      faceSupported: false,
-      fingerprintSupported: false,
-      biometryType: 'none',
-      label: 'Biometric',
-    };
+    return resolveBiometryCapability(false);
   }
 }
 
 export async function verifyBiometricIdentity(
-  reason = 'Unlock NisVoice Vault & Financial Drops'
+  reason = 'Unlock NisVoice Vault & Financial Drops',
+  driver: BiometricStorageDriver = getDefaultBiometricDriver()
 ): Promise<boolean> {
-  if (!isNativeApp()) return false;
+  if (!driver.isNative) return false;
   try {
-    await NativeBiometric.verifyIdentity({
+    await driver.verifyIdentity({
       reason,
-      title: 'Face & Biometric Verification',
-      subtitle: 'Verify your face or fingerprint to continue',
+      title: 'Biometric Verification',
+      subtitle: 'Verify strong biometrics to continue',
       negativeButtonText: 'Use PIN',
       useFallback: false,
       maxAttempts: 3,
       allowedBiometryTypes: [
         BiometryType.FACE_ID,
         BiometryType.TOUCH_ID,
-        BiometryType.FACE_AUTHENTICATION,
         BiometryType.FINGERPRINT,
         BiometryType.MULTIPLE,
-        BiometryType.IRIS_AUTHENTICATION,
       ],
     });
     return true;
@@ -141,54 +188,33 @@ export async function verifyBiometricIdentity(
 }
 
 /**
- * Enrolls Vault key into device Keystore / Secure Enclave.
- * - iOS Face ID / Touch ID and Android Fingerprint-only devices use per-operation Keystore ACLs (`strong`).
- * - Android devices with Face Recognition (often Class 2 WEAK on Android BiometricManager) verify live via
- *   BiometricPrompt allowing both Face & Fingerprint (`face`), then seal the key using Android Keystore AES-GCM.
+ * Enrolls Vault key into device Keystore / Secure Enclave using per-operation
+ * biometric ACLs (`AccessControl.BIOMETRY_ANY` + `authValidityDuration: 0`).
+ * Android Class 2 (weak) biometry without Keystore support is rejected so the
+ * app falls back strictly to Device PIN.
  */
 export async function storeBiometricVaultKey(
   vaultKey: string,
-  preferFaceRecognition = true
-): Promise<{ ok: boolean; method: BiometricStorageMode | null }> {
-  if (!isNativeApp() || !vaultKey) return { ok: false, method: null };
+  driver: BiometricStorageDriver = getDefaultBiometricDriver()
+): Promise<{ ok: boolean; method: 'strong' | null }> {
+  if (!driver.isNative || !vaultKey) return { ok: false, method: null };
 
-  const cap = await checkBiometricAvailable();
-  if (!cap.available) return { ok: false, method: null };
-
-  const isIos = Capacitor.getPlatform() === 'ios';
-  const useAndroidFacePath =
-    !isIos && (!cap.strong || (preferFaceRecognition && cap.faceSupported));
-
-  if (useAndroidFacePath) {
-    const verified = await verifyBiometricIdentity(
-      'Verify Face Recognition or Fingerprint to enable Vault unlock'
-    );
-    if (!verified) {
-      return { ok: false, method: null };
-    }
-    try {
-      await NativeBiometric.setData({
-        key: VAULT_BIO_FACE_KEY,
-        value: vaultKey,
-        accessControl: AccessControl.NONE,
-      });
-      await NativeBiometric.deleteData({ key: VAULT_BIO_DATA_KEY }).catch(() => {});
-      return { ok: true, method: 'face' };
-    } catch {
-      return { ok: false, method: null };
-    }
+  const cap = await checkBiometricAvailable(driver);
+  if (!cap.available || !cap.strong) {
+    return { ok: false, method: null };
   }
 
-  // Strong hardware Keystore / iOS Secure Enclave Keychain path (covers iOS Face ID + Touch ID & Android Class 3)
+  const isIos = driver.platform === 'ios';
   if (isIos) {
     const verified = await verifyBiometricIdentity(
-      `Verify ${cap.label} to enable Vault unlock`
+      `Verify ${cap.label} to enable Vault unlock`,
+      driver
     );
     if (!verified) return { ok: false, method: null };
   }
 
   try {
-    await NativeBiometric.setData({
+    await driver.setData({
       key: VAULT_BIO_DATA_KEY,
       value: vaultKey,
       accessControl: AccessControl.BIOMETRY_ANY,
@@ -197,7 +223,7 @@ export async function storeBiometricVaultKey(
       negativeButtonText: 'Cancel',
       maxAttempts: 3,
     });
-    await NativeBiometric.deleteData({ key: VAULT_BIO_FACE_KEY }).catch(() => {});
+    await driver.deleteData({ key: LEGACY_WEAK_BIO_KEY }).catch(() => {});
     return { ok: true, method: 'strong' };
   } catch {
     return { ok: false, method: null };
@@ -206,23 +232,24 @@ export async function storeBiometricVaultKey(
 
 export async function unlockBiometricVaultKey(
   reason = 'Unlock NisVoice Vault',
-  method: BiometricStorageMode = 'strong'
+  method: BiometricStorageMode = 'strong',
+  driver: BiometricStorageDriver = getDefaultBiometricDriver()
 ): Promise<string | null> {
-  if (!isNativeApp()) return null;
+  if (!driver.isNative) return null;
 
+  // Reject legacy weak 'face' enrollments and clean up old unauthenticated slot
   if (method === 'face') {
-    const verified = await verifyBiometricIdentity(reason);
-    if (!verified) return null;
-    try {
-      const res = await NativeBiometric.getData({ key: VAULT_BIO_FACE_KEY });
-      return typeof res?.value === 'string' && res.value.length > 0 ? res.value : null;
-    } catch {
-      return null;
-    }
+    await driver.deleteData({ key: LEGACY_WEAK_BIO_KEY }).catch(() => {});
+    return null;
+  }
+
+  const cap = await checkBiometricAvailable(driver);
+  if (!cap.available || !cap.strong) {
+    return null;
   }
 
   try {
-    const res = await NativeBiometric.getSecureData({
+    const res = await driver.getSecureData({
       key: VAULT_BIO_DATA_KEY,
       reason,
       title: 'Unlock NisVoice',
@@ -236,8 +263,10 @@ export async function unlockBiometricVaultKey(
   }
 }
 
-export async function clearBiometricVaultKey(): Promise<void> {
-  if (!isNativeApp()) return;
-  await NativeBiometric.deleteData({ key: VAULT_BIO_DATA_KEY }).catch(() => {});
-  await NativeBiometric.deleteData({ key: VAULT_BIO_FACE_KEY }).catch(() => {});
+export async function clearBiometricVaultKey(
+  driver: BiometricStorageDriver = getDefaultBiometricDriver()
+): Promise<void> {
+  if (!driver.isNative) return;
+  await driver.deleteData({ key: VAULT_BIO_DATA_KEY }).catch(() => {});
+  await driver.deleteData({ key: LEGACY_WEAK_BIO_KEY }).catch(() => {});
 }

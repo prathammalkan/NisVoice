@@ -625,18 +625,25 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                     </div>
                   )}
 
-                  {biometricAvailable && (
+                  {biometricAvailable ? (
                     <div className="flex items-center justify-between pt-1">
                       <span className="text-[12px] font-medium">
                         {biometryCapability.label} Unlock
                       </span>
                       <SwissSwitch
-                        checked={snapshot.settings.biometricLockEnabled}
+                        checked={
+                          snapshot.settings.biometricLockEnabled &&
+                          snapshot.settings.biometricMethod !== "face"
+                        }
                         label={`Toggle ${biometryCapability.label} Unlock`}
                         onToggle={(next) => void setBiometricLock(next)}
                       />
                     </div>
-                  )}
+                  ) : biometryCapability.weakOnly ? (
+                    <p className="text-[11px] text-[#575F6B] dark:text-slate-400 pt-1">
+                      Biometric unlock is unavailable on this device because it only supports Class 2 (non-hardware-backed) biometrics. Device PIN unlock is required to protect your vault key.
+                    </p>
+                  ) : null}
 
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-[12px] font-medium">Auto-Lock Timer</span>
@@ -689,7 +696,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       Enable Lock
                     </button>
                   </div>
-                  {biometricAvailable && (
+                  {biometricAvailable ? (
                     <label className="flex items-center gap-2 text-[11px] text-[#6C737E] dark:text-slate-400">
                       <input
                         type="checkbox"
@@ -699,7 +706,11 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       />
                       Also allow {biometryCapability.label} unlock
                     </label>
-                  )}
+                  ) : biometryCapability.weakOnly ? (
+                    <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
+                      Biometric unlock unavailable: this device lacks Class 3 hardware-backed biometrics, so Device PIN unlock is required.
+                    </p>
+                  ) : null}
                   {pinError && (
                     <p className="text-[11px] font-medium text-[#C81E1E] dark:text-red-400">
                       {pinError}

@@ -12,6 +12,13 @@ import {
   startCapacitorSpeechSession,
   type CapacitorSpeechDriver,
 } from '../src/lib/nisvoice/native/speech.ts';
+import {
+  resolveBiometryCapability,
+  storeBiometricVaultKey,
+  unlockBiometricVaultKey,
+  type BiometricStorageDriver,
+} from '../src/lib/nisvoice/native/security-bridge.ts';
+import { AccessControl, BiometryType } from '@capgo/capacitor-native-biometric';
 import type { ReminderEntry } from '../src/lib/nisvoice/types.ts';
 
 const NOW = new Date('2026-12-16T10:00:00.000Z');
@@ -112,4 +119,62 @@ test('NV-B04: startCapacitorSpeechSession handles void partialResults return and
   await session.stop();
   assert.deepEqual(finals, ['Paid 300 coffee']);
   assert.equal(states[states.length - 1], false);
+});
+
+test('NV-B05: AUD-001 rejects weak/Class 2 biometrics and binds Android Keystore with BIOMETRY_ANY only', async () => {
+  const weakCap = resolveBiometryCapability(true, {
+    isAvailable: true,
+    strongBiometryIsAvailable: false,
+    biometryType: BiometryType.FACE_AUTHENTICATION,
+  });
+  assert.equal(weakCap.available, false);
+  assert.equal(weakCap.strong, false);
+  assert.equal(weakCap.weakOnly, true);
+
+  let setDataCalls = 0;
+  let capturedAccessControl: AccessControl | undefined;
+  let getSecureCalls = 0;
+
+  const weakDriver: BiometricStorageDriver = {
+    platform: 'android',
+    isNative: true,
+    isAvailable: async () => ({
+      isAvailable: true,
+      strongBiometryIsAvailable: false,
+      biometryType: BiometryType.FACE_AUTHENTICATION,
+    }),
+    verifyIdentity: async () => {},
+    setData: async (opts) => {
+      setDataCalls += 1;
+      capturedAccessControl = opts.accessControl;
+    },
+    getSecureData: async () => ({ value: 'should-not-read' }),
+    deleteData: async () => {},
+  };
+
+  const weakRes = await storeBiometricVaultKey('secret-key', weakDriver);
+  assert.deepEqual(weakRes, { ok: false, method: null });
+  assert.equal(setDataCalls, 0);
+
+  const strongDriver: BiometricStorageDriver = {
+    ...weakDriver,
+    isAvailable: async () => ({
+      isAvailable: true,
+      strongBiometryIsAvailable: true,
+      biometryType: BiometryType.FINGERPRINT,
+    }),
+    getSecureData: async () => {
+      getSecureCalls += 1;
+      return { value: 'secret-key' };
+    },
+  };
+
+  const strongRes = await storeBiometricVaultKey('secret-key', strongDriver);
+  assert.deepEqual(strongRes, { ok: true, method: 'strong' });
+  assert.equal(setDataCalls, 1);
+  assert.equal(capturedAccessControl, AccessControl.BIOMETRY_ANY);
+
+  assert.equal(await unlockBiometricVaultKey('Unlock', 'face', strongDriver), null);
+  assert.equal(await unlockBiometricVaultKey('Unlock', 'strong', strongDriver), 'secret-key');
+  assert.equal(getSecureCalls, 1);
 });

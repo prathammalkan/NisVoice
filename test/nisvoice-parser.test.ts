@@ -294,3 +294,19 @@ test('NV-P11: AUD-030 resolves "this <weekday>" vs "next <weekday>" consistently
     assert.equal(parsed.drafts[0].title, 'Call dentist');
   }
 });
+
+test('NV-P12: VER-001 rejects negative signs placed before or after currency symbols', () => {
+  for (const raw of [
+    'Paid -₹500 lunch',
+    'Paid -Rs. 500 lunch',
+    'Paid -$50 lunch',
+    'Paid ₹-500 lunch',
+    'Paid -200 dinner',
+  ]) {
+    const res = parseDropInput(raw, FIXED_NOW);
+    assert.equal(res.drafts.length, 0, `Expected 0 drafts for negative input: ${raw}`);
+    assert.ok((res.warnings?.length ?? 0) >= 1, `Expected warning for negative input: ${raw}`);
+  }
+  const trialRes = parseDropInput('Spotify 30-day free trial', FIXED_NOW);
+  assert.equal(trialRes.drafts[0]?.kind, 'reminder');
+});

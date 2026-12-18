@@ -253,9 +253,9 @@ export interface ExtractedMoneyResult {
 }
 
 export function extractMoneyAmount(clause: string): ExtractedMoneyResult {
-  // 0. Reject explicit negative monetary amounts rather than flipping them positive
+  // 0. Reject explicit negative monetary amounts whether '-' precedes or follows currency symbol
   const negativeMatch = clause.match(
-    /(?:^|[\s(])(?:₹|rs\.?|inr|\$|€|£)?\s*-\s*\d[\d,]*(?:\.\d{1,2})?(?!(?:day|days|week|weeks|month|months|year|years)\b)/i
+    /(?:^|[\s(])(?:-\s*(?:₹|rs\.?|inr|\$|€|£)?|(?:₹|rs\.?|inr|\$|€|£)\s*-)\s*\d[\d,]*(?:\.\d{1,2})?(?!(?:day|days|week|weeks|month|months|year|years)\b)/i
   );
   if (negativeMatch) {
     return {

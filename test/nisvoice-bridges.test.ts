@@ -19,6 +19,7 @@ import {
   type BiometricStorageDriver,
 } from '../src/lib/nisvoice/native/security-bridge.ts';
 import { AccessControl, BiometryType } from '@capgo/capacitor-native-biometric';
+import { copySensitiveText } from '../src/lib/nisvoice/native/share.ts';
 import type { ReminderEntry } from '../src/lib/nisvoice/types.ts';
 
 const NOW = new Date('2026-12-16T10:00:00.000Z');
@@ -177,4 +178,47 @@ test('NV-B05: AUD-001 rejects weak/Class 2 biometrics and binds Android Keystore
   assert.equal(await unlockBiometricVaultKey('Unlock', 'face', strongDriver), null);
   assert.equal(await unlockBiometricVaultKey('Unlock', 'strong', strongDriver), 'secret-key');
   assert.equal(getSecureCalls, 1);
+});
+
+test('NV-B06: AUD-022 web clipboard copy auto-clears secret after timeout unless overwritten', async () => {
+  const prevWinDesc = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  let clipboardVal = '';
+
+  try {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { setTimeout: globalThis.setTimeout.bind(globalThis) },
+    });
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        clipboard: {
+          writeText: async (v: string) => {
+            clipboardVal = v;
+          },
+          readText: async () => clipboardVal,
+        },
+      },
+    });
+
+    const ok = await copySensitiveText('gate-pin-4491', 0.05);
+    assert.equal(ok, true);
+    assert.equal(clipboardVal, 'gate-pin-4491');
+
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(clipboardVal, '');
+
+    // If user copied unrelated text before timer fires, keep user text untouched
+    const ok2 = await copySensitiveText('gate-pin-9999', 0.06);
+    assert.equal(ok2, true);
+    clipboardVal = 'other-public-text';
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(clipboardVal, 'other-public-text');
+  } finally {
+    if (prevWinDesc) Object.defineProperty(globalThis, 'window', prevWinDesc);
+    else delete (globalThis as Record<string, unknown>).window;
+    if (prevNavDesc) Object.defineProperty(globalThis, 'navigator', prevNavDesc);
+    else delete (globalThis as Record<string, unknown>).navigator;
+  }
 });

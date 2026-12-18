@@ -12,6 +12,44 @@ interface SensitiveClipboardPluginShape {
 
 const SensitiveClipboard = registerPlugin<SensitiveClipboardPluginShape>('SensitiveClipboard');
 
+let webClipboardClearTimer: number | null = null;
+let lastClearedTargetText: string | null = null;
+
+function scheduleWebClipboardClear(copiedText: string, clearAfterSeconds: number): void {
+  if (typeof window === 'undefined' || clearAfterSeconds <= 0) return;
+  if (webClipboardClearTimer !== null) {
+    window.clearTimeout(webClipboardClearTimer);
+    webClipboardClearTimer = null;
+  }
+  lastClearedTargetText = copiedText;
+  const target = copiedText;
+
+  webClipboardClearTimer = window.setTimeout(() => {
+    webClipboardClearTimer = null;
+    if (lastClearedTargetText !== target) return;
+    void (async () => {
+      try {
+        if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return;
+        if (typeof navigator.clipboard.readText === 'function') {
+          try {
+            const current = await navigator.clipboard.readText();
+            if (current !== target) return;
+          } catch {
+            // readText may be denied without explicit permission; proceed with best-effort clear
+          }
+        }
+        await navigator.clipboard.writeText('');
+      } catch {
+        // Ignore browser focus/permission errors when clearing clipboard in background
+      } finally {
+        if (lastClearedTargetText === target) {
+          lastClearedTargetText = null;
+        }
+      }
+    })();
+  }, clearAfterSeconds * 1000);
+}
+
 export async function copySensitiveText(
   text: string,
   clearAfterSeconds = 30
@@ -28,6 +66,7 @@ export async function copySensitiveText(
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(text);
+      scheduleWebClipboardClear(text, clearAfterSeconds);
       return true;
     } catch {
       // Fall through to legacy execCommand copy inside WebView if needed
@@ -45,6 +84,9 @@ export async function copySensitiveText(
     el.select();
     try {
       const ok = document.execCommand('copy');
+      if (ok) {
+        scheduleWebClipboardClear(text, clearAfterSeconds);
+      }
       return ok;
     } catch {
       return false;

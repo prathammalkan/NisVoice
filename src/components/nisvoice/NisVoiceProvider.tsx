@@ -573,7 +573,9 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       showToast(
         ok
           ? clearSec > 0
-            ? `Copied privately · Auto-clears in ${clearSec}s`
+            ? isNativeApp()
+              ? `Copied privately · Auto-clears in ${clearSec}s`
+              : `Copied · Clears clipboard in ${clearSec}s while tab is active`
             : "Copied privately to clipboard"
           : "Clipboard unavailable"
       );

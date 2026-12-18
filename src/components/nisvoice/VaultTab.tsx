@@ -125,6 +125,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
   const [showDisablePinBox, setShowDisablePinBox] = useState(false);
   const [disablePinDraft, setDisablePinDraft] = useState("");
   const [showPlainExportPinBox, setShowPlainExportPinBox] = useState(false);
+  const [showPlainExportWarnBox, setShowPlainExportWarnBox] = useState(false);
   const [plainExportPin, setPlainExportPin] = useState("");
   const [geminiDraft, setGeminiDraft] = useState(snapshot.settings.geminiApiKey);
   const [syncPassDraft, setSyncPassDraft] = useState(
@@ -153,6 +154,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
     setShowDisablePinBox(false);
     setPlainExportPin("");
     setShowPlainExportPinBox(false);
+    setShowPlainExportWarnBox(false);
     setGeminiDraft("");
     setSyncPassDraft("");
     setBackupPassphrase("");
@@ -1023,8 +1025,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                   setImportError(null);
                   if (snapshot.settings.lockEnabled) {
                     setShowPlainExportPinBox((v) => !v);
+                    setShowPlainExportWarnBox(false);
                   } else {
-                    void exportBackup();
+                    setShowPlainExportWarnBox((v) => !v);
+                    setShowPlainExportPinBox(false);
                   }
                 }}
                 className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2.5 text-[11px] font-semibold"
@@ -1033,6 +1037,37 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                 Plain JSON
               </button>
             </div>
+
+            {showPlainExportWarnBox && !snapshot.settings.lockEnabled && (
+              <div
+                role="region"
+                aria-label="Plaintext export security warning"
+                className="space-y-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3"
+              >
+                <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                  Unencrypted Plaintext Warning: this JSON file is NOT encrypted and exposes all Vault notes, expenses, and split IOUs in readable text. Prefer AES .nisvault for sharing or cloud storage.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPlainExportWarnBox(false)}
+                    className="min-h-[44px] flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setShowPlainExportWarnBox(false);
+                      await exportBackup();
+                    }}
+                    className="min-h-[44px] flex-1 rounded-lg bg-[#9A5B00] px-3 py-2 text-[11px] font-semibold text-white"
+                  >
+                    Export Plain JSON Anyway
+                  </button>
+                </div>
+              </div>
+            )}
 
             {showPlainExportPinBox && snapshot.settings.lockEnabled && (
               <div className="space-y-2 rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-3">

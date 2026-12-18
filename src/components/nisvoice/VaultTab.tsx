@@ -908,7 +908,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2 pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
               <label className="space-y-1">
                 <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                   Currency

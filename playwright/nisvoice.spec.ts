@@ -129,7 +129,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: /AES \.nisvault/i }).click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toMatch(/\.(nisvault|nisvoice\.json)$/);
+    expect(download.suggestedFilename()).toMatch(/\.nisvault$/);
 
     const stream = await download.createReadStream();
     const chunks: Buffer[] = [];

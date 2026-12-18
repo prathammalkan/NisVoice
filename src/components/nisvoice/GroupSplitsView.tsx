@@ -256,7 +256,7 @@ export function GroupSplitsView() {
                     required
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                   <select
                     aria-label="Paid by member"
                     value={effectivePaidBy}

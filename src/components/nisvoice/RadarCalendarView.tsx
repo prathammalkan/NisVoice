@@ -308,7 +308,7 @@ export function RadarCalendarView({
               className="min-h-[44px] w-full rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
               required
             />
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2">
               <select
                 aria-label="Alert type"
                 value={type}

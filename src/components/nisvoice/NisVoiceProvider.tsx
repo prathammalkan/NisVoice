@@ -956,7 +956,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       const encJson = await store.exportEncryptedBackupJson(passphrase);
       const dateTag = new Date().toISOString().slice(0, 10);
       const result = await exportJsonBackupFile(
-        `nisvoice-encrypted-${dateTag}.nisvoice.json`,
+        `nisvoice-encrypted-${dateTag}.nisvault`,
         encJson
       );
       if (result === "cancelled") {

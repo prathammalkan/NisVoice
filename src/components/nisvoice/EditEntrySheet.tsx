@@ -167,7 +167,11 @@ function EditEntrySheetInner({
   onSaveDraft,
 }: Omit<EditEntrySheetProps, "target"> & { target: EditSheetTarget }) {
   const { snapshot } = useNisVoice();
-  const curSymbol = CURRENCY_META[snapshot.settings.currency ?? "INR"]?.symbol.trim() ?? "₹";
+  const entryCurrency =
+    target.mode === "saved-spend" || target.mode === "saved-iou"
+      ? (target.entry.currency ?? snapshot.settings.currency ?? "INR")
+      : (snapshot.settings.currency ?? "INR");
+  const curSymbol = CURRENCY_META[entryCurrency]?.symbol.trim() ?? "₹";
   const init = deriveInitialFormState(target);
   const [activeTab, setActiveTab] = useState<EditorTab>(init.initialTab);
   const [saving, setSaving] = useState(false);

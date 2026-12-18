@@ -25,6 +25,7 @@ import {
   aggregatePeopleBalances,
   bucketReminders,
   formatMoney,
+  formatMultiCurrencyMap,
   summarizeSpends,
 } from "@/lib/nisvoice/ledger-math";
 import {
@@ -200,9 +201,17 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
   );
 
   const spendSummary = useMemo(
-    () => summarizeSpends(snapshot.spends),
-    [snapshot.spends]
+    () => summarizeSpends(snapshot.spends, undefined, snapshot.settings.currency ?? "INR"),
+    [snapshot.spends, snapshot.settings.currency]
   );
+  const todayTotalsMap = useMemo(() => {
+    const out: Partial<Record<SupportedCurrency, number>> = {};
+    for (const cur of spendSummary.currencies) {
+      const val = spendSummary.byCurrency[cur]?.todayExpense ?? 0;
+      if (val > 0) out[cur] = val;
+    }
+    return out;
+  }, [spendSummary]);
   const peopleAgg = useMemo(
     () => aggregatePeopleBalances(snapshot.ious),
     [snapshot.ious]
@@ -375,7 +384,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
             Today
           </p>
           <p className="font-mono-num mt-0.5 text-[15px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-            {formatMoney(spendSummary.todayExpense, snapshot.settings.currency ?? "INR")}
+            {formatMultiCurrencyMap(todayTotalsMap, snapshot.settings.currency ?? "INR")}
           </p>
         </button>
 

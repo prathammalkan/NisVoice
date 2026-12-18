@@ -294,3 +294,71 @@ test('NV-M06: formats multi-currency amounts and settlement reminders cleanly', 
   );
   assert.match(msg, /\$120/);
 });
+
+test('NV-M07: AUD-003 summarizes mixed currencies separately without cross-currency summing', () => {
+  const mixedSpends: SpendEntry[] = [
+    {
+      id: 'ms1',
+      dropId: 'd1',
+      title: 'Mumbai Petrol',
+      amount: 240,
+      currency: 'INR',
+      direction: 'expense',
+      category: 'Transport & Fuel',
+      paymentMode: 'upi',
+      occurredAt: NOW.toISOString(),
+      rawClause: '240 petrol',
+    },
+    {
+      id: 'ms2',
+      dropId: 'd2',
+      title: 'NYC Cab',
+      amount: 50,
+      currency: 'USD',
+      direction: 'expense',
+      category: 'Transport & Fuel',
+      paymentMode: 'card',
+      occurredAt: NOW.toISOString(),
+      rawClause: '50 cab',
+    },
+  ];
+
+  const sumDefaultUsd = summarizeSpends(mixedSpends, NOW, 'USD');
+  assert.deepEqual(sumDefaultUsd.currencies, ['INR', 'USD']);
+  assert.equal(sumDefaultUsd.byCurrency.INR?.monthExpense, 240);
+  assert.equal(sumDefaultUsd.byCurrency.USD?.monthExpense, 50);
+  assert.equal(sumDefaultUsd.monthExpense, 50); // Never sums 240 + 50 = 290
+
+  const mixedIous: IouEntry[] = [
+    {
+      id: 'mi1',
+      dropId: 'd1',
+      person: 'Aman',
+      personKey: 'aman',
+      direction: 'owed_to_me',
+      amount: 800,
+      currency: 'INR',
+      note: 'Dinner',
+      settled: false,
+      createdAt: NOW.toISOString(),
+      rawClause: 'Aman owes 800',
+    },
+    {
+      id: 'mi2',
+      dropId: 'd2',
+      person: 'Aman',
+      personKey: 'aman',
+      direction: 'i_owe',
+      amount: 20,
+      currency: 'USD',
+      note: 'Uber',
+      settled: false,
+      createdAt: NOW.toISOString(),
+      rawClause: 'I owe Aman 20',
+    },
+  ];
+  const agg = aggregatePeopleBalances(mixedIous, 'USD');
+  assert.equal(agg.people.length, 2);
+  assert.equal(agg.owedToMeByCurrency.INR, 800);
+  assert.equal(agg.iOweByCurrency.USD, 20);
+});

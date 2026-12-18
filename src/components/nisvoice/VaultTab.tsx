@@ -510,7 +510,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                     <div key={s.id} className="flex justify-between py-2">
                       <span className="font-medium truncate">{s.title}</span>
                       <span className="font-mono-num font-semibold">
-                        {formatMoney(s.amount, activeCurrency)}
+                        {formatMoney(s.amount, s.currency ?? activeCurrency)}
                       </span>
                     </div>
                   ))}
@@ -520,7 +520,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                         {i.person} · {i.note || "Split"}
                       </span>
                       <span className="font-mono-num font-semibold text-[#1648F5] dark:text-[#4D78FF]">
-                        {formatMoney(i.amount, activeCurrency)}
+                        {formatMoney(i.amount, i.currency ?? activeCurrency)}
                       </span>
                     </div>
                   ))}

@@ -36,10 +36,16 @@ import {
   aggregatePeopleBalances,
   buildSevenDayMetrics,
   formatMoney,
+  formatMultiCurrencyMap,
   formatSettleMessage,
   summarizeSpends,
 } from "@/lib/nisvoice/ledger-math";
-import type { IouEntry, SpendCategory, SpendEntry } from "@/lib/nisvoice/types";
+import type {
+  IouEntry,
+  SpendCategory,
+  SpendEntry,
+  SupportedCurrency,
+} from "@/lib/nisvoice/types";
 
 interface MoneyTabProps {
   onEditSpend: (entry: SpendEntry) => void;
@@ -122,6 +128,9 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
 
   const [view, setView] = useState<MoneyView>("spending");
   const [selectedDayIso, setSelectedDayIso] = useState<string>("");
+  const [inspectedCurrency, setInspectedCurrency] = useState<SupportedCurrency | null>(
+    null
+  );
 
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -130,16 +139,40 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
   );
 
   const summary = useMemo(
-    () => summarizeSpends(snapshot.spends),
-    [snapshot.spends]
+    () => summarizeSpends(snapshot.spends, undefined, inspectedCurrency ?? activeCurrency),
+    [snapshot.spends, inspectedCurrency, activeCurrency]
   );
+  const displayCurrency: SupportedCurrency =
+    inspectedCurrency && summary.byCurrency[inspectedCurrency]
+      ? inspectedCurrency
+      : summary.primaryCurrency;
+  const activeCurrencySummary = summary.byCurrency[displayCurrency] ?? summary;
+
+  const monthExpenseByCurrency = useMemo(() => {
+    const out: Partial<Record<SupportedCurrency, number>> = {};
+    for (const cur of summary.currencies) {
+      const val = summary.byCurrency[cur]?.monthExpense ?? 0;
+      if (val > 0) out[cur] = val;
+    }
+    return out;
+  }, [summary]);
+
+  const monthIncomeByCurrency = useMemo(() => {
+    const out: Partial<Record<SupportedCurrency, number>> = {};
+    for (const cur of summary.currencies) {
+      const val = summary.byCurrency[cur]?.monthIncome ?? 0;
+      if (val > 0) out[cur] = val;
+    }
+    return out;
+  }, [summary]);
+
   const sevenDayMetrics = useMemo(
-    () => buildSevenDayMetrics(snapshot.spends),
-    [snapshot.spends]
+    () => buildSevenDayMetrics(snapshot.spends, undefined, displayCurrency),
+    [snapshot.spends, displayCurrency]
   );
   const peopleAgg = useMemo(
-    () => aggregatePeopleBalances(snapshot.ious),
-    [snapshot.ious]
+    () => aggregatePeopleBalances(snapshot.ious, activeCurrency),
+    [snapshot.ious, activeCurrency]
   );
 
   const activeDayPoint = useMemo(() => {
@@ -205,9 +238,30 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
                   This Month Spent
                 </p>
-                <p className="font-display font-mono-num mt-0.5 text-[24px] font-bold tracking-[-0.02em] text-[#111315] dark:text-[#F3F4F6]">
-                  {formatMoney(summary.monthExpense, activeCurrency)}
+                <p
+                  data-testid="money-month-total"
+                  className="font-display font-mono-num mt-0.5 text-[24px] font-bold tracking-[-0.02em] text-[#111315] dark:text-[#F3F4F6]"
+                >
+                  {formatMultiCurrencyMap(monthExpenseByCurrency, displayCurrency)}
                 </p>
+                {summary.currencies.length > 1 && (
+                  <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Filter chart currency">
+                    {summary.currencies.map((cur) => (
+                      <button
+                        key={cur}
+                        type="button"
+                        onClick={() => setInspectedCurrency(cur)}
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                          displayCurrency === cur
+                            ? "bg-[#111315] dark:bg-[#4D78FF] text-white"
+                            : "bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#6C737E] dark:text-slate-400"
+                        }`}
+                      >
+                        {cur}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {activeDayPoint && (
@@ -216,7 +270,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                     {activeDayPoint.day} {activeDayPoint.num}
                   </p>
                   <p className="font-mono-num text-[13px] font-bold text-[#1648F5] dark:text-[#4D78FF]">
-                    {formatMoney(activeDayPoint.amount, activeCurrency)}
+                    {formatMoney(activeDayPoint.amount, displayCurrency)}
                   </p>
                 </div>
               )}
@@ -246,7 +300,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                         color: "#FFFFFF",
                         padding: "6px 10px",
                       }}
-                      formatter={(val) => [formatMoney(Number(val ?? 0), activeCurrency), "Spent"]}
+                      formatter={(val) => [formatMoney(Number(val ?? 0), displayCurrency), "Spent"]}
                     />
                     <Bar
                       dataKey="amount"
@@ -298,19 +352,19 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                 Income / Refunds
               </span>
               <span className="font-mono-num font-bold text-[#15803D] dark:text-emerald-400">
-                +{formatMoney(summary.monthIncome, activeCurrency)}
+                {formatMultiCurrencyMap(monthIncomeByCurrency, displayCurrency, "+")}
               </span>
             </div>
           </section>
 
           {/* Categories This Month */}
-          {summary.byCategory.length > 0 && (
+          {activeCurrencySummary.byCategory.length > 0 && (
             <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-3">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
-                Categories This Month
+                Categories This Month ({displayCurrency})
               </p>
               <div className="space-y-2.5">
-                {summary.byCategory.map((cat) => {
+                {activeCurrencySummary.byCategory.map((cat) => {
                   const vis = CATEGORY_VISUALS[cat.category] ?? CATEGORY_VISUALS.Other;
                   return (
                     <div key={cat.category} className="space-y-1">
@@ -320,7 +374,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                         </span>
                         <span className="font-mono-num text-[#6C737E] dark:text-slate-300">
                           <strong className="text-[#111315] dark:text-[#F3F4F6]">
-                            {formatMoney(cat.amount, activeCurrency)}
+                            {formatMoney(cat.amount, displayCurrency)}
                           </strong>{" "}
                           ({cat.sharePercent}%)
                         </span>
@@ -403,7 +457,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                           }`}
                         >
                           {isIncome ? "+" : "-"}
-                          {formatMoney(item.amount, activeCurrency)}
+                          {formatMoney(item.amount, item.currency ?? "INR")}
                         </span>
                         <button
                           type="button"
@@ -440,7 +494,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                 They Owe You
               </p>
               <p className="font-mono-num mt-0.5 text-[20px] font-bold text-[#15803D] dark:text-emerald-400">
-                {formatMoney(peopleAgg.totalOwedToMe, activeCurrency)}
+                {formatMultiCurrencyMap(peopleAgg.owedToMeByCurrency, activeCurrency)}
               </p>
             </div>
             <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow">
@@ -448,7 +502,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                 You Owe
               </p>
               <p className="font-mono-num mt-0.5 text-[20px] font-bold text-[#C81E1E] dark:text-red-400">
-                {formatMoney(peopleAgg.totalIOwe, activeCurrency)}
+                {formatMultiCurrencyMap(peopleAgg.iOweByCurrency, activeCurrency)}
               </p>
             </div>
           </div>
@@ -477,7 +531,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                 const theyOweMe = person.netAmount > 0;
                 return (
                   <section
-                    key={person.personKey}
+                    key={`${person.personKey}-${person.currency ?? "INR"}`}
                     className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -491,6 +545,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                           </h3>
                           <p className="text-[11px] text-[#6C737E] dark:text-slate-400">
                             {person.openCount} open split{person.openCount === 1 ? "" : "s"}
+                            {person.currency ? ` · ${person.currency}` : ""}
                           </p>
                         </div>
                       </div>
@@ -504,7 +559,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                           }`}
                         >
                           {theyOweMe ? "+" : "-"}
-                          {formatMoney(Math.abs(person.netAmount), activeCurrency)}
+                          {formatMoney(Math.abs(person.netAmount), person.currency ?? activeCurrency)}
                         </p>
                         <p className="text-[10px] font-semibold uppercase text-[#6C737E] dark:text-slate-400">
                           {theyOweMe ? "Owes you" : "You owe"}
@@ -526,7 +581,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                               {entry.direction === "owed_to_me"
                                 ? "Owes you"
                                 : "You owe"}{" "}
-                              · {formatMoney(entry.amount, activeCurrency)}
+                              · {formatMoney(entry.amount, entry.currency ?? "INR")}
                             </p>
                           </div>
 
@@ -558,7 +613,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                         onClick={() =>
                           void shareMessage(
                             `Settle balance with ${person.person}`,
-                            formatSettleMessage(person, activeCurrency)
+                            formatSettleMessage(person, person.currency ?? activeCurrency)
                           )
                         }
                         className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2 text-[12px] font-semibold text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"

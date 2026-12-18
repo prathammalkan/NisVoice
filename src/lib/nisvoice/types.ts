@@ -164,6 +164,7 @@ export interface ParseDropResult {
 export interface PersonBalanceSummary {
   personKey: string;
   person: string;
+  currency?: SupportedCurrency;
   netAmount: number; // > 0 means they owe you; < 0 means you owe them
   owedToMeTotal: number;
   iOweTotal: number;
@@ -171,7 +172,8 @@ export interface PersonBalanceSummary {
   entries: IouEntry[];
 }
 
-export interface SpendSummary {
+export interface CurrencySpendSummary {
+  currency: SupportedCurrency;
   todayExpense: number;
   monthExpense: number;
   monthIncome: number;
@@ -182,6 +184,22 @@ export interface SpendSummary {
     amount: number;
     sharePercent: number;
   }>;
+}
+
+export interface SpendSummary {
+  primaryCurrency: SupportedCurrency;
+  todayExpense: number;
+  monthExpense: number;
+  monthIncome: number;
+  netMonthFlow: number;
+  totalExpenseCount: number;
+  byCategory: Array<{
+    category: SpendCategory;
+    amount: number;
+    sharePercent: number;
+  }>;
+  byCurrency: Partial<Record<SupportedCurrency, CurrencySpendSummary>>;
+  currencies: SupportedCurrency[];
 }
 
 export interface ReminderBuckets {

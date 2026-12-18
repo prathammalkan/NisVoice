@@ -1,5 +1,6 @@
 import {
   CURRENCY_META,
+  type CurrencySpendSummary,
   type GroupDebtSummary,
   type GroupExpenseEntry,
   type IouEntry,
@@ -45,64 +46,138 @@ export function formatInr(amount: number): string {
   return formatMoney(amount, 'INR');
 }
 
-export function summarizeSpends(spends: SpendEntry[], now: Date = new Date()): SpendSummary {
+export function formatMultiCurrencyMap(
+  amountsByCurrency: Partial<Record<SupportedCurrency, number>>,
+  fallbackCurrency: SupportedCurrency = 'INR',
+  prefix = ''
+): string {
+  const entries = (Object.entries(amountsByCurrency) as Array<[SupportedCurrency, number]>).filter(
+    ([, val]) => Number.isFinite(val) && Math.abs(val) > 0
+  );
+  if (entries.length === 0) {
+    return `${prefix}${formatMoney(0, fallbackCurrency)}`;
+  }
+  return entries.map(([cur, val]) => `${prefix}${formatMoney(val, cur)}`).join(' · ');
+}
+
+export function summarizeSpends(
+  spends: SpendEntry[],
+  now: Date = new Date(),
+  preferredCurrency?: SupportedCurrency
+): SpendSummary {
   const todayStart = startOfLocalDay(now).getTime();
   const tomorrowStart = todayStart + MS_PER_DAY;
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
 
-  let todayExpense = 0;
-  let monthExpense = 0;
-  let monthIncome = 0;
-  let totalExpenseCount = 0;
-  const categoryTotals = new Map<SpendCategory, number>();
+  const perCurrency = new Map<
+    SupportedCurrency,
+    {
+      todayExpense: number;
+      monthExpense: number;
+      monthIncome: number;
+      totalExpenseCount: number;
+      categoryTotals: Map<SpendCategory, number>;
+    }
+  >();
 
   for (const entry of spends) {
     const ts = new Date(entry.occurredAt).getTime();
     if (!Number.isFinite(ts)) continue;
+    const cur: SupportedCurrency = entry.currency ?? 'INR';
+    let acc = perCurrency.get(cur);
+    if (!acc) {
+      acc = {
+        todayExpense: 0,
+        monthExpense: 0,
+        monthIncome: 0,
+        totalExpenseCount: 0,
+        categoryTotals: new Map<SpendCategory, number>(),
+      };
+      perCurrency.set(cur, acc);
+    }
 
     if (entry.direction === 'expense') {
-      totalExpenseCount += 1;
+      acc.totalExpenseCount += 1;
       if (ts >= todayStart && ts < tomorrowStart) {
-        todayExpense += entry.amount;
+        acc.todayExpense += entry.amount;
       }
       if (ts >= monthStart && ts < nextMonthStart) {
-        monthExpense += entry.amount;
-        categoryTotals.set(
+        acc.monthExpense += entry.amount;
+        acc.categoryTotals.set(
           entry.category,
-          (categoryTotals.get(entry.category) ?? 0) + entry.amount
+          (acc.categoryTotals.get(entry.category) ?? 0) + entry.amount
         );
       }
     } else if (ts >= monthStart && ts < nextMonthStart) {
-      monthIncome += entry.amount;
+      acc.monthIncome += entry.amount;
     }
   }
 
-  const cleanMonthExpense = roundMoney(monthExpense);
-  const byCategory = Array.from(categoryTotals.entries())
-    .map(([category, amount]) => ({
-      category,
-      amount: roundMoney(amount),
-      sharePercent:
-        cleanMonthExpense > 0 ? Math.round((amount / cleanMonthExpense) * 100) : 0,
-    }))
-    .sort((a, b) => b.amount - a.amount);
+  const byCurrency: Partial<Record<SupportedCurrency, CurrencySpendSummary>> = {};
+  const currencies: SupportedCurrency[] = [];
+
+  for (const [cur, acc] of perCurrency.entries()) {
+    const cleanMonthExpense = roundMoney(acc.monthExpense);
+    const byCategory = Array.from(acc.categoryTotals.entries())
+      .map(([category, amount]) => ({
+        category,
+        amount: roundMoney(amount),
+        sharePercent:
+          cleanMonthExpense > 0 ? Math.round((amount / cleanMonthExpense) * 100) : 0,
+      }))
+      .sort((a, b) => b.amount - a.amount);
+
+    currencies.push(cur);
+    byCurrency[cur] = {
+      currency: cur,
+      todayExpense: roundMoney(acc.todayExpense),
+      monthExpense: cleanMonthExpense,
+      monthIncome: roundMoney(acc.monthIncome),
+      netMonthFlow: roundMoney(acc.monthIncome - cleanMonthExpense),
+      totalExpenseCount: acc.totalExpenseCount,
+      byCategory,
+    };
+  }
+
+  const primaryCurrency: SupportedCurrency =
+    preferredCurrency && byCurrency[preferredCurrency]
+      ? preferredCurrency
+      : (currencies[0] ?? preferredCurrency ?? 'INR');
+
+  const primary = byCurrency[primaryCurrency] ?? {
+    currency: primaryCurrency,
+    todayExpense: 0,
+    monthExpense: 0,
+    monthIncome: 0,
+    netMonthFlow: 0,
+    totalExpenseCount: 0,
+    byCategory: [],
+  };
 
   return {
-    todayExpense: roundMoney(todayExpense),
-    monthExpense: cleanMonthExpense,
-    monthIncome: roundMoney(monthIncome),
-    netMonthFlow: roundMoney(monthIncome - monthExpense),
-    totalExpenseCount,
-    byCategory,
+    primaryCurrency,
+    todayExpense: primary.todayExpense,
+    monthExpense: primary.monthExpense,
+    monthIncome: primary.monthIncome,
+    netMonthFlow: primary.netMonthFlow,
+    totalExpenseCount: primary.totalExpenseCount,
+    byCategory: primary.byCategory,
+    byCurrency,
+    currencies,
   };
 }
 
-export function aggregatePeopleBalances(ious: IouEntry[]): {
+export function aggregatePeopleBalances(
+  ious: IouEntry[],
+  preferredCurrency?: SupportedCurrency
+): {
   people: PersonBalanceSummary[];
   totalOwedToMe: number;
   totalIOwe: number;
   netBalance: number;
+  owedToMeByCurrency: Partial<Record<SupportedCurrency, number>>;
+  iOweByCurrency: Partial<Record<SupportedCurrency, number>>;
 } {
   const map = new Map<string, PersonBalanceSummary>();
 
@@ -110,19 +185,22 @@ export function aggregatePeopleBalances(ious: IouEntry[]): {
     if (iou.settled) continue;
     const key = iou.personKey || normalizePersonKey(iou.person);
     if (!key) continue;
+    const cur: SupportedCurrency = iou.currency ?? 'INR';
+    const mapKey = `${key}::${cur}`;
 
-    let current = map.get(key);
+    let current = map.get(mapKey);
     if (!current) {
       current = {
         personKey: key,
         person: iou.person,
+        currency: cur,
         netAmount: 0,
         owedToMeTotal: 0,
         iOweTotal: 0,
         openCount: 0,
         entries: [],
       };
-      map.set(key, current);
+      map.set(mapKey, current);
     }
 
     if (iou.direction === 'owed_to_me') {
@@ -140,18 +218,33 @@ export function aggregatePeopleBalances(ious: IouEntry[]): {
     .filter((summary) => Math.abs(summary.netAmount) >= 0.01)
     .sort((a, b) => Math.abs(b.netAmount) - Math.abs(a.netAmount));
 
-  let totalOwedToMe = 0;
-  let totalIOwe = 0;
+  const owedToMeByCurrency: Partial<Record<SupportedCurrency, number>> = {};
+  const iOweByCurrency: Partial<Record<SupportedCurrency, number>> = {};
+
   for (const person of people) {
-    if (person.netAmount > 0) totalOwedToMe += person.netAmount;
-    else totalIOwe += Math.abs(person.netAmount);
+    const cur: SupportedCurrency = person.currency ?? 'INR';
+    if (person.netAmount > 0) {
+      owedToMeByCurrency[cur] = roundMoney((owedToMeByCurrency[cur] ?? 0) + person.netAmount);
+    } else {
+      iOweByCurrency[cur] = roundMoney((iOweByCurrency[cur] ?? 0) + Math.abs(person.netAmount));
+    }
   }
+
+  const primaryCur: SupportedCurrency =
+    preferredCurrency && (owedToMeByCurrency[preferredCurrency] || iOweByCurrency[preferredCurrency])
+      ? preferredCurrency
+      : (people[0]?.currency ?? preferredCurrency ?? 'INR');
+
+  const totalOwedToMe = roundMoney(owedToMeByCurrency[primaryCur] ?? 0);
+  const totalIOwe = roundMoney(iOweByCurrency[primaryCur] ?? 0);
 
   return {
     people,
-    totalOwedToMe: roundMoney(totalOwedToMe),
-    totalIOwe: roundMoney(totalIOwe),
+    totalOwedToMe,
+    totalIOwe,
     netBalance: roundMoney(totalOwedToMe - totalIOwe),
+    owedToMeByCurrency,
+    iOweByCurrency,
   };
 }
 
@@ -159,7 +252,8 @@ export function formatSettleMessage(
   summary: PersonBalanceSummary,
   currency: SupportedCurrency = 'INR'
 ): string {
-  const absFormatted = formatMoney(Math.abs(summary.netAmount), currency);
+  const effectiveCurrency = summary.currency ?? currency;
+  const absFormatted = formatMoney(Math.abs(summary.netAmount), effectiveCurrency);
   const recentNotes = summary.entries
     .slice(0, 3)
     .map((e) => e.note)
@@ -287,11 +381,15 @@ export interface SevenDayMetricPoint {
 
 export function buildSevenDayMetrics(
   spends: SpendEntry[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  currency?: SupportedCurrency
 ): SevenDayMetricPoint[] {
+  const targetCurrency =
+    currency ?? spends.find((s) => s.direction === 'expense')?.currency;
   const totalsByDay = new Map<string, number>();
   for (const s of spends) {
     if (s.direction !== 'expense') continue;
+    if (targetCurrency && (s.currency ?? 'INR') !== targetCurrency) continue;
     const d = new Date(s.occurredAt);
     if (Number.isNaN(d.getTime())) continue;
     const key = formatIsoDateLocal(d);

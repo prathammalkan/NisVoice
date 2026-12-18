@@ -310,3 +310,41 @@ test('NV-P12: VER-001 rejects negative signs placed before or after currency sym
   const trialRes = parseDropInput('Spotify 30-day free trial', FIXED_NOW);
   assert.equal(trialRes.drafts[0]?.kind, 'reminder');
 });
+
+test('NV-P13: VER-002 retains >3-word comma segments and multi-word names in split lists without detaching stray notes', () => {
+  const fourWay = parseDropInput('Split 2400 dinner with Aman, Riya, Kabir and Neha for Goa trip', FIXED_NOW);
+  assert.equal(fourWay.drafts.length, 4);
+  assert.deepEqual(
+    fourWay.drafts.map((d) => (d.kind === 'iou' ? d.person : d.kind)),
+    ['Aman', 'Riya', 'Kabir', 'Neha']
+  );
+  for (const d of fourWay.drafts) {
+    assert.equal(d.kind, 'iou');
+    if (d.kind === 'iou') assert.equal(d.amount, 480); // 2400 / 5 (payer + 4 others)
+  }
+
+  const threeWayWithReason = parseDropInput('Split 1500 with Aman, Riya, Kabir for team lunch yesterday', FIXED_NOW);
+  assert.equal(threeWayWithReason.drafts.length, 3);
+  assert.deepEqual(
+    threeWayWithReason.drafts.map((d) => (d.kind === 'iou' ? d.person : d.kind)),
+    ['Aman', 'Riya', 'Kabir']
+  );
+  for (const d of threeWayWithReason.drafts) {
+    assert.equal(d.kind, 'iou');
+    if (d.kind === 'iou') {
+      assert.equal(d.amount, 375); // 1500 / 4 (payer + 3 others)
+      assert.equal(d.note, 'team lunch yesterday');
+    }
+  }
+
+  const fullNamesSplit = parseDropInput('Split 2400 with Aman Roy, Riya, Kabir Sen and Neha', FIXED_NOW);
+  assert.deepEqual(
+    fullNamesSplit.drafts.map((d) => (d.kind === 'iou' ? d.person : d.kind)),
+    ['Aman Roy', 'Riya', 'Kabir Sen', 'Neha']
+  );
+
+  // Separate clause after split still detaches cleanly
+  const splitPlusNote = parseDropInput('Split 1200 dinner with Aman, Riya, gate code 4491', FIXED_NOW);
+  assert.equal(splitPlusNote.drafts.length, 3);
+  assert.equal(splitPlusNote.drafts[2]?.kind, 'note');
+});

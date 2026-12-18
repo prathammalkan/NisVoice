@@ -197,13 +197,16 @@ export function splitIntoClauses(rawText: string): string[] {
     // Re-attach bare recipient names inside "split ... with Aman, Riya"
     for (const part of parts) {
       const prev = commaSplitChunks[commaSplitChunks.length - 1];
+      const partMoney = extractMoneyAmount(part);
       if (
         prev &&
         /\bsplit\b/i.test(prev) &&
         /\bwith\b/i.test(prev) &&
         !/\d/.test(part) &&
+        partMoney.amount === null &&
+        !partMoney.rejectedNegative &&
         !CLAUSE_TRIGGER_START.test(part) &&
-        part.split(/\s+/).length <= 3
+        part.split(/\s+/).length <= 10
       ) {
         commaSplitChunks[commaSplitChunks.length - 1] = `${prev}, ${part}`;
       } else {
@@ -227,7 +230,13 @@ export function splitIntoClauses(rawText: string): string[] {
           continue;
         }
         const prev = mergedAnd[mergedAnd.length - 1];
-        const prevHasSplitList = /\bsplit\b.*\bwith\b/i.test(prev) && !/\d/.test(piece) && piece.split(/\s+/).length <= 3;
+        const pieceMoney = extractMoneyAmount(piece);
+        const prevHasSplitList =
+          /\bsplit\b.*\bwith\b/i.test(prev) &&
+          !/\d/.test(piece) &&
+          pieceMoney.amount === null &&
+          !pieceMoney.rejectedNegative &&
+          piece.split(/\s+/).length <= 10;
         const looksLikeIndependentAction = CLAUSE_TRIGGER_START.test(piece);
         if (!prevHasSplitList && looksLikeIndependentAction) {
           mergedAnd.push(piece);

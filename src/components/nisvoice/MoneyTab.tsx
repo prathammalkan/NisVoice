@@ -24,7 +24,6 @@ import {
   Share2,
   ShoppingBag,
   ShoppingCart,
-  Trash2,
   Utensils,
   Wallet,
   type LucideIcon,
@@ -120,7 +119,6 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
     snapshot,
     settlePerson,
     shareMessage,
-    deleteEntry,
     prefillCapture,
   } = useNisVoice();
 
@@ -490,14 +488,6 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          aria-label={`Delete ${item.title}`}
-                          onClick={() => void deleteEntry("spend", item.id)}
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
                       </div>
                     </div>
                   );
@@ -634,14 +624,6 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Delete split with ${entry.person}`}
-                              onClick={() => void deleteEntry("iou", entry.id)}
-                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </div>

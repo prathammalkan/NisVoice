@@ -327,3 +327,43 @@ test('NV-S11: AUD-014 auto-reopens settled group transfer path when new expense 
   const afterGroup = store.getSnapshot().tripGroups.find((g) => g.id === coorg.id);
   assert.equal(afterGroup?.settledPathKeys?.includes('Kabir->You'), false);
 });
+
+test('NV-S12: FINAL-01 restoreItem, restoreIous, and restoreRecurringEvent preserve exact list order and fields', async () => {
+  const store = new NisVoiceStore(new MemoryStorageDriver());
+  await store.hydrate();
+
+  const parsed = parseDropInput(
+    'Paid 100 chai, Paid 200 coffee, Paid 300 lunch, Aman owes me 500 cab, gate code 4491',
+    NOW
+  );
+  await store.commitDrop('seed', parsed.drafts, 'text', NOW);
+
+  const beforeSpends = store.getSnapshot().spends;
+  assert.equal(beforeSpends.length, 3);
+  const middleSpend = beforeSpends[1];
+  await store.deleteItem('spend', middleSpend.id);
+  assert.equal(store.getSnapshot().spends.length, 2);
+
+  await store.restoreItem('spend', middleSpend, 1);
+  const restoredSpends = store.getSnapshot().spends;
+  assert.equal(restoredSpends.length, 3);
+  assert.equal(restoredSpends[1].id, middleSpend.id);
+  assert.equal(restoredSpends[1].amount, middleSpend.amount);
+
+  const prevOpen = store.getSnapshot().ious.filter((i) => !i.settled);
+  await store.settlePerson('aman');
+  assert.equal(store.getSnapshot().ious.filter((i) => !i.settled).length, 0);
+  await store.restoreIous(prevOpen);
+  assert.equal(store.getSnapshot().ious.filter((i) => !i.settled).length, 1);
+  assert.equal(store.getSnapshot().ious[0].settledAt, undefined);
+
+  const rec = await store.addRecurringEvent(
+    { title: 'Prime', type: 'Subscription', dayOfMonth: 12, amount: 299, autopayMode: 'upi' },
+    NOW
+  );
+  await store.deleteRecurringEvent(rec.id);
+  assert.equal(store.getSnapshot().recurringEvents.length, 0);
+  await store.restoreRecurringEvent(rec, 0);
+  assert.equal(store.getSnapshot().recurringEvents[0].id, rec.id);
+  assert.equal(store.getSnapshot().recurringEvents[0].amount, 299);
+});

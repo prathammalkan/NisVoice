@@ -1033,6 +1033,100 @@ export class NisVoiceStore {
     return demoReminders.filter((r) => !r.completed);
   }
 
+  async restoreItem(
+    kind: 'spend' | 'iou' | 'reminder' | 'note',
+    entry: SpendEntry | IouEntry | ReminderEntry | VaultNote,
+    originalIndex = 0
+  ): Promise<void> {
+    const insertAt = <T extends { id: string }>(arr: T[], item: T): T[] => {
+      if (arr.some((x) => x.id === item.id)) return arr;
+      const idx = Math.max(0, Math.min(originalIndex, arr.length));
+      const copy = [...arr];
+      copy.splice(idx, 0, item);
+      return copy;
+    };
+
+    const deletedItemIds = (this.snapshot.deletedItemIds ?? []).filter(
+      (did) => did !== entry.id
+    );
+
+    if (kind === 'spend') {
+      this.snapshot = {
+        ...this.snapshot,
+        spends: insertAt(this.snapshot.spends, entry as SpendEntry),
+        deletedItemIds,
+      };
+    } else if (kind === 'iou') {
+      this.snapshot = {
+        ...this.snapshot,
+        ious: insertAt(this.snapshot.ious, entry as IouEntry),
+        deletedItemIds,
+      };
+    } else if (kind === 'reminder') {
+      this.snapshot = {
+        ...this.snapshot,
+        reminders: insertAt(this.snapshot.reminders, entry as ReminderEntry),
+        deletedItemIds,
+      };
+    } else if (kind === 'note') {
+      this.snapshot = {
+        ...this.snapshot,
+        notes: insertAt(this.snapshot.notes, entry as VaultNote),
+        deletedItemIds,
+      };
+    }
+    await this.emitAndPersist({ prunedTombstoneIds: [entry.id] });
+  }
+
+  async restoreIous(previousEntries: IouEntry[]): Promise<void> {
+    if (previousEntries.length === 0) return;
+    const nowIso = new Date().toISOString();
+    const byId = new Map(
+      previousEntries.map((e) => [e.id, { ...e, updatedAt: nowIso }])
+    );
+    this.snapshot = {
+      ...this.snapshot,
+      ious: this.snapshot.ious.map((iou) => byId.get(iou.id) ?? iou),
+    };
+    await this.emitAndPersist();
+  }
+
+  async restoreGroupSettlementPaths(
+    groupId: string,
+    prevSettledPathKeys: string[]
+  ): Promise<void> {
+    const nowIso = new Date().toISOString();
+    this.snapshot = {
+      ...this.snapshot,
+      tripGroups: (this.snapshot.tripGroups ?? []).map((g) =>
+        g.id === groupId
+          ? { ...g, settledPathKeys: [...prevSettledPathKeys], updatedAt: nowIso }
+          : g
+      ),
+    };
+    await this.emitAndPersist();
+  }
+
+  async restoreRecurringEvent(
+    event: RecurringEvent,
+    originalIndex = 0
+  ): Promise<void> {
+    const current = this.snapshot.recurringEvents ?? [];
+    if (current.some((r) => r.id === event.id)) return;
+    const idx = Math.max(0, Math.min(originalIndex, current.length));
+    const next = [...current];
+    next.splice(idx, 0, event);
+    const deletedItemIds = (this.snapshot.deletedItemIds ?? []).filter(
+      (did) => did !== event.id
+    );
+    this.snapshot = {
+      ...this.snapshot,
+      recurringEvents: next,
+      deletedItemIds,
+    };
+    await this.emitAndPersist({ prunedTombstoneIds: [event.id] });
+  }
+
   async deleteItem(
     kind: 'spend' | 'iou' | 'reminder' | 'note',
     id: string

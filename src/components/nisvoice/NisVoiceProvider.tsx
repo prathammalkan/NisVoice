@@ -14,7 +14,7 @@ import { hapticMedium, hapticSuccess, hapticTap } from "@/lib/nisvoice/native/ha
 import { cancelReminderAlarms, scheduleReminderAlarms } from "@/lib/nisvoice/native/notifications";
 import { isNativeApp } from "@/lib/nisvoice/native/platform";
 import type { BiometryCapability } from "@/lib/nisvoice/native/security-bridge";
-import { formatMoney } from "@/lib/nisvoice/ledger-math";
+import { formatMoney, normalizePersonKey } from "@/lib/nisvoice/ledger-math";
 import {
   decryptSecretWithPin,
   encryptSecretWithPin,
@@ -48,6 +48,9 @@ export interface ToastState {
   id: string;
   message: string;
   undoDropId?: string;
+  undoAction?: {
+    run: () => Promise<void>;
+  };
 }
 
 interface NisVoiceContextValue {
@@ -66,6 +69,7 @@ interface NisVoiceContextValue {
   prefillCapture: (text: string) => void;
   toast: ToastState | null;
   dismissToast: () => void;
+  triggerToastUndo: () => Promise<void>;
   themePreference: ThemePreference;
   setThemePreference: (pref: ThemePreference) => void;
   saveDrop: (
@@ -219,13 +223,24 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   );
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showToast = useCallback((message: string, undoDropId?: string) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast({ id: String(Date.now()), message, undoDropId });
-    toastTimerRef.current = setTimeout(() => {
-      setToast(null);
-    }, undoDropId ? 4500 : 1800);
-  }, []);
+  const showToast = useCallback(
+    (
+      message: string,
+      undoTarget?: string | { run: () => Promise<void> }
+    ) => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      const undoDropId = typeof undoTarget === "string" ? undoTarget : undefined;
+      const undoAction = typeof undoTarget === "object" ? undoTarget : undefined;
+      setToast({ id: String(Date.now()), message, undoDropId, undoAction });
+      toastTimerRef.current = setTimeout(
+        () => {
+          setToast(null);
+        },
+        undoDropId || undoAction ? 5000 : 2000
+      );
+    },
+    []
+  );
 
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -499,7 +514,9 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   const setActiveTab = useCallback(
     (tab: NisVoiceTab) => {
       setActiveTabState(tab);
-      setToast((prev) => (prev && !prev.undoDropId ? null : prev));
+      setToast((prev) =>
+        prev && !prev.undoDropId && !prev.undoAction ? null : prev
+      );
       scrollMainToTop();
       void hapticTap(store.getSnapshot().settings.hapticsEnabled);
     },
@@ -581,9 +598,28 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   const settlePerson = useCallback(
     async (personKey: string, personName: string) => {
-      await store.settlePerson(personKey);
+      const normalized = normalizePersonKey(personKey);
+      const prevOpenIous = store
+        .getSnapshot()
+        .ious.filter(
+          (i) =>
+            !i.settled &&
+            (i.personKey || normalizePersonKey(i.person)) === normalized
+        )
+        .map((i) => ({ ...i }));
+      const settledCount = await store.settlePerson(personKey);
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
-      showToast(`Settled all open balances with ${personName}`);
+      if (settledCount > 0 && prevOpenIous.length > 0) {
+        showToast(`Settled all open balances with ${personName}`, {
+          run: async () => {
+            await store.restoreIous(prevOpenIous);
+            void hapticMedium(store.getSnapshot().settings.hapticsEnabled);
+            showToast(`Restored ${personName} balances`);
+          },
+        });
+      } else {
+        showToast(`Settled all open balances with ${personName}`);
+      }
     },
     [showToast, store]
   );
@@ -629,12 +665,66 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   const deleteEntry = useCallback(
     async (kind: "spend" | "iou" | "reminder" | "note", id: string) => {
+      const snap = store.getSnapshot();
+      let originalIndex = -1;
+      let removedItem:
+        | SpendEntry
+        | IouEntry
+        | ReminderEntry
+        | import("@/lib/nisvoice/types").VaultNote
+        | undefined;
+      if (kind === "spend") {
+        originalIndex = snap.spends.findIndex((s) => s.id === id);
+        removedItem = snap.spends[originalIndex];
+      } else if (kind === "iou") {
+        originalIndex = snap.ious.findIndex((i) => i.id === id);
+        removedItem = snap.ious[originalIndex];
+      } else if (kind === "reminder") {
+        originalIndex = snap.reminders.findIndex((r) => r.id === id);
+        removedItem = snap.reminders[originalIndex];
+      } else if (kind === "note") {
+        originalIndex = snap.notes.findIndex((n) => n.id === id);
+        removedItem = snap.notes[originalIndex];
+      }
+
       const cancelledIds = await store.deleteItem(kind, id);
       if (cancelledIds.length > 0) {
         await cancelReminderAlarms(cancelledIds);
       }
       void hapticTap(store.getSnapshot().settings.hapticsEnabled);
-      showToast("Deleted");
+
+      if (removedItem && originalIndex >= 0) {
+        const snapshotCopy = { ...removedItem };
+        const label =
+          kind === "spend"
+            ? "Expense deleted"
+            : kind === "iou"
+            ? "Split deleted"
+            : kind === "reminder"
+            ? "Alert deleted"
+            : "Note deleted";
+        showToast(label, {
+          run: async () => {
+            await store.restoreItem(kind, snapshotCopy, originalIndex);
+            if (kind === "reminder") {
+              const rem = snapshotCopy as ReminderEntry;
+              if (!rem.completed) {
+                const newIds = await scheduleReminderAlarms(
+                  rem,
+                  store.getSnapshot().settings.notificationsEnabled
+                );
+                if (newIds.length > 0) {
+                  await store.attachReminderNotificationIds(rem.id, newIds);
+                }
+              }
+            }
+            void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
+            showToast("Restored item");
+          },
+        });
+      } else {
+        showToast("Deleted");
+      }
     },
     [showToast, store]
   );
@@ -702,10 +792,22 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   const toggleGroupSettlementPath = useCallback(
     async (groupId: string, pathKey: string) => {
+      const prevGroup = store
+        .getSnapshot()
+        .tripGroups?.find((g) => g.id === groupId);
+      const prevKeys = [...(prevGroup?.settledPathKeys ?? [])];
+      const wasPaid = prevKeys.includes(pathKey);
       await store.toggleGroupSettlementPath(groupId, pathKey);
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
+      showToast(wasPaid ? "Transfer marked unpaid" : "Transfer marked Paid", {
+        run: async () => {
+          await store.restoreGroupSettlementPaths(groupId, prevKeys);
+          void hapticMedium(store.getSnapshot().settings.hapticsEnabled);
+          showToast("Reverted transfer status");
+        },
+      });
     },
-    [store]
+    [showToast, store]
   );
 
   const addRecurringEvent = useCallback(
@@ -720,12 +822,36 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   const deleteRecurringEvent = useCallback(
     async (id: string) => {
+      const list = store.getSnapshot().recurringEvents ?? [];
+      const idx = list.findIndex((r) => r.id === id);
+      const removed = idx >= 0 ? { ...list[idx] } : undefined;
       await store.deleteRecurringEvent(id);
       void hapticTap(store.getSnapshot().settings.hapticsEnabled);
-      showToast("Recurring alert removed");
+      if (removed && idx >= 0) {
+        showToast("Recurring alert removed", {
+          run: async () => {
+            await store.restoreRecurringEvent(removed, idx);
+            void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
+            showToast("Recurring alert restored");
+          },
+        });
+      } else {
+        showToast("Recurring alert removed");
+      }
     },
     [showToast, store]
   );
+
+  const triggerToastUndo = useCallback(async () => {
+    const active = toast;
+    if (!active) return;
+    dismissToast();
+    if (active.undoDropId) {
+      await undoDrop(active.undoDropId);
+    } else if (active.undoAction) {
+      await active.undoAction.run();
+    }
+  }, [dismissToast, toast, undoDrop]);
 
   const updateSettings = useCallback(
     async (patch: Partial<NisVoiceSettings>, toastMessage?: string) => {
@@ -1183,6 +1309,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       prefillCapture,
       toast,
       dismissToast,
+      triggerToastUndo,
       themePreference,
       setThemePreference,
       saveDrop,
@@ -1232,6 +1359,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       prefillCapture,
       toast,
       dismissToast,
+      triggerToastUndo,
       themePreference,
       setThemePreference,
       saveDrop,

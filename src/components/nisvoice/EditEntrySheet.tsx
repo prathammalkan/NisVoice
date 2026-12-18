@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertCircle, Check, X } from "lucide-react";
+import { AlertCircle, Check, Trash2, X } from "lucide-react";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 import type {
   IouDirection,
@@ -30,6 +30,7 @@ interface EditEntrySheetProps {
   onSaveIou?: (entry: IouEntry) => Promise<void>;
   onSaveReminder?: (entry: ReminderEntry) => Promise<void>;
   onSaveDraft?: (index: number, nextDraft: ParsedActionDraft) => void;
+  onDeleteEntry?: () => Promise<void>;
 }
 
 type EditorTab = "spend" | "iou" | "reminder";
@@ -155,6 +156,7 @@ export function EditEntrySheet(props: EditEntrySheetProps) {
       onSaveIou={props.onSaveIou}
       onSaveReminder={props.onSaveReminder}
       onSaveDraft={props.onSaveDraft}
+      onDeleteEntry={props.onDeleteEntry}
     />
   );
 }
@@ -166,6 +168,7 @@ function EditEntrySheetInner({
   onSaveIou,
   onSaveReminder,
   onSaveDraft,
+  onDeleteEntry,
 }: Omit<EditEntrySheetProps, "target"> & { target: EditSheetTarget }) {
   const { snapshot } = useNisVoice();
   const entryCurrency =
@@ -645,22 +648,46 @@ function EditEntrySheetInner({
           )}
           </div>
 
-          <div className="shrink-0 flex gap-2.5 border-t border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-5 py-3.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-3 text-[13px] font-semibold text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] py-3 text-[13px] font-semibold text-white active:scale-[0.98] disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:cursor-not-allowed"
-            >
-              <Check className="h-4 w-4" />
-              {saving ? "Saving..." : "Save Changes"}
-            </button>
+          <div className="shrink-0 space-y-2 border-t border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-5 py-2.5">
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={saving}
+                className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2.5 text-[13px] font-semibold text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] py-2.5 text-[13px] font-semibold text-white active:scale-[0.98] disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:cursor-not-allowed"
+              >
+                <Check className="h-4 w-4" />
+                {saving ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+
+            {!isDraftMode && onDeleteEntry && (
+              <button
+                type="button"
+                data-testid="edit-delete-entry-btn"
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    await onDeleteEntry();
+                    onClose();
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/5 py-2 text-[12px] font-semibold text-[#C81E1E] dark:text-red-400 hover:bg-[#C81E1E]/10 disabled:opacity-65 disabled:cursor-not-allowed"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete Entry
+              </button>
+            )}
           </div>
         </form>
       </div>

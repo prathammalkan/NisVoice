@@ -27,7 +27,6 @@ interface RadarCalendarViewProps {
   recurringEvents: RecurringEvent[];
   onToggleReminder: (id: string) => Promise<void>;
   onEditReminder: (rem: ReminderEntry) => void;
-  onDeleteReminder: (id: string) => Promise<void>;
   onAddRecurring: (
     event: Omit<RecurringEvent, "id" | "createdAt">
   ) => Promise<RecurringEvent>;
@@ -47,7 +46,6 @@ export function RadarCalendarView({
   recurringEvents,
   onToggleReminder,
   onEditReminder,
-  onDeleteReminder,
   onAddRecurring,
   onDeleteRecurring,
 }: RadarCalendarViewProps) {
@@ -417,14 +415,6 @@ export function RadarCalendarView({
                     className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${rem.title}`}
-                    onClick={() => void onDeleteReminder(rem.id)}
-                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>

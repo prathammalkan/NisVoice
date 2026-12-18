@@ -219,4 +219,43 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByTestId("capture-screen")).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  test("Deletes move inside EditEntrySheet and 5s Undo toast restores deleted/settled state (FINAL-01)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page
+      .getByLabel("Capture note or transaction")
+      .fill("Paid 100 chai, Paid 250 coffee, Aman owes me 400 lunch, safe pin 9911 #home");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("save-celebration")).toBeVisible();
+
+    // Spend & IOU rows no longer have standalone Trash2 delete buttons; delete lives in EditEntrySheet
+    await page.getByTestId("nav-tab-money").click();
+    await expect(page.getByRole("button", { name: "Delete Coffee" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Edit Coffee" })).toBeVisible();
+    await page.getByRole("button", { name: "Edit Coffee" }).click();
+    await page.getByTestId("edit-delete-entry-btn").click();
+    await expect(page.getByTestId("edit-entry-sheet")).toHaveCount(0);
+    await expect(page.getByText("Coffee", { exact: true })).toHaveCount(0);
+
+    // Tapping Undo within 5s restores Coffee cleanly
+    await page.getByTestId("toast-undo-btn").click();
+    await expect(page.getByText("Coffee", { exact: true })).toBeVisible();
+
+    // Mark Settled carries a 5s Undo toast
+    await page.getByRole("button", { name: /People Splits/i }).click();
+    await expect(page.getByRole("button", { name: /Delete split with Aman/i })).toHaveCount(0);
+    await page.getByRole("button", { name: /Mark Settled/i }).click();
+    await expect(page.getByText("All squared up")).toBeVisible();
+    await page.getByTestId("toast-undo-btn").click();
+    await expect(page.getByRole("heading", { name: "Aman" })).toBeVisible();
+
+    // Vault note delete carries 5s Undo toast
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: "Delete note" }).click();
+    await expect(page.getByText("safe pin 9911 #home")).toHaveCount(0);
+    await page.getByTestId("toast-undo-btn").click();
+    await expect(page.getByText("safe pin 9911 #home")).toBeVisible();
+  });
 });

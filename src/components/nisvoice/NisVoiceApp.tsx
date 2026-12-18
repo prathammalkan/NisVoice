@@ -59,7 +59,8 @@ function NisVoiceShell() {
     setActiveTab,
     toast,
     dismissToast,
-    undoDrop,
+    triggerToastUndo,
+    deleteEntry,
     updateSpend,
     updateIou,
     updateReminder,
@@ -148,10 +149,11 @@ function NisVoiceShell() {
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111315] dark:bg-[#1E222B] px-3.5 py-2.5 text-white shadow-xl">
             <span className="text-[12px] font-medium truncate">{toast.message}</span>
             <div className="flex items-center gap-2 shrink-0">
-              {toast.undoDropId && (
+              {(toast.undoDropId || toast.undoAction) && (
                 <button
                   type="button"
-                  onClick={() => void undoDrop(toast.undoDropId!)}
+                  data-testid="toast-undo-btn"
+                  onClick={() => void triggerToastUndo()}
                   className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-transparent bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white active:scale-95"
                 >
                   <RotateCcw className="h-3 w-3" />
@@ -187,6 +189,15 @@ function NisVoiceShell() {
         onSaveDraft={(index, nextDraft) => {
           editRequest?.onDraftSave?.(index, nextDraft);
         }}
+        onDeleteEntry={
+          editRequest?.target.mode === "saved-spend"
+            ? () => deleteEntry("spend", editRequest.target.mode === "saved-spend" ? editRequest.target.entry.id : "")
+            : editRequest?.target.mode === "saved-iou"
+            ? () => deleteEntry("iou", editRequest.target.mode === "saved-iou" ? editRequest.target.entry.id : "")
+            : editRequest?.target.mode === "saved-reminder"
+            ? () => deleteEntry("reminder", editRequest.target.mode === "saved-reminder" ? editRequest.target.entry.id : "")
+            : undefined
+        }
       />
 
       <PrivacySheetModal

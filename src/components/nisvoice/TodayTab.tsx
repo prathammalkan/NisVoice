@@ -13,7 +13,6 @@ import {
   Receipt,
   ShieldCheck,
   Sparkles,
-  Trash2,
 } from "lucide-react";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import { RadarCalendarView } from "@/components/nisvoice/RadarCalendarView";
@@ -60,7 +59,6 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
   const {
     snapshot,
     toggleReminder,
-    deleteEntry,
     addRecurringEvent,
     deleteRecurringEvent,
     prefillCapture,
@@ -192,14 +190,6 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
           >
             <Edit3 className="h-3.5 w-3.5" />
           </button>
-          <button
-            type="button"
-            aria-label={`Delete ${rem.title}`}
-            onClick={() => void deleteEntry("reminder", rem.id)}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
         </div>
       </div>
     );
@@ -257,7 +247,6 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
           recurringEvents={snapshot.recurringEvents ?? []}
           onToggleReminder={toggleReminder}
           onEditReminder={onEditReminder}
-          onDeleteReminder={(id) => deleteEntry("reminder", id)}
           onAddRecurring={addRecurringEvent}
           onDeleteRecurring={deleteRecurringEvent}
         />

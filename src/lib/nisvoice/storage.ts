@@ -160,23 +160,37 @@ export function mergeSnapshotsForSave(
     diskItems: T[],
     incomingItems: T[]
   ): T[] => {
-    const byId = new Map<string, T>();
-    for (const item of diskItems) {
-      if (!deletedSet.has(item.id)) {
-        byId.set(item.id, item);
-      }
-    }
+    const incomingIds = new Set<string>();
+    const incomingById = new Map<string, T>();
     for (const item of incomingItems) {
       if (deletedSet.has(item.id)) continue;
-      const existing = byId.get(item.id);
-      if (
-        !existing ||
-        resolveItemTimestampMs(item) >= resolveItemTimestampMs(existing)
-      ) {
-        byId.set(item.id, item);
+      incomingIds.add(item.id);
+      incomingById.set(item.id, item);
+    }
+
+    const diskOnly: T[] = [];
+    const resolvedById = new Map<string, T>();
+    for (const item of diskItems) {
+      if (deletedSet.has(item.id)) continue;
+      const inc = incomingById.get(item.id);
+      if (!inc) {
+        diskOnly.push(item);
+      } else {
+        resolvedById.set(
+          item.id,
+          resolveItemTimestampMs(inc) >= resolveItemTimestampMs(item) ? inc : item
+        );
       }
     }
-    return Array.from(byId.values());
+
+    const orderedIncoming: T[] = [];
+    const seen = new Set<string>();
+    for (const item of incomingItems) {
+      if (!incomingIds.has(item.id) || seen.has(item.id)) continue;
+      seen.add(item.id);
+      orderedIncoming.push(resolvedById.get(item.id) ?? item);
+    }
+    return [...diskOnly, ...orderedIncoming];
   };
 
   return {

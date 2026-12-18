@@ -14,7 +14,11 @@ import { hapticMedium, hapticSuccess, hapticTap } from "@/lib/nisvoice/native/ha
 import { cancelReminderAlarms, scheduleReminderAlarms } from "@/lib/nisvoice/native/notifications";
 import { isNativeApp } from "@/lib/nisvoice/native/platform";
 import type { BiometryCapability } from "@/lib/nisvoice/native/security-bridge";
-import { formatMoney, normalizePersonKey } from "@/lib/nisvoice/ledger-math";
+import {
+  computeAlertSchedule,
+  formatMoney,
+  normalizePersonKey,
+} from "@/lib/nisvoice/ledger-math";
 import {
   decryptSecretWithPin,
   encryptSecretWithPin,
@@ -124,6 +128,9 @@ interface NisVoiceContextValue {
   unlockWithPin: (pin: string) => Promise<boolean>;
   unlockWithBiometrics: () => Promise<boolean>;
   lockAppNow: () => void;
+  pendingNotificationPrompt: boolean;
+  confirmNotificationPermission: () => Promise<void>;
+  dismissNotificationRationale: () => void;
   exportBackup: (currentPin?: string) => Promise<boolean>;
   exportEncryptedBackup: (passphrase: string) => Promise<void>;
   importBackup: (
@@ -143,6 +150,27 @@ const NisVoiceContext = createContext<NisVoiceContextValue | null>(null);
 const THEME_KEY = "nisvoice_theme_pref";
 const THEME_EVENT = "nisvoice-theme-change";
 const LOCK_HINT_KEY = "nisvoice_lock_hint";
+const NOTIF_RATIONALE_KEY = "nisvoice_notif_rationale_seen";
+const MIC_RATIONALE_KEY = "nisvoice_mic_rationale_seen";
+
+function hasSeenNotifRationale(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(NOTIF_RATIONALE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setNotifRationaleSeen(seen: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (seen) window.localStorage.setItem(NOTIF_RATIONALE_KEY, "1");
+    else window.localStorage.removeItem(NOTIF_RATIONALE_KEY);
+  } catch {
+    // Ignore
+  }
+}
 
 function readLockHint(): boolean {
   if (typeof window === "undefined") return false;
@@ -223,6 +251,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   const [activeTab, setActiveTabState] = useState<NisVoiceTab>("capture");
   const [composerText, setComposerText] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [pendingNotificationPrompt, setPendingNotificationPrompt] = useState(false);
   const themePreference = useSyncExternalStore(
     subscribeThemeSnapshot,
     readThemeSnapshot,
@@ -252,6 +281,54 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(null);
+  }, []);
+
+  const scheduleReminderWithRationale = useCallback(
+    async (rem: ReminderEntry, enabledOverride?: boolean) => {
+      const enabled =
+        enabledOverride ?? store.getSnapshot().settings.notificationsEnabled;
+      if (!enabled || rem.completed) return;
+      if (!hasSeenNotifRationale()) {
+        if (
+          computeAlertSchedule(
+            rem.dueAt,
+            rem.alertOffsetsHours,
+            new Date(),
+            rem.kind
+          ).length > 0
+        ) {
+          setPendingNotificationPrompt(true);
+        }
+        return;
+      }
+      const ids = await scheduleReminderAlarms(rem, enabled);
+      if (ids.length > 0) {
+        await store.attachReminderNotificationIds(rem.id, ids);
+      }
+    },
+    [store]
+  );
+
+  const confirmNotificationPermission = useCallback(async () => {
+    setNotifRationaleSeen(true);
+    setPendingNotificationPrompt(false);
+    const snap = store.getSnapshot();
+    if (!snap.settings.notificationsEnabled) return;
+    for (const rem of snap.reminders) {
+      if (!rem.completed && rem.notificationIds.length === 0) {
+        const ids = await scheduleReminderAlarms(rem, true);
+        if (ids.length > 0) {
+          await store.attachReminderNotificationIds(rem.id, ids);
+        }
+      }
+    }
+    void hapticSuccess(snap.settings.hapticsEnabled);
+    showToast("Alert reminders enabled");
+  }, [showToast, store]);
+
+  const dismissNotificationRationale = useCallback(() => {
+    setNotifRationaleSeen(true);
+    setPendingNotificationPrompt(false);
   }, []);
 
   // Hydrate on-device IndexedDB + lock guard state + biometric hardware capability
@@ -545,13 +622,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       const committed = await store.commitDrop(rawText, drafts, source);
 
       for (const rem of committed.reminders) {
-        const ids = await scheduleReminderAlarms(
-          rem,
-          store.getSnapshot().settings.notificationsEnabled
-        );
-        if (ids.length > 0) {
-          await store.attachReminderNotificationIds(rem.id, ids);
-        }
+        await scheduleReminderWithRationale(rem);
       }
 
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
@@ -561,7 +632,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         committed.drop.id
       );
     },
-    [showToast, store]
+    [showToast, store, scheduleReminderWithRationale]
   );
 
   const undoDrop = useCallback(
@@ -589,18 +660,12 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
           .getSnapshot()
           .reminders.find((r) => r.id === reminderId);
         if (updated) {
-          const newIds = await scheduleReminderAlarms(
-            updated,
-            store.getSnapshot().settings.notificationsEnabled
-          );
-          if (newIds.length > 0) {
-            await store.attachReminderNotificationIds(updated.id, newIds);
-          }
+          await scheduleReminderWithRationale(updated);
         }
       }
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
     },
-    [store]
+    [scheduleReminderWithRationale, store]
   );
 
   const settlePerson = useCallback(
@@ -716,13 +781,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
             if (kind === "reminder") {
               const rem = snapshotCopy as ReminderEntry;
               if (!rem.completed) {
-                const newIds = await scheduleReminderAlarms(
-                  rem,
-                  store.getSnapshot().settings.notificationsEnabled
-                );
-                if (newIds.length > 0) {
-                  await store.attachReminderNotificationIds(rem.id, newIds);
-                }
+                await scheduleReminderWithRationale(rem);
               }
             }
             void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
@@ -733,7 +792,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         showToast("Deleted");
       }
     },
-    [showToast, store]
+    [scheduleReminderWithRationale, showToast, store]
   );
 
   const updateSpend = useCallback(
@@ -762,18 +821,12 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       }
       await store.updateReminder(entry);
       if (!entry.completed) {
-        const newIds = await scheduleReminderAlarms(
-          entry,
-          store.getSnapshot().settings.notificationsEnabled
-        );
-        if (newIds.length > 0) {
-          await store.attachReminderNotificationIds(entry.id, newIds);
-        }
+        await scheduleReminderWithRationale(entry);
       }
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
       showToast("Alert updated");
     },
-    [showToast, store]
+    [scheduleReminderWithRationale, showToast, store]
   );
 
   const updateNote = useCallback(
@@ -1273,13 +1326,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
     for (const rem of mergedSnap.reminders) {
       if (!rem.completed && rem.notificationIds.length === 0) {
-        const ids = await scheduleReminderAlarms(
-          rem,
-          mergedSnap.settings.notificationsEnabled
-        );
-        if (ids.length > 0) {
-          await store.attachReminderNotificationIds(rem.id, ids);
-        }
+        await scheduleReminderWithRationale(rem, mergedSnap.settings.notificationsEnabled);
       }
     }
 
@@ -1298,7 +1345,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     const msg = `Synced ${pushRes.syncedCount} items across cloud & device`;
     showToast(msg);
     return { ok: true, message: msg };
-  }, [showToast, store]);
+  }, [scheduleReminderWithRationale, showToast, store]);
 
   const signOutCloud = useCallback(async () => {
     const { signOutCloudSync } = await import("@/lib/nisvoice/sync/supabase-sync");
@@ -1338,15 +1385,12 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     const createdReminders = await store.seedDemoWorkspace();
     const notificationsEnabled = store.getSnapshot().settings.notificationsEnabled;
     for (const rem of createdReminders) {
-      const ids = await scheduleReminderAlarms(rem, notificationsEnabled);
-      if (ids.length > 0) {
-        await store.attachReminderNotificationIds(rem.id, ids);
-      }
+      await scheduleReminderWithRationale(rem, notificationsEnabled);
     }
     void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
     showToast("Demo workspace loaded");
     setActiveTabState("capture");
-  }, [showToast, store]);
+  }, [scheduleReminderWithRationale, showToast, store]);
 
   const eraseAllData = useCallback(async () => {
     const cancelledIds = await store.clearAllData();
@@ -1360,6 +1404,13 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       await cancelReminderAlarms(cancelledIds);
     }
     writeLockHint(false);
+    setNotifRationaleSeen(false);
+    setPendingNotificationPrompt(false);
+    try {
+      window.localStorage.removeItem(MIC_RATIONALE_KEY);
+    } catch {
+      // Ignore
+    }
     setIsLocked(false);
     void hapticMedium(true);
     showToast("All device data cleared");
@@ -1412,6 +1463,9 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       unlockWithPin,
       unlockWithBiometrics,
       lockAppNow,
+      pendingNotificationPrompt,
+      confirmNotificationPermission,
+      dismissNotificationRationale,
       exportBackup,
       exportEncryptedBackup,
       importBackup,
@@ -1466,6 +1520,9 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       unlockWithPin,
       unlockWithBiometrics,
       lockAppNow,
+      pendingNotificationPrompt,
+      confirmNotificationPermission,
+      dismissNotificationRationale,
       exportBackup,
       exportEncryptedBackup,
       importBackup,

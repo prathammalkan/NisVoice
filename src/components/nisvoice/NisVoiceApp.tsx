@@ -65,6 +65,9 @@ function NisVoiceShell() {
     updateIou,
     updateReminder,
     updateNote,
+    pendingNotificationPrompt,
+    confirmNotificationPermission,
+    dismissNotificationRationale,
   } = useNisVoice();
 
   const [editRequest, setEditRequest] = useState<{
@@ -107,6 +110,35 @@ function NisVoiceShell() {
     <div className="flex h-dvh flex-col overflow-hidden bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6]">
       <main className="flex-1 overflow-y-auto nis-scroll safe-top">
         <div className="mx-auto w-full max-w-md px-4 pt-1 pb-24">
+          {pendingNotificationPrompt && (
+            <div
+              role="region"
+              aria-label="Reminder permission prompt"
+              data-testid="notif-rationale-banner"
+              className="mb-3 rounded-2xl border border-[#1648F5]/25 dark:border-[#4D78FF]/30 bg-[#1648F5]/[0.07] dark:bg-[#4D78FF]/10 p-3.5 chassis-shadow space-y-2.5"
+            >
+              <p className="text-[12px] leading-relaxed text-[#111315] dark:text-[#F3F4F6] font-medium">
+                Allow alerts so NisVoice can warn you before trials and bills are due.
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={dismissNotificationRationale}
+                  className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-1.5 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
+                >
+                  Not Now
+                </button>
+                <button
+                  type="button"
+                  data-testid="confirm-notif-rationale-btn"
+                  onClick={() => void confirmNotificationPermission()}
+                  className="min-h-[44px] rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-1.5 text-[11px] font-semibold text-white"
+                >
+                  Allow Alerts
+                </button>
+              </div>
+            </div>
+          )}
           {activeTab === "capture" && (
             <CaptureTab
               onEditDraft={(index, draft, onDraftSave) =>

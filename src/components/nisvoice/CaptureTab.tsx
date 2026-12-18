@@ -76,6 +76,17 @@ const COMBO_SAMPLES = [
   "Started Spotify 30 day free trial, Paid 350 groceries cash",
 ];
 
+const MIC_RATIONALE_KEY = "nisvoice_mic_rationale_seen";
+
+function hasSeenMicRationale(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(MIC_RATIONALE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function draftBadgeMeta(
   draft: ParsedActionDraft,
   currency: SupportedCurrency = "INR"
@@ -133,6 +144,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
   } = useNisVoice();
 
   const [isListening, setIsListening] = useState(false);
+  const [showMicRationale, setShowMicRationale] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [captureSource, setCaptureSource] = useState<"voice" | "text" | "ai">("text");
   const [excludedState, setExcludedState] = useState<{
@@ -235,15 +247,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
 
   const hasAiKey = Boolean(snapshot.settings.geminiApiKey.trim());
 
-  const handleToggleMic = async () => {
-    setVoiceError(null);
-    if (isListening && sessionRef.current) {
-      await sessionRef.current.stop();
-      sessionRef.current = null;
-      setIsListening(false);
-      return;
-    }
-
+  const beginVoiceCapture = async () => {
     try {
       textareaRef.current?.blur();
       setCaptureSource("voice");
@@ -266,6 +270,34 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
       );
       textareaRef.current?.focus();
     }
+  };
+
+  const handleToggleMic = async () => {
+    setVoiceError(null);
+    if (isListening && sessionRef.current) {
+      await sessionRef.current.stop();
+      sessionRef.current = null;
+      setIsListening(false);
+      return;
+    }
+    if (speechMode === "none") return;
+
+    if (!hasSeenMicRationale()) {
+      setShowMicRationale(true);
+      return;
+    }
+
+    await beginVoiceCapture();
+  };
+
+  const handleConfirmMicRationale = async () => {
+    try {
+      window.localStorage.setItem(MIC_RATIONALE_KEY, "1");
+    } catch {
+      // Ignore
+    }
+    setShowMicRationale(false);
+    await beginVoiceCapture();
   };
 
   const handleAiSplit = async () => {
@@ -525,40 +557,82 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           </div>
         )}
 
+        {showMicRationale && (
+          <div
+            role="region"
+            aria-label="Microphone permission explanation"
+            data-testid="mic-rationale-banner"
+            className="rounded-xl border border-[#1648F5]/25 dark:border-[#4D78FF]/30 bg-[#1648F5]/[0.06] dark:bg-[#4D78FF]/10 p-3 space-y-2"
+          >
+            <p className="text-[12px] leading-relaxed text-[#111315] dark:text-[#F3F4F6] font-medium">
+              NisVoice uses your device&apos;s speech recognizer to turn voice into expenses &amp; notes — audio is never recorded or stored.
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowMicRationale(false)}
+                className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-1.5 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-mic-rationale-btn"
+                onClick={() => void handleConfirmMicRationale()}
+                className="min-h-[44px] rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-1.5 text-[11px] font-semibold text-white"
+              >
+                Continue to Mic
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleToggleMic()}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-[12px] font-semibold transition active:scale-95 ${
-                isListening
-                  ? "bg-[#C81E1E] text-white"
-                  : "border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6]"
-              }`}
-              title={speechMode === "none" ? "Speech unavailable on this browser" : "Voice Input"}
-            >
-              {isListening ? (
-                <>
-                  <MicOff className="h-3.5 w-3.5" />
-                  Stop
-                </>
-              ) : (
-                <>
-                  <Mic className="h-3.5 w-3.5 text-[#1648F5] dark:text-[#4D78FF]" />
-                  Speak
-                </>
-              )}
-            </button>
+            {speechMode === "none" && !isListening ? (
+              <span
+                data-testid="voice-unavailable-pill"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-dashed border-[#E4E6EB] dark:border-white/15 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[11px] font-medium text-[#575F6B] dark:text-slate-400"
+              >
+                <MicOff className="h-3.5 w-3.5 shrink-0" />
+                Voice unavailable in this browser — type below
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleToggleMic()}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-[12px] font-semibold transition active:scale-95 ${
+                  isListening
+                    ? "border border-transparent bg-[#C81E1E] text-white"
+                    : "border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6]"
+                }`}
+                title="Voice Input"
+              >
+                {isListening ? (
+                  <>
+                    <MicOff className="h-3.5 w-3.5" />
+                    Stop
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-3.5 w-3.5 text-[#1648F5] dark:text-[#4D78FF]" />
+                    Speak
+                  </>
+                )}
+              </button>
+            )}
 
-            <button
-              type="button"
-              disabled={!composerText.trim() || aiLoading}
-              onClick={() => void handleAiSplit()}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300 disabled:opacity-65 disabled:cursor-not-allowed active:scale-95"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-[#1648F5] dark:text-[#4D78FF]" />
-              {aiLoading ? "Splitting..." : "AI Split"}
-            </button>
+            {hasAiKey && (
+              <button
+                type="button"
+                disabled={!composerText.trim() || aiLoading}
+                onClick={() => void handleAiSplit()}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300 disabled:opacity-65 disabled:cursor-not-allowed active:scale-95"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#1648F5] dark:text-[#4D78FF]" />
+                {aiLoading ? "Splitting..." : "AI Split"}
+              </button>
+            )}
           </div>
 
           <button
@@ -572,6 +646,18 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
             {isSaving ? "Saving..." : `Save (${activeDrafts.length})`}
           </button>
         </div>
+
+        {!hasAiKey && (
+          <div className="flex justify-start">
+            <button
+              type="button"
+              onClick={() => setActiveTab("vault")}
+              className="inline-flex min-h-[44px] items-center text-[11px] font-medium text-[#575F6B] dark:text-slate-400 underline-offset-2 hover:underline"
+            >
+              Advanced: Add your own AI key in Vault
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Unified Divided Live Auto-Split Preview */}

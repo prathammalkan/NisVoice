@@ -400,4 +400,88 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByRole("button", { name: /Trip Groups/i }).click();
     await expect(page.getByText("No trip or group ledgers yet")).toBeVisible();
   });
+
+  test("Demotes unconfigured AI Split, renders no-speech pill, and shows one-time permission rationales (FINAL-06)", async ({
+    page,
+  }) => {
+    // Case A: Speech unavailable + unconfigured AI key
+    await page.addInitScript(() => {
+      try {
+        delete (window as unknown as Record<string, unknown>).SpeechRecognition;
+        delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+      } catch {
+        // Ignore non-configurable properties
+      }
+      Object.defineProperty(window, "SpeechRecognition", { value: undefined, configurable: true });
+      Object.defineProperty(window, "webkitSpeechRecognition", { value: undefined, configurable: true });
+    });
+    await page.goto("/");
+
+    await expect(page.getByRole("button", { name: /AI Split/i })).toHaveCount(0);
+    await expect(page.getByText("Advanced: Add your own AI key in Vault")).toBeVisible();
+    await expect(page.getByTestId("voice-unavailable-pill")).toHaveText(
+      /Voice unavailable in this browser/
+    );
+    await expect(page.getByRole("button", { name: /^Speak$/i })).toHaveCount(0);
+
+    // Notification rationale shows once before first future reminder scheduling
+    await page.getByLabel("Capture note or transaction").fill("Netflix 7 day trial ends Sunday 6pm");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("notif-rationale-banner")).toContainText(
+      "Allow alerts so NisVoice can warn you before trials and bills are due."
+    );
+    await page.getByTestId("confirm-notif-rationale-btn").click();
+    await expect(page.getByTestId("notif-rationale-banner")).toHaveCount(0);
+
+    await page.getByLabel("Capture note or transaction").fill("Prime 5 day trial ends Friday");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("notif-rationale-banner")).toHaveCount(0);
+
+    // Case B: Mock Web Speech API to verify one-time mic permission rationale
+    await page.addInitScript(() => {
+      (window as unknown as Record<string, unknown>).__speechStartedCount = 0;
+      class FakeSpeechRecognition {
+        lang = "en-IN";
+        interimResults = true;
+        continuous = true;
+        maxAlternatives = 1;
+        onstart: (() => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: ((e: unknown) => void) | null = null;
+        onresult: ((e: unknown) => void) | null = null;
+        start() {
+          const cur = Number((window as unknown as Record<string, unknown>).__speechStartedCount ?? 0);
+          (window as unknown as Record<string, unknown>).__speechStartedCount = cur + 1;
+          this.onstart?.();
+        }
+        stop() {
+          this.onend?.();
+        }
+      }
+      Object.defineProperty(window, "SpeechRecognition", {
+        value: FakeSpeechRecognition,
+        configurable: true,
+      });
+    });
+    await page.goto("/");
+
+    await page.getByRole("button", { name: /^Speak$/i }).click();
+    await expect(page.getByTestId("mic-rationale-banner")).toContainText(
+      "audio is never recorded or stored"
+    );
+    const beforeConfirmStarts = await page.evaluate(
+      () => (window as unknown as Record<string, unknown>).__speechStartedCount
+    );
+    expect(beforeConfirmStarts).toBe(0);
+
+    await page.getByTestId("confirm-mic-rationale-btn").click();
+    await expect(page.getByTestId("mic-rationale-banner")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Stop$/i })).toBeVisible();
+    await page.getByRole("button", { name: /^Stop$/i }).click();
+
+    // Second mic tap skips rationale immediately
+    await page.getByRole("button", { name: /^Speak$/i }).click();
+    await expect(page.getByTestId("mic-rationale-banner")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Stop$/i })).toBeVisible();
+  });
 });

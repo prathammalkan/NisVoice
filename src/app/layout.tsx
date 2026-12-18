@@ -8,7 +8,7 @@ import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./globals.css";
 
 const siteUrl = (
-  process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://nisvoice.vercel.app"
+  process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://nis-voice.vercel.app"
 ).replace(/\/+$/, "");
 
 export const metadata: Metadata = {

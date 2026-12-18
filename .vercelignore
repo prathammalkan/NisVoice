@@ -1,0 +1,27 @@
+# Never upload local secrets or signing credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+
+# Exclude build caches and native mobile directories from web deploys
+node_modules
+.next
+out
+.vercel
+.turbo
+coverage
+playwright-report
+test-results
+*.tsbuildinfo
+android
+ios
+assets
+supabase/.temp
+supabase/.branches

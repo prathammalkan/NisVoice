@@ -74,3 +74,4 @@ playwright-report/
 playwright-screenshots/
 test-results/
 test-output.txt
+.vercel

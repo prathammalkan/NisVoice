@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 export const dynamic = "force-static";
 
 const appUrl = (
-  process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://nisvoice.vercel.app"
+  process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://nis-voice.vercel.app"
 ).replace(/\/+$/, "");
 
 export default function robots(): MetadataRoute.Robots {

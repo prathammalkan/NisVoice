@@ -33,7 +33,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
-          NEXT_PUBLIC_APP_URL: https://nisvoice.vercel.app
+          NEXT_PUBLIC_APP_URL: https://nis-voice.vercel.app
         run: npm run build && test -f out/robots.txt && test -f out/sitemap.xml
       - name: Android JVM unit tests & androidTest compilation
         uses: actions/setup-java@v4

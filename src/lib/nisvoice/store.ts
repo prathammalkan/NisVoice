@@ -3,7 +3,6 @@ import {
   decryptWithPassphrase,
   encryptWithPassphrase,
   sanitizeParsedJsonTree,
-  SnapshotStrictSchema,
   type EncryptedEnvelope,
 } from './security.ts';
 import {
@@ -1158,6 +1157,7 @@ export class NisVoiceStore {
         ? (parsed as { snapshot: unknown }).snapshot
         : parsed;
 
+    const { SnapshotStrictSchema } = await import('./schemas.ts');
     const strictCheck = SnapshotStrictSchema.safeParse(candidate);
     if (!strictCheck.success) {
       return {

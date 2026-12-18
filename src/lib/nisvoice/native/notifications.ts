@@ -1,4 +1,3 @@
-import { LocalNotifications } from '@capacitor/local-notifications';
 import { computeAlertSchedule } from '../ledger-math.ts';
 import type { ReminderEntry, ReminderKind } from '../types.ts';
 import { isNativeApp } from './platform.ts';
@@ -54,6 +53,7 @@ function formatOffsetLabel(triggerAt: Date, dueAtIso: string): string {
 const capacitorNotificationDriver: NotificationDriver = {
   async ensureChannelAndPermission() {
     if (!isNativeApp()) return false;
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
     const perm = await LocalNotifications.checkPermissions();
     if (perm.display !== 'granted') {
       const req = await LocalNotifications.requestPermissions();
@@ -75,7 +75,8 @@ const capacitorNotificationDriver: NotificationDriver = {
   },
 
   async schedule(items) {
-    if (items.length === 0) return;
+    if (items.length === 0 || !isNativeApp()) return;
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
     await LocalNotifications.schedule({
       notifications: items.map((item) => ({
         id: item.id,
@@ -89,7 +90,8 @@ const capacitorNotificationDriver: NotificationDriver = {
   },
 
   async cancel(ids) {
-    if (ids.length === 0) return;
+    if (ids.length === 0 || !isNativeApp()) return;
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
     await LocalNotifications.cancel({
       notifications: ids.map((id) => ({ id })),
     });

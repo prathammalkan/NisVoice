@@ -3,20 +3,22 @@ import { Browser } from '@capacitor/browser';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { isNativeApp } from '../native/platform.ts';
 import {
-  CaptureDropSchema,
   decryptSyncPayload,
   deriveSyncAesKey,
   encryptSyncPayload,
   generateEncryptionSalt,
+  sanitizeParsedJsonTree,
+} from '../security.ts';
+import {
+  CaptureDropSchema,
   IouEntrySchema,
   RecurringEventSchema,
   ReminderEntrySchema,
-  sanitizeParsedJsonTree,
   SpendEntrySchema,
   SyncEncryptedItemSchema,
   TripGroupSchema,
   VaultNoteSchema,
-} from '../security.ts';
+} from '../schemas.ts';
 import type { NisVoiceSnapshot } from '../storage.ts';
 import type {
   CaptureDrop,

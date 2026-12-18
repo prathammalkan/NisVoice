@@ -11,10 +11,8 @@ import type {
 } from './types.ts';
 import {
   decryptWithPassphrase,
-  EncryptedEnvelopeSchema,
   encryptWithPassphrase,
   sanitizeParsedJsonTree,
-  SnapshotStrictSchema,
   type EncryptedEnvelope,
 } from './security.ts';
 
@@ -473,14 +471,35 @@ const LOCK_GUARD_KEY = 'lock_guard';
 const LEGACY_LS_KEY = 'nisvoice_snapshot_v1';
 const LOCK_GUARD_LS_KEY = 'nisvoice_lock_guard_v1';
 
+function isValidEncryptedEnvelopeShape(raw: unknown): raw is EncryptedEnvelope {
+  if (!raw || typeof raw !== 'object') return false;
+  const e = raw as Partial<EncryptedEnvelope>;
+  return (
+    e.format === 'nisvoice-e2e-v1' &&
+    e.kdf === 'PBKDF2-SHA256' &&
+    typeof e.iterations === 'number' &&
+    Number.isInteger(e.iterations) &&
+    e.iterations >= 100_000 &&
+    e.iterations <= 2_000_000 &&
+    typeof e.salt === 'string' &&
+    e.salt.length >= 8 &&
+    e.salt.length <= 256 &&
+    typeof e.iv === 'string' &&
+    e.iv.length >= 8 &&
+    e.iv.length <= 128 &&
+    typeof e.ciphertext === 'string' &&
+    e.ciphertext.length >= 8
+  );
+}
+
 function isSealedRecord(raw: unknown): raw is SealedWorkspaceRecord {
   if (!raw || typeof raw !== 'object') return false;
   const r = raw as Partial<SealedWorkspaceRecord>;
   return (
     r.kind === 'nisvoice-sealed-v1' &&
     Boolean(r.publicSettings) &&
-    EncryptedEnvelopeSchema.safeParse(r.wrappedKeyPin).success &&
-    EncryptedEnvelopeSchema.safeParse(r.encryptedSnapshot).success
+    isValidEncryptedEnvelopeShape(r.wrappedKeyPin) &&
+    isValidEncryptedEnvelopeShape(r.encryptedSnapshot)
   );
 }
 
@@ -494,12 +513,13 @@ function clearLegacyLocalStorageSnapshot(): void {
   }
 }
 
-function readLegacyLocalStorageOnce(): NisVoiceSnapshot | null {
+async function readLegacyLocalStorageOnce(): Promise<NisVoiceSnapshot | null> {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
     const raw = window.localStorage.getItem(LEGACY_LS_KEY);
     if (!raw) return null;
     const clean = sanitizeParsedJsonTree(JSON.parse(raw));
+    const { SnapshotStrictSchema } = await import('./schemas.ts');
     const strict = SnapshotStrictSchema.safeParse(clean);
     if (!strict.success) return null;
     const candidate = {
@@ -707,7 +727,7 @@ export class IndexedDbStorageDriver implements StorageDriver {
         return valid;
       }
 
-      const migratedLegacy = readLegacyLocalStorageOnce();
+      const migratedLegacy = await readLegacyLocalStorageOnce();
       if (migratedLegacy) {
         await this.save(migratedLegacy);
         clearLegacyLocalStorageSnapshot();

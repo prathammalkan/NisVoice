@@ -1,13 +1,10 @@
-import { App } from '@capacitor/app';
 import type { PluginListenerHandle } from '@capacitor/core';
-import { SplashScreen } from '@capacitor/splash-screen';
-import { StatusBar, Style } from '@capacitor/status-bar';
 import { isNativeApp } from './platform.ts';
-import { initNativeKeyboard } from './security-bridge.ts';
 
 export async function syncNativeChrome(darkTheme: boolean): Promise<void> {
   if (!isNativeApp()) return;
   try {
+    const { StatusBar, Style } = await import('@capacitor/status-bar');
     await StatusBar.setStyle({ style: darkTheme ? Style.Dark : Style.Light });
     await StatusBar.setOverlaysWebView({ overlay: true });
   } catch {
@@ -21,14 +18,18 @@ export async function initNativeLifecycle(onBackButton?: () => boolean): Promise
   const handles: PluginListenerHandle[] = [];
 
   try {
+    const { SplashScreen } = await import('@capacitor/splash-screen');
     await SplashScreen.hide();
   } catch {
     // Already hidden
   }
 
-  void initNativeKeyboard();
+  void import('./security-bridge.ts')
+    .then(({ initNativeKeyboard }) => initNativeKeyboard())
+    .catch(() => {});
 
   try {
+    const { App } = await import('@capacitor/app');
     const backHandle = await App.addListener('backButton', ({ canGoBack }) => {
       const handledByUi = onBackButton?.() ?? false;
       if (handledByUi) return;

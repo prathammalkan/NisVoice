@@ -1,10 +1,10 @@
-import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { isNativeApp } from './platform.ts';
 
 export async function hapticTap(enabled = true): Promise<void> {
   if (!enabled) return;
   try {
     if (isNativeApp()) {
+      const { Haptics, ImpactStyle } = await import('@capacitor/haptics');
       await Haptics.impact({ style: ImpactStyle.Light });
       return;
     }
@@ -20,6 +20,7 @@ export async function hapticMedium(enabled = true): Promise<void> {
   if (!enabled) return;
   try {
     if (isNativeApp()) {
+      const { Haptics, ImpactStyle } = await import('@capacitor/haptics');
       await Haptics.impact({ style: ImpactStyle.Medium });
       return;
     }
@@ -35,6 +36,7 @@ export async function hapticSuccess(enabled = true): Promise<void> {
   if (!enabled) return;
   try {
     if (isNativeApp()) {
+      const { Haptics, NotificationType } = await import('@capacitor/haptics');
       await Haptics.notification({ type: NotificationType.Success });
       return;
     }
@@ -50,6 +52,7 @@ export async function hapticWarning(enabled = true): Promise<void> {
   if (!enabled) return;
   try {
     if (isNativeApp()) {
+      const { Haptics, NotificationType } = await import('@capacitor/haptics');
       await Haptics.notification({ type: NotificationType.Warning });
       return;
     }

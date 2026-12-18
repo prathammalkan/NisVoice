@@ -1,12 +1,9 @@
-import { Capacitor } from '@capacitor/core';
-import { Keyboard, KeyboardResize } from '@capacitor/keyboard';
-import { PrivacyScreen } from '@capacitor-community/privacy-screen';
 import {
   AccessControl,
   BiometryType,
-  NativeBiometric,
+  type NativeBiometric as NativeBiometricPlugin,
 } from '@capgo/capacitor-native-biometric';
-import { isNativeApp } from './platform.ts';
+import { getPlatform, isNativeApp } from './platform.ts';
 
 const VAULT_BIO_DATA_KEY = 'nisvoice.vault.master';
 const LEGACY_WEAK_BIO_KEY = 'nisvoice.vault.master.face';
@@ -36,21 +33,36 @@ export interface BiometricStorageDriver {
     useFallback: boolean;
     preferMultipleBiometryType?: boolean;
   }) => Promise<BiometryAvailabilityRaw>;
-  verifyIdentity: (opts: Parameters<typeof NativeBiometric.verifyIdentity>[0]) => Promise<void>;
-  setData: (opts: Parameters<typeof NativeBiometric.setData>[0]) => Promise<void>;
-  getSecureData: (opts: Parameters<typeof NativeBiometric.getSecureData>[0]) => Promise<{ value?: string }>;
-  deleteData: (opts: Parameters<typeof NativeBiometric.deleteData>[0]) => Promise<void>;
+  verifyIdentity: (opts: Parameters<typeof NativeBiometricPlugin.verifyIdentity>[0]) => Promise<void>;
+  setData: (opts: Parameters<typeof NativeBiometricPlugin.setData>[0]) => Promise<void>;
+  getSecureData: (opts: Parameters<typeof NativeBiometricPlugin.getSecureData>[0]) => Promise<{ value?: string }>;
+  deleteData: (opts: Parameters<typeof NativeBiometricPlugin.deleteData>[0]) => Promise<void>;
 }
 
 function getDefaultBiometricDriver(): BiometricStorageDriver {
   return {
-    platform: Capacitor.getPlatform(),
+    platform: getPlatform(),
     isNative: isNativeApp(),
-    isAvailable: (opts) => NativeBiometric.isAvailable(opts),
-    verifyIdentity: (opts) => NativeBiometric.verifyIdentity(opts),
-    setData: (opts) => NativeBiometric.setData(opts),
-    getSecureData: (opts) => NativeBiometric.getSecureData(opts),
-    deleteData: (opts) => NativeBiometric.deleteData(opts),
+    isAvailable: async (opts) => {
+      const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
+      return NativeBiometric.isAvailable(opts);
+    },
+    verifyIdentity: async (opts) => {
+      const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
+      return NativeBiometric.verifyIdentity(opts);
+    },
+    setData: async (opts) => {
+      const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
+      return NativeBiometric.setData(opts);
+    },
+    getSecureData: async (opts) => {
+      const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
+      return NativeBiometric.getSecureData(opts);
+    },
+    deleteData: async (opts) => {
+      const { NativeBiometric } = await import('@capgo/capacitor-native-biometric');
+      return NativeBiometric.deleteData(opts);
+    },
   };
 }
 
@@ -125,6 +137,7 @@ export function resolveBiometryCapability(
 export async function syncPrivacyScreen(enabled: boolean): Promise<void> {
   if (!isNativeApp()) return;
   try {
+    const { PrivacyScreen } = await import('@capacitor-community/privacy-screen');
     if (enabled) {
       await PrivacyScreen.enable();
     } else {
@@ -138,6 +151,7 @@ export async function syncPrivacyScreen(enabled: boolean): Promise<void> {
 export async function initNativeKeyboard(): Promise<void> {
   if (!isNativeApp()) return;
   try {
+    const { Keyboard, KeyboardResize } = await import('@capacitor/keyboard');
     await Keyboard.setResizeMode({ mode: KeyboardResize.Body });
   } catch {
     // Platform does not support setResizeMode

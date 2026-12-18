@@ -15,9 +15,9 @@ import {
   generateVaultMasterKey,
   hashDevicePin,
   sanitizeParsedJsonTree,
-  SyncEncryptedItemSchema,
   verifyDevicePin,
 } from '../src/lib/nisvoice/security.ts';
+import { SyncEncryptedItemSchema } from '../src/lib/nisvoice/schemas.ts';
 import { parseDropInput } from '../src/lib/nisvoice/parser.ts';
 import { MemoryStorageDriver } from '../src/lib/nisvoice/storage.ts';
 import { NisVoiceStore } from '../src/lib/nisvoice/store.ts';

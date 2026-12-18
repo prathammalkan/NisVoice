@@ -1,6 +1,3 @@
-import { registerPlugin } from '@capacitor/core';
-import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
 import { isNativeApp } from './platform.ts';
 
 interface SensitiveClipboardPluginShape {
@@ -10,7 +7,14 @@ interface SensitiveClipboardPluginShape {
   }): Promise<{ copied: boolean; sensitiveMasked?: boolean; clearAfterSeconds?: number }>;
 }
 
-const SensitiveClipboard = registerPlugin<SensitiveClipboardPluginShape>('SensitiveClipboard');
+let sensitiveClipboardPlugin: SensitiveClipboardPluginShape | null = null;
+async function getSensitiveClipboardPlugin(): Promise<SensitiveClipboardPluginShape> {
+  if (!sensitiveClipboardPlugin) {
+    const { registerPlugin } = await import('@capacitor/core');
+    sensitiveClipboardPlugin = registerPlugin<SensitiveClipboardPluginShape>('SensitiveClipboard');
+  }
+  return sensitiveClipboardPlugin;
+}
 
 let webClipboardClearTimer: number | null = null;
 let lastClearedTargetText: string | null = null;
@@ -56,7 +60,8 @@ export async function copySensitiveText(
 ): Promise<boolean> {
   if (isNativeApp()) {
     try {
-      const res = await SensitiveClipboard.copy({ text, clearAfterSeconds });
+      const sensitiveClipboard = await getSensitiveClipboardPlugin();
+      const res = await sensitiveClipboard.copy({ text, clearAfterSeconds });
       if (res?.copied) return true;
     } catch {
       // Fall through cleanly if running in hybrid web debug without native bridge
@@ -104,6 +109,7 @@ export async function shareTextMessage(
 ): Promise<'shared' | 'copied'> {
   if (isNativeApp()) {
     try {
+      const { Share } = await import('@capacitor/share');
       await Share.share({ title, text, dialogTitle: title });
       return 'shared';
     } catch {
@@ -132,7 +138,12 @@ export async function exportJsonBackupFile(
 
   if (isNativeApp()) {
     const exportPath = `exports/${safeName}`;
+    let filesystemMod: typeof import('@capacitor/filesystem') | null = null;
     try {
+      filesystemMod = await import('@capacitor/filesystem');
+      const { Filesystem, Directory, Encoding } = filesystemMod;
+      const { Share } = await import('@capacitor/share');
+
       await Filesystem.mkdir({
         path: 'exports',
         directory: Directory.Cache,
@@ -165,10 +176,13 @@ export async function exportJsonBackupFile(
 
       return 'shared';
     } catch (err) {
-      void Filesystem.deleteFile({
-        path: exportPath,
-        directory: Directory.Cache,
-      }).catch(() => {});
+      if (filesystemMod) {
+        const { Filesystem, Directory } = filesystemMod;
+        void Filesystem.deleteFile({
+          path: exportPath,
+          directory: Directory.Cache,
+        }).catch(() => {});
+      }
 
       const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
       if (msg.includes('cancel')) {

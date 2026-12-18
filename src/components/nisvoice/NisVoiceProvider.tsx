@@ -10,23 +10,10 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import { App } from "@capacitor/app";
-import {
-  cancelReminderAlarms,
-  checkBiometricAvailable,
-  clearBiometricVaultKey,
-  hapticMedium,
-  hapticSuccess,
-  hapticTap,
-  initNativeLifecycle,
-  isNativeApp,
-  scheduleReminderAlarms,
-  storeBiometricVaultKey,
-  syncNativeChrome,
-  syncPrivacyScreen,
-  unlockBiometricVaultKey,
-  type BiometryCapability,
-} from "@/lib/nisvoice/native";
+import { hapticMedium, hapticSuccess, hapticTap } from "@/lib/nisvoice/native/haptics";
+import { cancelReminderAlarms, scheduleReminderAlarms } from "@/lib/nisvoice/native/notifications";
+import { isNativeApp } from "@/lib/nisvoice/native/platform";
+import type { BiometryCapability } from "@/lib/nisvoice/native/security-bridge";
 import { formatMoney } from "@/lib/nisvoice/ledger-math";
 import {
   decryptSecretWithPin,
@@ -262,16 +249,25 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         writeLockHint(lockActive);
         setIsLocked(lockActive);
         const sec = sealed ? sealed.publicSettings : loaded.settings;
-        void syncPrivacyScreen(sec.privacyScreenEnabled);
+        if (isNativeApp()) {
+          void import("@/lib/nisvoice/native/security-bridge")
+            .then(({ syncPrivacyScreen }) => syncPrivacyScreen(sec.privacyScreenEnabled))
+            .catch(() => {});
+        }
       })
       .catch(() => {
         setHydrated(true);
         setIsLocked(false);
       });
 
-    void checkBiometricAvailable().then((res) => {
-      setBiometryCapability(res);
-    });
+    if (isNativeApp()) {
+      void import("@/lib/nisvoice/native/security-bridge")
+        .then(({ checkBiometricAvailable }) => checkBiometricAvailable())
+        .then((res) => {
+          setBiometryCapability(res);
+        })
+        .catch(() => {});
+    }
 
     if (
       !isNativeApp() &&
@@ -374,7 +370,12 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
     const handleForegrounded = () => {
       clearGraceTimer();
-      void checkBiometricAvailable().then(setBiometryCapability);
+      if (isNativeApp()) {
+        void import("@/lib/nisvoice/native/security-bridge")
+          .then(({ checkBiometricAvailable }) => checkBiometricAvailable())
+          .then(setBiometryCapability)
+          .catch(() => {});
+      }
       const bgAt = backgroundedAtRef.current;
       backgroundedAtRef.current = null;
       if (bgAt === null) return;
@@ -387,14 +388,27 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     };
 
     if (isNativeApp()) {
-      let handlePromise = App.addListener("appStateChange", ({ isActive }) => {
-        if (!isActive) handleBackgrounded();
-        else handleForegrounded();
-      });
+      let disposed = false;
+      let removeHandle: (() => Promise<void>) | null = null;
+      void import("@capacitor/app")
+        .then(({ App }) =>
+          App.addListener("appStateChange", ({ isActive }) => {
+            if (!isActive) handleBackgrounded();
+            else handleForegrounded();
+          })
+        )
+        .then((handle) => {
+          if (disposed) {
+            void handle.remove().catch(() => {});
+          } else {
+            removeHandle = () => handle.remove();
+          }
+        })
+        .catch(() => {});
       return () => {
+        disposed = true;
         clearGraceTimer();
-        void handlePromise.then((h) => h.remove()).catch(() => {});
-        handlePromise = undefined as never;
+        void removeHandle?.().catch(() => {});
       };
     }
 
@@ -415,8 +429,10 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   // Keep PrivacyScreen synchronized with setting
   useEffect(() => {
-    if (!hydrated) return;
-    void syncPrivacyScreen(snapshot.settings.privacyScreenEnabled);
+    if (!hydrated || !isNativeApp()) return;
+    void import("@/lib/nisvoice/native/security-bridge")
+      .then(({ syncPrivacyScreen }) => syncPrivacyScreen(snapshot.settings.privacyScreenEnabled))
+      .catch(() => {});
   }, [hydrated, snapshot.settings.privacyScreenEnabled]);
 
   // Theme & Capacitor StatusBar sync
@@ -429,7 +445,11 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         themePreference === "dark" ||
         (themePreference === "system" && media.matches);
       document.documentElement.classList.toggle("dark", isDark);
-      void syncNativeChrome(isDark);
+      if (isNativeApp()) {
+        void import("@/lib/nisvoice/native/runtime")
+          .then(({ syncNativeChrome }) => syncNativeChrome(isDark))
+          .catch(() => {});
+      }
     };
 
     applyTheme();
@@ -439,18 +459,32 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   // Native SplashScreen + Android Back Button
   useEffect(() => {
+    if (!isNativeApp()) return;
+    let disposed = false;
     let cleanup: (() => void) | undefined;
-    void initNativeLifecycle(() => {
-      if (activeTab !== "capture") {
-        setActiveTabState("capture");
-        scrollMainToTop();
-        return true;
-      }
-      return false;
-    }).then((fn) => {
-      cleanup = fn;
-    });
-    return () => cleanup?.();
+    void import("@/lib/nisvoice/native/runtime")
+      .then(({ initNativeLifecycle }) =>
+        initNativeLifecycle(() => {
+          if (activeTab !== "capture") {
+            setActiveTabState("capture");
+            scrollMainToTop();
+            return true;
+          }
+          return false;
+        })
+      )
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          cleanup = fn;
+        }
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      cleanup?.();
+    };
   }, [activeTab]);
 
   const setThemePreference = useCallback((pref: ThemePreference) => {
@@ -710,7 +744,8 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       const wrappedKeyPin = await encryptSecretWithPin(vaultKey, pin);
       let bioStored = false;
       let bioMethod: "strong" | "face" = "strong";
-      if (enableBiometrics && biometryCapability.available && biometryCapability.strong) {
+      if (enableBiometrics && biometryCapability.available && biometryCapability.strong && isNativeApp()) {
+        const { storeBiometricVaultKey } = await import("@/lib/nisvoice/native/security-bridge");
         const res = await storeBiometricVaultKey(vaultKey);
         bioStored = res.ok;
         if (res.method) bioMethod = res.method;
@@ -756,7 +791,10 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
-      await clearBiometricVaultKey();
+      if (isNativeApp()) {
+        const { clearBiometricVaultKey } = await import("@/lib/nisvoice/native/security-bridge");
+        await clearBiometricVaultKey();
+      }
       driver.setSealContext(null);
       await driver.saveLockGuard({ failedAttempts: 0, cooldownUntil: null });
       setFailedLockAttempts(0);
@@ -788,6 +826,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
           showToast("Unlock once with PIN first to bind Biometric unlock");
           return;
         }
+        const { storeBiometricVaultKey } = await import("@/lib/nisvoice/native/security-bridge");
         const res = await storeBiometricVaultKey(vaultKey);
         if (!res.ok) {
           showToast(`Could not verify ${biometryCapability.label}`);
@@ -800,7 +839,10 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         void hapticSuccess(s.hapticsEnabled);
         showToast(`${biometryCapability.label} unlock enabled`);
       } else {
-        await clearBiometricVaultKey();
+        if (isNativeApp()) {
+          const { clearBiometricVaultKey } = await import("@/lib/nisvoice/native/security-bridge");
+          await clearBiometricVaultKey();
+        }
         await store.updateSettings({ biometricLockEnabled: false });
         void hapticTap(s.hapticsEnabled);
         showToast("Face / Biometric unlock disabled");
@@ -883,10 +925,11 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
     const sealed = await driver.peekSealedState();
     const s = sealed ? sealed.publicSettings : store.getSnapshot().settings;
-    if (!s.lockEnabled || !s.biometricLockEnabled || s.biometricMethod === "face") {
+    if (!s.lockEnabled || !s.biometricLockEnabled || s.biometricMethod === "face" || !isNativeApp()) {
       return false;
     }
 
+    const { unlockBiometricVaultKey } = await import("@/lib/nisvoice/native/security-bridge");
     const vaultKey = await unlockBiometricVaultKey(
       `Unlock NisVoice with ${biometryCapability.label}`,
       s.biometricMethod ?? "strong"
@@ -1075,7 +1118,10 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       return res;
     }
     const cancelledIds = await store.clearAllData();
-    await clearBiometricVaultKey();
+    if (isNativeApp()) {
+      const { clearBiometricVaultKey } = await import("@/lib/nisvoice/native/security-bridge");
+      await clearBiometricVaultKey();
+    }
     if (cancelledIds.length > 0) {
       await cancelReminderAlarms(cancelledIds);
     }
@@ -1105,7 +1151,10 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   const eraseAllData = useCallback(async () => {
     const cancelledIds = await store.clearAllData();
-    await clearBiometricVaultKey();
+    if (isNativeApp()) {
+      const { clearBiometricVaultKey } = await import("@/lib/nisvoice/native/security-bridge");
+      await clearBiometricVaultKey();
+    }
     setFailedLockAttempts(0);
     setLockCooldownUntil(null);
     if (cancelledIds.length > 0) {

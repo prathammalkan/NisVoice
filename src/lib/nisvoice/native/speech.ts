@@ -1,5 +1,4 @@
 import type { PluginListenerHandle } from '@capacitor/core';
-import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 import { isNativeApp } from './platform.ts';
 
 export type SpeechSupportMode = 'capacitor' | 'web-speech' | 'none';
@@ -34,17 +33,33 @@ export interface CapacitorSpeechDriver {
 }
 
 const defaultCapacitorSpeechDriver: CapacitorSpeechDriver = {
-  available: () => SpeechRecognition.available(),
-  checkPermissions: () => SpeechRecognition.checkPermissions(),
-  requestPermissions: () => SpeechRecognition.requestPermissions(),
-  start: (opts) =>
-    SpeechRecognition.start(opts) as Promise<{ matches?: string[] } | undefined>,
-  stop: () => SpeechRecognition.stop(),
-  addListener: (eventName, cb) =>
-    SpeechRecognition.addListener(
+  available: async () => {
+    const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
+    return SpeechRecognition.available();
+  },
+  checkPermissions: async () => {
+    const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
+    return SpeechRecognition.checkPermissions();
+  },
+  requestPermissions: async () => {
+    const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
+    return SpeechRecognition.requestPermissions();
+  },
+  start: async (opts) => {
+    const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
+    return SpeechRecognition.start(opts) as Promise<{ matches?: string[] } | undefined>;
+  },
+  stop: async () => {
+    const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
+    return SpeechRecognition.stop();
+  },
+  addListener: async (eventName, cb) => {
+    const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
+    return SpeechRecognition.addListener(
       eventName as never,
       cb as never
-    ) as unknown as Promise<Pick<PluginListenerHandle, 'remove'>>,
+    ) as unknown as Pick<PluginListenerHandle, 'remove'>;
+  },
 };
 
 interface BrowserSpeechRecognitionEvent {

@@ -147,6 +147,21 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const resetSecretDrafts = () => {
+    setPinDraft("");
+    setDisablePinDraft("");
+    setShowDisablePinBox(false);
+    setPlainExportPin("");
+    setShowPlainExportPinBox(false);
+    setGeminiDraft("");
+    setSyncPassDraft("");
+    setBackupPassphrase("");
+    setPendingEncryptedRaw(null);
+    setImportPassphrase("");
+    setImportError(null);
+    setSyncMessage(null);
+  };
+
   useEffect(() => {
     void getCloudSyncStatus().then(setSyncStatus);
     return subscribeCloudAuth(setSyncStatus);
@@ -757,11 +772,19 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                 />
                 <button
                   type="button"
-                  onClick={() =>
-                    void updateSettings({
-                      cloudSyncPassphrase: syncPassDraft.trim(),
-                    })
-                  }
+                  onClick={async () => {
+                    const cleanKey = syncPassDraft.trim();
+                    if (cleanKey.length > 0 && cleanKey.length < 8) {
+                      const msg = "E2EE sync passphrase must be at least 8 characters.";
+                      setSyncMessage(msg);
+                      return;
+                    }
+                    setSyncMessage(null);
+                    await updateSettings(
+                      { cloudSyncPassphrase: cleanKey },
+                      cleanKey ? "Sync passphrase saved" : "Sync passphrase cleared"
+                    );
+                  }}
                   className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3.5 py-2 text-[11px] font-semibold"
                 >
                   Save Key
@@ -801,6 +824,9 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                     onClick={async () => {
                       setConfirmDeleteAccount(false);
                       const res = await deleteCloudAccount();
+                      if (res.ok) {
+                        resetSecretDrafts();
+                      }
                       setSyncMessage(res.message);
                     }}
                     className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-bold text-[#C81E1E] dark:text-red-400"
@@ -946,9 +972,13 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               />
               <button
                 type="button"
-                onClick={() =>
-                  void updateSettings({ geminiApiKey: geminiDraft.trim() })
-                }
+                onClick={() => {
+                  const cleanGeminiKey = geminiDraft.trim();
+                  void updateSettings(
+                    { geminiApiKey: cleanGeminiKey },
+                    cleanGeminiKey ? "Gemini key saved locally" : "Gemini key cleared"
+                  );
+                }}
                 className="min-h-[44px] rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2 text-[12px] font-semibold text-white"
               >
                 Save
@@ -1110,9 +1140,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
             {confirmErase ? (
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   setConfirmErase(false);
-                  void eraseAllData();
+                  await eraseAllData();
+                  resetSecretDrafts();
                 }}
                 className="flex flex-col items-center justify-center gap-1 rounded-2xl bg-[#C81E1E] py-3 text-[11px] font-semibold text-white shadow-xs"
               >

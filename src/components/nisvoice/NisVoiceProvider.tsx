@@ -128,7 +128,10 @@ interface NisVoiceContextValue {
     event: Omit<RecurringEvent, "id" | "createdAt">
   ) => Promise<RecurringEvent>;
   deleteRecurringEvent: (id: string) => Promise<void>;
-  updateSettings: (patch: Partial<NisVoiceSettings>) => Promise<void>;
+  updateSettings: (
+    patch: Partial<NisVoiceSettings>,
+    toastMessage?: string
+  ) => Promise<void>;
   setupPinLock: (pin: string, enableBiometrics: boolean) => Promise<void>;
   disablePinLock: (currentPin: string) => Promise<boolean>;
   setBiometricLock: (enabled: boolean) => Promise<void>;
@@ -687,10 +690,13 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateSettings = useCallback(
-    async (patch: Partial<NisVoiceSettings>) => {
+    async (patch: Partial<NisVoiceSettings>, toastMessage?: string) => {
       await store.updateSettings(patch);
+      if (toastMessage) {
+        showToast(toastMessage);
+      }
     },
-    [store]
+    [showToast, store]
   );
 
   const setupPinLock = useCallback(

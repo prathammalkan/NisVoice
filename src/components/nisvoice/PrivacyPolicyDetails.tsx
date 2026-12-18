@@ -47,7 +47,7 @@ export function PrivacyPolicyDetails() {
           <h1 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[#111315] dark:text-[#F3F4F6]">
             NisVoice Privacy Architecture
           </h1>
-          <p className="text-[12px] text-[#6C737E] dark:text-slate-400">
+          <p className="text-[12px] text-[#575F6B] dark:text-slate-400">
             Zero-server execution · Verifiable local security
           </p>
         </div>
@@ -63,7 +63,7 @@ export function PrivacyPolicyDetails() {
               <h2 className="text-[13px] font-bold text-[#111315] dark:text-[#F3F4F6]">
                 {sec.title}
               </h2>
-              <p className="mt-1 text-[12px] leading-relaxed text-[#6C737E] dark:text-slate-400">
+              <p className="mt-1 text-[12px] leading-relaxed text-[#575F6B] dark:text-slate-400">
                 {sec.body}
               </p>
             </div>
@@ -104,7 +104,7 @@ export function PrivacySheetModal({
             type="button"
             onClick={onClose}
             aria-label="Close Privacy Policy"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#6C737E] dark:text-slate-300"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#575F6B] dark:text-slate-300"
           >
             <X className="h-4 w-4" />
           </button>
@@ -118,7 +118,7 @@ export function PrivacySheetModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-full rounded-xl bg-[#111315] dark:bg-[#4D78FF] py-3 text-[13px] font-semibold text-white active:scale-[0.98]"
+            className="min-h-[44px] w-full rounded-xl bg-[#111315] dark:bg-[#2554EB] py-3 text-[13px] font-semibold text-white active:scale-[0.98]"
           >
             Close Policy
           </button>

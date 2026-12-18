@@ -5,7 +5,7 @@
   --nv-canvas: #F4F5F6;
   --nv-surface: #FFFFFF;
   --nv-ink: #111315;
-  --nv-muted: #6C737E;
+  --nv-muted: #575F6B;
   --nv-rule: #E4E6EB;
   --nv-cobalt: #1648F5;
   --nv-bg: var(--nv-canvas);
@@ -40,6 +40,29 @@ html.dark {
   [role="button"],
   [role="switch"] {
     touch-action: manipulation;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="button"]:focus-visible,
+  [role="switch"]:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--nv-cobalt);
+    outline-offset: 2px;
+  }
+
+  html.dark a:focus-visible,
+  html.dark button:focus-visible,
+  html.dark input:focus-visible,
+  html.dark select:focus-visible,
+  html.dark textarea:focus-visible,
+  html.dark [role="button"]:focus-visible,
+  html.dark [role="switch"]:focus-visible,
+  html.dark [tabindex]:focus-visible {
+    outline-color: #7FA2FF;
   }
 }
 

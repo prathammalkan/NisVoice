@@ -159,7 +159,7 @@ export function RadarCalendarView({
       <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 whitespace-nowrap">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 whitespace-nowrap">
               {monthSummary.scheduledCount} scheduled
             </span>
 
@@ -168,7 +168,7 @@ export function RadarCalendarView({
                 type="button"
                 aria-label="Previous month"
                 onClick={() => shiftMonth(-1)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E4E6EB] dark:border-white/10 text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#E4E6EB] dark:border-white/10 text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -179,7 +179,7 @@ export function RadarCalendarView({
                 type="button"
                 aria-label="Next month"
                 onClick={() => shiftMonth(1)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E4E6EB] dark:border-white/10 text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#E4E6EB] dark:border-white/10 text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -195,16 +195,16 @@ export function RadarCalendarView({
         </div>
 
         {/* 7-column Calendar Matrix */}
-        <div className="mt-3.5">
-          <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-500 pb-1.5">
+        <div className="mt-3.5 -mx-1.5">
+          <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 pb-1.5">
             {WEEKDAYS.map((w) => (
               <div key={w}>{w}</div>
             ))}
           </div>
 
-          <div className="grid grid-cols-7 gap-1">
+          <div className="grid grid-cols-7 gap-0.5">
             {Array.from({ length: leadingEmptyCells }).map((_, i) => (
-              <div key={`empty-${i}`} className="h-10" />
+              <div key={`empty-${i}`} className="min-h-[44px]" />
             ))}
 
             {Array.from({ length: daysInMonth }).map((_, idx) => {
@@ -237,11 +237,11 @@ export function RadarCalendarView({
                     setSelectedDay(day);
                     setDayOfMonth(String(day));
                   }}
-                  className={`relative flex h-10 flex-col items-center justify-center rounded-xl transition ${
+                  className={`relative flex min-h-[44px] flex-col items-center justify-center rounded-xl transition ${
                     isSelected
-                      ? "bg-[#111315] dark:bg-[#4D78FF] text-white"
+                      ? "bg-[#111315] dark:bg-[#2554EB] text-white"
                       : isToday
-                      ? "border border-[#1648F5] dark:border-[#4D78FF] text-[#1648F5] dark:text-[#4D78FF] font-bold"
+                      ? "border border-[#1648F5] dark:border-[#7FA2FF] text-[#1648F5] dark:text-[#7FA2FF] font-bold"
                       : "hover:bg-[#F4F5F6] dark:hover:bg-white/[0.06] text-[#111315] dark:text-[#F3F4F6]"
                   }`}
                 >
@@ -277,7 +277,7 @@ export function RadarCalendarView({
       <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow">
         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E4E6EB] dark:border-white/[0.08]">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
               Agenda · {selectedDay} {monthLabel.split(" ")[0]}
             </p>
             <p className="text-[12px] font-medium text-[#111315] dark:text-[#F3F4F6]">
@@ -287,7 +287,7 @@ export function RadarCalendarView({
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-full bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 px-3 py-1.5 text-[11px] font-semibold text-[#1648F5] dark:text-[#4D78FF]"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 px-3.5 py-2 text-[11px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
           >
             {showAddForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             <span>{showAddForm ? "Cancel" : "Add Recurring"}</span>
@@ -301,17 +301,19 @@ export function RadarCalendarView({
           >
             <input
               type="text"
+              aria-label="Recurring alert title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., iCloud+ Auto-Renewal or Home Rent"
-              className="w-full rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[13px] outline-none"
+              className="min-h-[44px] w-full rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
               required
             />
             <div className="grid grid-cols-3 gap-2">
               <select
+                aria-label="Alert type"
                 value={type}
                 onChange={(e) => setType(e.target.value as RecurringEventType)}
-                className="rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2 py-2 text-[12px] outline-none"
+                className="min-h-[44px] rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2 py-2 text-[12px]"
               >
                 {RECURRING_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -321,27 +323,30 @@ export function RadarCalendarView({
               </select>
               <input
                 type="number"
+                aria-label="Day of month"
                 min={1}
                 max={31}
                 value={dayOfMonth}
                 onChange={(e) => setDayOfMonth(e.target.value)}
                 placeholder="Day"
-                className="font-mono-num rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2.5 py-2 text-[12px] outline-none"
+                className="font-mono-num min-h-[44px] rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2.5 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
               />
               <input
                 type="number"
+                aria-label="Amount"
                 min={0}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder={`${curSymbol} Amt`}
-                className="font-mono-num rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2.5 py-2 text-[12px] outline-none"
+                className="font-mono-num min-h-[44px] rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2.5 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
               />
             </div>
             <div className="flex items-center justify-between gap-2">
               <select
+                aria-label="Payment method"
                 value={autopayMode}
                 onChange={(e) => setAutopayMode(e.target.value as PaymentMode)}
-                className="rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2.5 py-1.5 text-[12px] outline-none"
+                className="min-h-[44px] rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2.5 py-2 text-[12px]"
               >
                 <option value="upi">UPI Autopay</option>
                 <option value="card">Card</option>
@@ -350,7 +355,7 @@ export function RadarCalendarView({
               </select>
               <button
                 type="submit"
-                className="rounded-lg bg-[#1648F5] dark:bg-[#4D78FF] px-3.5 py-1.5 text-[12px] font-semibold text-white"
+                className="min-h-[44px] rounded-lg bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2 text-[12px] font-semibold text-white"
               >
                 Save Monthly Alert
               </button>
@@ -374,25 +379,29 @@ export function RadarCalendarView({
                     type="button"
                     aria-label={`Mark ${rem.title} complete`}
                     onClick={() => void onToggleReminder(rem.id)}
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
-                      rem.completed
-                        ? "border-[#15803D] bg-[#15803D] text-white"
-                        : "border-[#9AA1AC] dark:border-white/30"
-                    }`}
+                    className="-m-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
                   >
-                    {rem.completed && <Check className="h-3 w-3" />}
+                    <span
+                      className={`flex h-5 w-5 items-center justify-center rounded-md border transition ${
+                        rem.completed
+                          ? "border-[#15803D] bg-[#15803D] text-white"
+                          : "border-[#757C87] dark:border-white/40"
+                      }`}
+                    >
+                      {rem.completed && <Check className="h-3 w-3" />}
+                    </span>
                   </button>
                   <div className="min-w-0">
                     <p
                       className={`truncate text-[13px] font-semibold ${
                         rem.completed
-                          ? "line-through text-[#6C737E]"
+                          ? "line-through text-[#575F6B] dark:text-slate-400"
                           : "text-[#111315] dark:text-[#F3F4F6]"
                       }`}
                     >
                       {rem.title}
                     </p>
-                    <p className="font-mono-num text-[11px] text-[#6C737E] dark:text-slate-400">
+                    <p className="font-mono-num text-[11px] text-[#575F6B] dark:text-slate-400">
                       {timeStr} · {rem.kind === "trial_exit" ? "48h pre-alert" : rem.kind}
                     </p>
                   </div>
@@ -402,7 +411,7 @@ export function RadarCalendarView({
                     type="button"
                     aria-label={`Edit ${rem.title}`}
                     onClick={() => onEditReminder(rem)}
-                    className="rounded-lg p-1.5 text-[#6C737E] hover:bg-black/5 dark:hover:bg-white/5"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                   </button>
@@ -410,7 +419,7 @@ export function RadarCalendarView({
                     type="button"
                     aria-label={`Delete ${rem.title}`}
                     onClick={() => void onDeleteReminder(rem.id)}
-                    className="rounded-lg p-1.5 text-[#6C737E] hover:text-[#C81E1E]"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -432,7 +441,7 @@ export function RadarCalendarView({
                   <p className="truncate text-[13px] font-semibold text-[#111315] dark:text-[#F3F4F6]">
                     {ev.title}
                   </p>
-                  <p className="text-[11px] text-[#6C737E] dark:text-slate-400">
+                  <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
                     Monthly · {ev.type}
                     {ev.autopayMode ? ` · ${ev.autopayMode.toUpperCase()}` : ""}
                   </p>
@@ -448,7 +457,7 @@ export function RadarCalendarView({
                   type="button"
                   aria-label={`Delete recurring ${ev.title}`}
                   onClick={() => void onDeleteRecurring(ev.id)}
-                  className="rounded-lg p-1.5 text-[#6C737E] hover:text-[#C81E1E]"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -457,7 +466,7 @@ export function RadarCalendarView({
           ))}
 
           {selectedDayReminders.length === 0 && selectedDayRecurring.length === 0 && (
-            <p className="py-4 text-center text-[12px] text-[#6C737E] dark:text-slate-400">
+            <p className="py-4 text-center text-[12px] text-[#575F6B] dark:text-slate-400">
               No scheduled trials, bills, or reminders on day {selectedDay}.
             </p>
           )}

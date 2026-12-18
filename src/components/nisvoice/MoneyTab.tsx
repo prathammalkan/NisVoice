@@ -60,52 +60,52 @@ const CATEGORY_VISUALS: Record<
 > = {
   "Food & Dining": {
     icon: Utensils,
-    tone: "bg-amber-500/12 text-amber-700 dark:text-amber-300",
+    tone: "bg-amber-500/12 text-amber-800 dark:text-amber-300",
     bar: "bg-amber-500",
   },
   "Transport & Fuel": {
     icon: Car,
-    tone: "bg-[#1648F5]/12 text-[#1648F5] dark:text-[#4D78FF]",
+    tone: "bg-[#1648F5]/12 text-[#1648F5] dark:text-[#7FA2FF]",
     bar: "bg-[#1648F5] dark:bg-[#4D78FF]",
   },
   Groceries: {
     icon: ShoppingCart,
-    tone: "bg-[#15803D]/12 text-[#15803D] dark:text-emerald-300",
+    tone: "bg-[#15803D]/12 text-[#116932] dark:text-emerald-300",
     bar: "bg-[#15803D]",
   },
   Shopping: {
     icon: ShoppingBag,
-    tone: "bg-indigo-500/12 text-indigo-700 dark:text-indigo-300",
+    tone: "bg-indigo-500/12 text-indigo-800 dark:text-indigo-300",
     bar: "bg-indigo-500",
   },
   "Bills & Utilities": {
     icon: Receipt,
-    tone: "bg-[#C81E1E]/12 text-[#C81E1E] dark:text-red-300",
+    tone: "bg-[#C81E1E]/12 text-[#A91818] dark:text-red-300",
     bar: "bg-[#C81E1E]",
   },
   "Health & Meds": {
     icon: HeartPulse,
-    tone: "bg-teal-500/12 text-teal-700 dark:text-teal-300",
+    tone: "bg-teal-500/12 text-teal-800 dark:text-teal-300",
     bar: "bg-teal-500",
   },
   Subscriptions: {
     icon: Repeat,
-    tone: "bg-purple-500/12 text-purple-700 dark:text-purple-300",
+    tone: "bg-purple-500/12 text-purple-800 dark:text-purple-300",
     bar: "bg-purple-500",
   },
   Entertainment: {
     icon: Film,
-    tone: "bg-pink-500/12 text-pink-700 dark:text-pink-300",
+    tone: "bg-pink-500/12 text-pink-800 dark:text-pink-300",
     bar: "bg-pink-500",
   },
   Travel: {
     icon: Plane,
-    tone: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
+    tone: "bg-sky-500/12 text-sky-800 dark:text-sky-300",
     bar: "bg-sky-500",
   },
   Income: {
     icon: ArrowDownLeft,
-    tone: "bg-[#15803D]/12 text-[#15803D] dark:text-emerald-300",
+    tone: "bg-[#15803D]/12 text-[#116932] dark:text-emerald-300",
     bar: "bg-[#15803D]",
   },
   Other: {
@@ -188,7 +188,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
           <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
             Money
           </h1>
-          <p className="text-[12px] text-[#6C737E] dark:text-slate-400">
+          <p className="text-[12px] text-[#575F6B] dark:text-slate-400">
             Monthly outflow, friend splits &amp; trip settlements
           </p>
         </div>
@@ -196,7 +196,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
         <button
           type="button"
           onClick={() => prefillCapture("Paid 250 lunch via UPI")}
-          className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-full bg-[#1648F5] dark:bg-[#4D78FF] px-3.5 py-2 text-[12px] font-semibold text-white active:scale-95"
+          className="shrink-0 whitespace-nowrap inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
         >
           <Plus className="h-3.5 w-3.5 shrink-0" />
           Quick Add
@@ -216,10 +216,10 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
             key={tab.id}
             type="button"
             onClick={() => setView(tab.id)}
-            className={`rounded-lg px-1 py-2 text-[11px] font-semibold tracking-tight ${
+            className={`min-h-[44px] rounded-lg px-1 py-2 text-[11px] font-semibold tracking-tight ${
               view === tab.id
-                ? "bg-[#111315] dark:bg-[#4D78FF] text-white"
-                : "text-[#6C737E] dark:text-slate-400"
+                ? "bg-[#111315] dark:bg-[#2554EB] text-white"
+                : "text-[#575F6B] dark:text-slate-400"
             }`}
           >
             {tab.label}
@@ -235,7 +235,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
           <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                   This Month Spent
                 </p>
                 <p
@@ -245,16 +245,16 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                   {formatMultiCurrencyMap(monthExpenseByCurrency, displayCurrency)}
                 </p>
                 {summary.currencies.length > 1 && (
-                  <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Filter chart currency">
+                  <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Filter chart currency">
                     {summary.currencies.map((cur) => (
                       <button
                         key={cur}
                         type="button"
                         onClick={() => setInspectedCurrency(cur)}
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                        className={`min-h-[44px] rounded-md px-3 py-2 text-[11px] font-semibold transition ${
                           displayCurrency === cur
-                            ? "bg-[#111315] dark:bg-[#4D78FF] text-white"
-                            : "bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#6C737E] dark:text-slate-400"
+                            ? "bg-[#111315] dark:bg-[#2554EB] text-white"
+                            : "bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#575F6B] dark:text-slate-400"
                         }`}
                       >
                         {cur}
@@ -266,10 +266,10 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
 
               {activeDayPoint && (
                 <div className="rounded-xl bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 px-3 py-1.5 text-right">
-                  <p className="text-[10px] font-semibold uppercase text-[#1648F5] dark:text-[#4D78FF]">
+                  <p className="text-[10px] font-semibold uppercase text-[#1648F5] dark:text-[#7FA2FF]">
                     {activeDayPoint.day} {activeDayPoint.num}
                   </p>
-                  <p className="font-mono-num text-[13px] font-bold text-[#1648F5] dark:text-[#4D78FF]">
+                  <p className="font-mono-num text-[13px] font-bold text-[#1648F5] dark:text-[#7FA2FF]">
                     {formatMoney(activeDayPoint.amount, displayCurrency)}
                   </p>
                 </div>
@@ -288,7 +288,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                       dataKey="day"
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 10, fill: "#6C737E" }}
+                      tick={{ fontSize: 10, fill: "#575F6B" }}
                     />
                     <Tooltip
                       cursor={{ fill: "rgba(22, 72, 245, 0.08)" }}
@@ -327,18 +327,19 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
             </div>
 
             {/* Interactive Day Pill Strip */}
-            <div className="mt-2 grid grid-cols-7 gap-1">
+            <div className="mt-2 -mx-1.5 grid grid-cols-7 gap-0.5">
               {sevenDayMetrics.map((pt) => {
                 const isSelected = activeDayPoint?.dateISO === pt.dateISO;
                 return (
                   <button
                     key={pt.dateISO}
                     type="button"
+                    aria-label={`${pt.day} ${pt.num}`}
                     onClick={() => setSelectedDayIso(pt.dateISO)}
-                    className={`rounded-lg py-1 text-center font-mono-num text-[10px] font-semibold transition ${
+                    className={`min-h-[44px] rounded-lg py-2 text-center font-mono-num text-[11px] font-semibold transition ${
                       isSelected
-                        ? "bg-[#111315] dark:bg-[#4D78FF] text-white"
-                        : "text-[#6C737E] dark:text-slate-400 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                        ? "bg-[#111315] dark:bg-[#2554EB] text-white"
+                        : "text-[#575F6B] dark:text-slate-400 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
                     }`}
                   >
                     {pt.num}
@@ -348,7 +349,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
             </div>
 
             <div className="mt-3 flex items-center justify-between border-t border-[#E4E6EB] dark:border-white/[0.08] pt-3 text-[12px]">
-              <span className="text-[#6C737E] dark:text-slate-400">
+              <span className="text-[#575F6B] dark:text-slate-400">
                 Income / Refunds
               </span>
               <span className="font-mono-num font-bold text-[#15803D] dark:text-emerald-400">
@@ -360,7 +361,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
           {/* Categories This Month */}
           {activeCurrencySummary.byCategory.length > 0 && (
             <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                 Categories This Month ({displayCurrency})
               </p>
               <div className="space-y-2.5">
@@ -372,7 +373,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                         <span className="font-semibold text-[#111315] dark:text-[#F3F4F6]">
                           {cat.category}
                         </span>
-                        <span className="font-mono-num text-[#6C737E] dark:text-slate-300">
+                        <span className="font-mono-num text-[#575F6B] dark:text-slate-300">
                           <strong className="text-[#111315] dark:text-[#F3F4F6]">
                             {formatMoney(cat.amount, displayCurrency)}
                           </strong>{" "}
@@ -395,7 +396,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
           {/* Recent Activity Feed */}
           <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] chassis-shadow overflow-hidden">
             <div className="flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/[0.08] px-4 py-3">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                 Recent Activity ({snapshot.spends.length})
               </span>
             </div>
@@ -408,13 +409,13 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                 <p className="font-display text-[15px] font-bold">
                   No expenses logged yet
                 </p>
-                <p className="mt-1 text-[12px] text-[#6C737E] dark:text-slate-400">
+                <p className="mt-1 text-[12px] text-[#575F6B] dark:text-slate-400">
                   Say &ldquo;Paid 240 petrol via UPI&rdquo; on Capture to log your first entry.
                 </p>
                 <button
                   type="button"
                   onClick={() => prefillCapture("Paid 240 petrol via UPI")}
-                  className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#4D78FF] px-4 py-2 text-[12px] font-semibold text-white"
+                  className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Log First Expense
@@ -441,7 +442,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                           <p className="truncate text-[13px] font-semibold text-[#111315] dark:text-[#F3F4F6]">
                             {item.title}
                           </p>
-                          <p className="font-mono-num truncate text-[11px] text-[#6C737E] dark:text-slate-400">
+                          <p className="font-mono-num truncate text-[11px] text-[#575F6B] dark:text-slate-400">
                             {item.paymentMode.toUpperCase()} · {item.category} ·{" "}
                             {formatShortTimestamp(item.occurredAt)}
                           </p>
@@ -463,7 +464,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                           type="button"
                           aria-label={`Edit ${item.title}`}
                           onClick={() => onEditSpend(item)}
-                          className="rounded-lg p-1.5 text-[#6C737E] hover:bg-black/5 dark:hover:bg-white/5"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
@@ -471,7 +472,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                           type="button"
                           aria-label={`Delete ${item.title}`}
                           onClick={() => void deleteEntry("spend", item.id)}
-                          className="rounded-lg p-1.5 text-[#6C737E] hover:text-[#C81E1E]"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -490,7 +491,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
           {/* Owed To You | You Owe Header Card */}
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                 They Owe You
               </p>
               <p className="font-mono-num mt-0.5 text-[20px] font-bold text-[#15803D] dark:text-emerald-400">
@@ -498,7 +499,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
               </p>
             </div>
             <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                 You Owe
               </p>
               <p className="font-mono-num mt-0.5 text-[20px] font-bold text-[#C81E1E] dark:text-red-400">
@@ -513,13 +514,13 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <h2 className="font-display text-[16px] font-bold">All squared up</h2>
-              <p className="mt-1 text-[12px] text-[#6C737E] dark:text-slate-400">
+              <p className="mt-1 text-[12px] text-[#575F6B] dark:text-slate-400">
                 0 open IOU balances. Tap below to record a quick friend split.
               </p>
               <button
                 type="button"
                 onClick={() => prefillCapture("Aman owes me 600 dinner")}
-                className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#4D78FF] px-4 py-2 text-[12px] font-semibold text-white"
+                className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Log a Split
@@ -536,14 +537,14 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <span className="font-display flex h-9 w-9 items-center justify-center rounded-xl bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 text-[15px] font-bold text-[#1648F5] dark:text-[#4D78FF]">
+                        <span className="font-display flex h-9 w-9 items-center justify-center rounded-xl bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 text-[15px] font-bold text-[#1648F5] dark:text-[#7FA2FF]">
                           {person.person.slice(0, 1).toUpperCase()}
                         </span>
                         <div>
                           <h3 className="text-[14px] font-bold text-[#111315] dark:text-[#F3F4F6]">
                             {person.person}
                           </h3>
-                          <p className="text-[11px] text-[#6C737E] dark:text-slate-400">
+                          <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
                             {person.openCount} open split{person.openCount === 1 ? "" : "s"}
                             {person.currency ? ` · ${person.currency}` : ""}
                           </p>
@@ -561,7 +562,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                           {theyOweMe ? "+" : "-"}
                           {formatMoney(Math.abs(person.netAmount), person.currency ?? activeCurrency)}
                         </p>
-                        <p className="text-[10px] font-semibold uppercase text-[#6C737E] dark:text-slate-400">
+                        <p className="text-[10px] font-semibold uppercase text-[#575F6B] dark:text-slate-400">
                           {theyOweMe ? "Owes you" : "You owe"}
                         </p>
                       </div>
@@ -577,7 +578,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                             <p className="truncate text-[12px] font-medium text-[#111315] dark:text-[#F3F4F6]">
                               {entry.note || "Split"}
                             </p>
-                            <p className="font-mono-num text-[10px] text-[#6C737E] dark:text-slate-400">
+                            <p className="font-mono-num text-[10px] text-[#575F6B] dark:text-slate-400">
                               {entry.direction === "owed_to_me"
                                 ? "Owes you"
                                 : "You owe"}{" "}
@@ -590,7 +591,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                               type="button"
                               aria-label={`Edit split with ${entry.person}`}
                               onClick={() => onEditIou(entry)}
-                              className="rounded-lg p-1 text-[#6C737E] hover:bg-black/5 dark:hover:bg-white/5"
+                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                             </button>
@@ -598,7 +599,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                               type="button"
                               aria-label={`Delete split with ${entry.person}`}
                               onClick={() => void deleteEntry("iou", entry.id)}
-                              className="rounded-lg p-1 text-[#6C737E] hover:text-[#C81E1E]"
+                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -616,7 +617,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                             formatSettleMessage(person, person.currency ?? activeCurrency)
                           )
                         }
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2 text-[12px] font-semibold text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2.5 text-[12px] font-semibold text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
                       >
                         <Share2 className="h-3.5 w-3.5" />
                         Remind
@@ -626,7 +627,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                         onClick={() =>
                           void settlePerson(person.personKey, person.person)
                         }
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#4D78FF] py-2 text-[12px] font-semibold text-white active:scale-[0.98]"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[12px] font-semibold text-white active:scale-[0.98]"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Mark Settled

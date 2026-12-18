@@ -58,16 +58,16 @@ export function BottomNav({
               data-testid={`nav-tab-${tab.id}`}
               aria-current={isActive ? "page" : undefined}
               onClick={() => onSelectTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center gap-1 py-2.5 px-1 transition-colors active:scale-95 ${
+              className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 py-2 px-1 active:scale-95 ${
                 isActive
-                  ? "text-[#1648F5] dark:text-[#4D78FF]"
-                  : "text-[#6C737E] dark:text-slate-400 hover:text-[#111315] dark:hover:text-slate-200"
+                  ? "text-[#1648F5] dark:text-[#7FA2FF]"
+                  : "text-[#575F6B] dark:text-slate-300 hover:text-[#111315] dark:hover:text-slate-100"
               }`}
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 left-1/2 -translate-x-1/2 h-[2px] w-10 rounded-b-full bg-[#1648F5] dark:bg-[#4D78FF]"
+                  className="absolute top-0 left-1/2 -translate-x-1/2 h-[2px] w-10 rounded-b-full bg-[#1648F5] dark:bg-[#7FA2FF]"
                 />
               )}
 
@@ -77,8 +77,8 @@ export function BottomNav({
                   <span
                     className={`font-mono-num absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-semibold leading-none inline-flex items-center justify-center text-white ${
                       tab.badgeTone === "amber"
-                        ? "bg-[#B86E00] dark:bg-amber-500 dark:text-[#0D0E11]"
-                        : "bg-[#1648F5] dark:bg-[#4D78FF]"
+                        ? "bg-[#9A5B00] dark:bg-amber-400 dark:text-[#0D0E11]"
+                        : "bg-[#1648F5] dark:bg-[#2554EB]"
                     }`}
                   >
                     {tab.badge > 99 ? "99+" : tab.badge}

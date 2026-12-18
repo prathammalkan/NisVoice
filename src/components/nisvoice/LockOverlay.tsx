@@ -156,13 +156,13 @@ export function LockOverlay() {
     >
       <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-between [@media(max-height:500px)]:justify-start [@media(max-height:500px)]:gap-2">
         <div className="pt-4 [@media(max-height:500px)]:pt-1 text-center">
-          <div className="mx-auto mb-3.5 [@media(max-height:500px)]:mb-1.5 inline-flex h-12 w-12 [@media(max-height:500px)]:h-9 [@media(max-height:500px)]:w-9 items-center justify-center rounded-2xl border border-[#1648F5]/20 dark:border-[#4D78FF]/30 bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 text-[#1648F5] dark:text-[#4D78FF]">
+          <div className="mx-auto mb-3.5 [@media(max-height:500px)]:mb-1.5 inline-flex h-12 w-12 [@media(max-height:500px)]:h-9 [@media(max-height:500px)]:w-9 items-center justify-center rounded-2xl border border-[#1648F5]/20 dark:border-[#4D78FF]/30 bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 text-[#1648F5] dark:text-[#7FA2FF]">
             <Lock className="h-5 w-5 [@media(max-height:500px)]:h-4 [@media(max-height:500px)]:w-4" />
           </div>
           <h1 className="font-display text-[22px] [@media(max-height:500px)]:text-[18px] font-bold tracking-[-0.02em]">
             NisVoice Locked
           </h1>
-          <p className="mt-1 [@media(max-height:500px)]:hidden text-[13px] text-[#6C737E] dark:text-slate-400">
+          <p className="mt-1 [@media(max-height:500px)]:hidden text-[13px] text-[#575F6B] dark:text-slate-400">
             AES-256 encrypted storage sealed until unlocked
           </p>
 
@@ -180,8 +180,8 @@ export function LockOverlay() {
                     filled
                       ? "scale-105 bg-[#1648F5] dark:bg-[#4D78FF] border border-[#1648F5] dark:border-[#4D78FF]"
                       : isExtended
-                      ? "border border-dashed border-[#D0D5DD] dark:border-white/20 bg-transparent"
-                      : "border border-[#9AA1AC] dark:border-white/35 bg-transparent"
+                      ? "border border-dashed border-[#8C939E] dark:border-white/25 bg-transparent"
+                      : "border border-[#757C87] dark:border-white/40 bg-transparent"
                   }`}
                 />
               );
@@ -206,7 +206,7 @@ export function LockOverlay() {
                 <span>{error}</span>
               </div>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6C737E] dark:text-slate-400">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#575F6B] dark:text-slate-400">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#15803D] dark:text-emerald-400" />
                 PBKDF2-SHA256 Zero-Server Lock
               </span>
@@ -236,7 +236,7 @@ export function LockOverlay() {
               className={`flex h-14 [@media(max-height:500px)]:h-11 flex-col items-center justify-center rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[10px] font-semibold tracking-tight active:scale-95 transition ${
                 bioReady
                   ? "text-[#1648F5] dark:text-[#4D78FF]"
-                  : "text-[#6C737E] dark:text-slate-400 opacity-75"
+                  : "text-[#575F6B] dark:text-slate-400 opacity-75"
               }`}
             >
               {biometryCapability.faceSupported ? (
@@ -276,7 +276,7 @@ export function LockOverlay() {
             data-testid="unlock-submit-btn"
             disabled={pin.length < 4 || lockedOut || checking}
             onClick={() => void handleSubmit()}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#111315] dark:bg-[#4D78FF] py-3.5 [@media(max-height:500px)]:py-2.5 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-40 transition"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[#111315] dark:bg-[#2554EB] py-3.5 [@media(max-height:500px)]:py-2.5 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-40 transition"
           >
             <Lock className="h-4 w-4" />
             {checking ? "Decrypting Vault…" : "Unlock"}

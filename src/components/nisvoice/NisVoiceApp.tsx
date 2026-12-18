@@ -60,7 +60,7 @@ function NisVoiceShell() {
         <p className="font-display mt-3 text-[18px] font-bold tracking-[-0.02em]">
           NisVoice
         </p>
-        <p className="mt-1 text-[12px] text-[#6C737E] dark:text-slate-400">
+        <p className="mt-1 text-[12px] text-[#575F6B] dark:text-slate-400">
           Opening private on-device vault...
         </p>
       </div>
@@ -122,7 +122,7 @@ function NisVoiceShell() {
                 <button
                   type="button"
                   onClick={() => void undoDrop(toast.undoDropId!)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#4D78FF] px-3 py-1 text-[11px] font-semibold text-white active:scale-95"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white active:scale-95"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Undo
@@ -132,9 +132,9 @@ function NisVoiceShell() {
                 type="button"
                 onClick={dismissToast}
                 aria-label="Dismiss toast"
-                className="rounded-full p-1 text-white/70 hover:text-white"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/80 hover:text-white"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>

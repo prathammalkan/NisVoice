@@ -65,17 +65,21 @@ function SwissSwitch({
       aria-checked={checked}
       aria-label={label}
       onClick={() => onToggle(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-        checked
-          ? "bg-[#1648F5] dark:bg-[#4D78FF]"
-          : "bg-[#D0D5DD] dark:bg-white/20"
-      }`}
+      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-end rounded-full"
     >
       <span
-        className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
-          checked ? "translate-x-[22px]" : "translate-x-[3px]"
+        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+          checked
+            ? "bg-[#1648F5] dark:bg-[#2554EB]"
+            : "bg-[#757C87] dark:bg-white/35"
         }`}
-      />
+      >
+        <span
+          className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
+            checked ? "translate-x-[22px]" : "translate-x-[3px]"
+          }`}
+        />
+      </span>
     </button>
   );
 }
@@ -253,7 +257,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
           <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
             Vault
           </h1>
-          <p className="text-[12px] text-[#6C737E] dark:text-slate-400">
+          <p className="text-[12px] text-[#575F6B] dark:text-slate-400">
             Private codes, offline search &amp; AES-256 backups
           </p>
         </div>
@@ -262,7 +266,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
           <button
             type="button"
             onClick={lockAppNow}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-1.5 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
           >
             <Lock className="h-3 w-3 text-[#1648F5] dark:text-[#4D78FF]" />
             Lock
@@ -273,7 +277,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
       {/* 3-State Security Posture Bar */}
       <section className="grid grid-cols-3 divide-x divide-[#E4E6EB] dark:divide-white/[0.08] rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] chassis-shadow">
         <div className="px-3 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
             Shield
           </p>
           <p
@@ -288,14 +292,14 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
         </div>
 
         <div className="px-3 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
             PIN Lock
           </p>
           <p
             className={`font-mono-num mt-0.5 text-[14px] font-bold ${
               snapshot.settings.lockEnabled
                 ? "text-[#1648F5] dark:text-[#4D78FF]"
-                : "text-[#6C737E] dark:text-slate-300"
+                : "text-[#575F6B] dark:text-slate-300"
             }`}
           >
             {snapshot.settings.lockEnabled ? "Active" : "Open"}
@@ -303,7 +307,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
         </div>
 
         <div className="px-3 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
             Cloud Sync
           </p>
           <p className="font-mono-num mt-0.5 truncate text-[14px] font-bold text-[#111315] dark:text-[#F3F4F6]">
@@ -328,10 +332,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
             key={tab.id}
             type="button"
             onClick={() => setSubTab(tab.id)}
-            className={`rounded-lg py-2 text-[11px] font-semibold ${
+            className={`min-h-[44px] rounded-lg py-2 text-[11px] font-semibold ${
               subTab === tab.id
-                ? "bg-[#111315] dark:bg-[#4D78FF] text-white"
-                : "text-[#6C737E] dark:text-slate-400"
+                ? "bg-[#111315] dark:bg-[#2554EB] text-white"
+                : "text-[#575F6B] dark:text-slate-400"
             }`}
           >
             {tab.label}
@@ -342,21 +346,22 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
       {subTab === "notes" ? (
         <div className="space-y-3">
           {/* Search Input */}
-          <div className="flex items-center gap-2 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2.5 chassis-shadow">
-            <Search className="h-4 w-4 shrink-0 text-[#6C737E]" />
+          <div className="flex min-h-[44px] items-center gap-2 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 chassis-shadow">
+            <Search className="h-4 w-4 shrink-0 text-[#575F6B] dark:text-slate-400" />
             <input
               type="search"
+              aria-label="Search vault notes, codes, expenses, and friends"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search gate codes, notes, expenses, friends..."
-              className="w-full bg-transparent text-[13px] outline-none placeholder:text-[#9AA1AC] dark:placeholder:text-slate-500"
+              className="min-h-[44px] w-full rounded-md bg-transparent text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1648F5] dark:focus-visible:ring-[#7FA2FF]"
             />
             {query && (
               <button
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setQuery("")}
-                className="text-[#6C737E] hover:text-[#111315]"
+                className="inline-flex min-h-[44px] min-w-[44px] -mr-2 items-center justify-center rounded-full text-[#575F6B] hover:text-[#111315] dark:text-slate-300"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -369,10 +374,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               <button
                 type="button"
                 onClick={() => setSelectedTag(null)}
-                className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                className={`min-h-[44px] shrink-0 rounded-full px-3.5 py-2 text-[11px] font-semibold transition ${
                   selectedTag === null
-                    ? "bg-[#111315] dark:bg-[#4D78FF] text-white"
-                    : "border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#6C737E] dark:text-slate-300"
+                    ? "bg-[#111315] dark:bg-[#2554EB] text-white"
+                    : "border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#575F6B] dark:text-slate-300"
                 }`}
               >
                 All ({snapshot.notes.length})
@@ -384,10 +389,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                   onClick={() =>
                     setSelectedTag((prev) => (prev === tag ? null : tag))
                   }
-                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                  className={`min-h-[44px] shrink-0 rounded-full px-3.5 py-2 text-[11px] font-semibold transition ${
                     selectedTag === tag
-                      ? "bg-[#1648F5] dark:bg-[#4D78FF] text-white"
-                      : "border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#6C737E] dark:text-slate-300"
+                      ? "bg-[#1648F5] dark:bg-[#2554EB] text-white"
+                      : "border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#575F6B] dark:text-slate-300"
                   }`}
                 >
                   #{tag}
@@ -405,13 +410,13 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               <p className="font-display text-[15px] font-bold">
                 Your offline memory vault is empty
               </p>
-              <p className="mt-1 text-[12px] text-[#6C737E] dark:text-slate-400">
+              <p className="mt-1 text-[12px] text-[#575F6B] dark:text-slate-400">
                 Save Wi-Fi passphrases, gate codes, or quick ideas with #tags.
               </p>
               <button
                 type="button"
                 onClick={() => prefillCapture("Gate code 4491 #home")}
-                className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#4D78FF] px-4 py-2 text-[12px] font-semibold text-white"
+                className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Save Gate Code Note
@@ -440,12 +445,12 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                         {note.tags.map((t) => (
                           <span
                             key={t}
-                            className="rounded-md bg-[#F4F5F6] dark:bg-[#0D0E11] px-2 py-0.5 text-[10px] font-semibold text-[#6C737E] dark:text-slate-300"
+                            className="rounded-md bg-[#F4F5F6] dark:bg-[#0D0E11] px-2 py-0.5 text-[10px] font-semibold text-[#575F6B] dark:text-slate-300"
                           >
                             #{t}
                           </span>
                         ))}
-                        <span className="font-mono-num text-[10px] text-[#6C737E]">
+                        <span className="font-mono-num text-[10px] text-[#575F6B] dark:text-slate-400">
                           {formatShortTimestamp(note.createdAt)}
                         </span>
                       </div>
@@ -454,7 +459,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                         <button
                           type="button"
                           onClick={() => void handleCopyNote(note.id, note.content)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#6C737E] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
                         >
                           {isCopied ? (
                             <>
@@ -472,10 +477,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                           type="button"
                           aria-label={note.pinned ? "Unpin note" : "Pin note"}
                           onClick={() => void togglePinNote(note.id)}
-                          className={`rounded-lg p-1.5 ${
+                          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg ${
                             note.pinned
                               ? "text-[#1648F5] dark:text-[#4D78FF]"
-                              : "text-[#6C737E]"
+                              : "text-[#575F6B] dark:text-slate-300"
                           }`}
                         >
                           <Pin className="h-3.5 w-3.5" />
@@ -484,7 +489,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                           type="button"
                           aria-label="Delete note"
                           onClick={() => void deleteEntry("note", note.id)}
-                          className="rounded-lg p-1.5 text-[#6C737E] hover:text-[#C81E1E]"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -502,7 +507,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               searchResults.ious.length > 0 ||
               searchResults.reminders.length > 0) && (
               <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                   Other Matches Across Ledger
                 </p>
                 <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08] text-[12px]">
@@ -550,7 +555,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                 <p className="text-[13px] font-medium">
                   Screen Shield (Blur Recents)
                 </p>
-                <p className="text-[11px] text-[#6C737E] dark:text-slate-400">
+                <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
                   Hides ledger in Android App Switcher
                 </p>
               </div>
@@ -571,7 +576,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       <p className="text-[13px] font-semibold text-[#15803D] dark:text-emerald-400">
                         PIN Vault Lock Active
                       </p>
-                      <p className="text-[11px] text-[#6C737E] dark:text-slate-400">
+                      <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
                         Salted PBKDF2-SHA256 verification enabled
                       </p>
                     </div>
@@ -579,14 +584,14 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       <button
                         type="button"
                         onClick={lockAppNow}
-                        className="rounded-lg border border-[#E4E6EB] dark:border-white/10 px-2.5 py-1.5 text-[11px] font-semibold"
+                        className="min-h-[44px] rounded-lg border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[11px] font-semibold"
                       >
                         Lock Now
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowDisablePinBox((v) => !v)}
-                        className="rounded-lg border border-[#C81E1E]/30 px-2.5 py-1.5 text-[11px] font-semibold text-[#C81E1E] dark:text-red-400"
+                        className="min-h-[44px] rounded-lg border border-[#C81E1E]/30 px-3 py-2 text-[11px] font-semibold text-[#C81E1E] dark:text-red-400"
                       >
                         Disable
                       </button>
@@ -601,12 +606,13 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       <div className="flex gap-2">
                         <input
                           type="password"
+                          aria-label="Current PIN to disable lock"
                           inputMode="numeric"
                           maxLength={8}
                           value={disablePinDraft}
                           onChange={(e) => setDisablePinDraft(e.target.value)}
                           placeholder="Current PIN"
-                          className="font-mono-num flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2.5 py-1.5 text-[12px] outline-none"
+                          className="font-mono-num min-h-[44px] flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
                         />
                         <button
                           type="button"
@@ -617,7 +623,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                               setShowDisablePinBox(false);
                             }
                           }}
-                          className="rounded-lg bg-[#C81E1E] px-3 py-1.5 text-[11px] font-semibold text-white"
+                          className="min-h-[44px] rounded-lg bg-[#C81E1E] px-3.5 py-2 text-[11px] font-semibold text-white"
                         >
                           Confirm Disable
                         </button>
@@ -661,10 +667,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                           onClick={() =>
                             void updateSettings({ autoLockGraceSeconds: opt.sec })
                           }
-                          className={`rounded-md px-2 py-1 text-[10px] font-semibold transition ${
+                          className={`min-h-[44px] rounded-md px-3 py-2 text-[11px] font-semibold transition ${
                             (snapshot.settings.autoLockGraceSeconds ?? 0) === opt.sec
                               ? "bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-xs"
-                              : "text-[#6C737E] dark:text-slate-400"
+                              : "text-[#575F6B] dark:text-slate-400"
                           }`}
                         >
                           {opt.label}
@@ -681,28 +687,29 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                   <div className="flex gap-2">
                     <input
                       type="password"
+                      aria-label="Set 4 to 8 digit Vault PIN"
                       inputMode="numeric"
                       maxLength={8}
                       value={pinDraft}
                       onChange={(e) => setPinDraft(e.target.value)}
                       placeholder="4–8 digits"
-                      className="font-mono-num flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] outline-none"
+                      className="font-mono-num min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
                     />
                     <button
                       type="button"
                       onClick={() => void handleEnablePin()}
-                      className="rounded-xl bg-[#111315] dark:bg-[#4D78FF] px-4 py-2 text-[12px] font-semibold text-white"
+                      className="min-h-[44px] rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2 text-[12px] font-semibold text-white"
                     >
                       Enable Lock
                     </button>
                   </div>
                   {biometricAvailable ? (
-                    <label className="flex items-center gap-2 text-[11px] text-[#6C737E] dark:text-slate-400">
+                    <label className="flex min-h-[44px] items-center gap-2 text-[11px] text-[#575F6B] dark:text-slate-400">
                       <input
                         type="checkbox"
                         checked={pinBioOpt}
                         onChange={(e) => setPinBioOpt(e.target.checked)}
-                        className="accent-[#1648F5]"
+                        className="h-5 w-5 accent-[#1648F5]"
                       />
                       Also allow {biometryCapability.label} unlock
                     </label>
@@ -728,11 +735,11 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                 {syncStatus.email ? (
                   <Cloud className="h-4 w-4 text-[#15803D] dark:text-emerald-400" />
                 ) : (
-                  <CloudOff className="h-4 w-4 text-[#6C737E]" />
+                  <CloudOff className="h-4 w-4 text-[#575F6B] dark:text-slate-400" />
                 )}
                 <h2 className="text-[13px] font-bold">Optional Google Cloud Sync</h2>
               </div>
-              <span className="rounded-full bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-0.5 text-[10px] font-semibold text-[#6C737E] dark:text-slate-300">
+              <span className="rounded-full bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-0.5 text-[10px] font-semibold text-[#575F6B] dark:text-slate-300">
                 {syncStatus.email ? syncStatus.email : syncStatus.configured ? "Ready" : "Local-Only"}
               </span>
             </div>
@@ -741,10 +748,11 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               <div className="flex gap-2">
                 <input
                   type="password"
+                  aria-label="E2EE sync passphrase"
                   value={syncPassDraft}
                   onChange={(e) => setSyncPassDraft(e.target.value)}
                   placeholder="E2EE Sync Passphrase (min 8 chars)"
-                  className="flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] outline-none"
+                  className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
                 />
                 <button
                   type="button"
@@ -753,7 +761,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       cloudSyncPassphrase: syncPassDraft.trim(),
                     })
                   }
-                  className="rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[11px] font-semibold"
+                  className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3.5 py-2 text-[11px] font-semibold"
                 >
                   Save Key
                 </button>
@@ -764,7 +772,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               <button
                 type="button"
                 onClick={() => void handleSyncAction()}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#4D78FF] px-3.5 py-2 text-[12px] font-semibold text-white"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[12px] font-semibold text-white"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 {syncStatus.email ? "Sync E2EE Now" : "Sign in with Google"}
@@ -773,7 +781,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                 <button
                   type="button"
                   onClick={() => void signOutCloud()}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[12px] font-semibold text-[#6C737E] dark:text-slate-300"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3.5 py-2 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Sign Out
@@ -783,7 +791,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
 
             {syncStatus.email && (
               <div className="flex items-center justify-between pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
-                <span className="text-[11px] text-[#6C737E] dark:text-slate-400">
+                <span className="text-[11px] text-[#575F6B] dark:text-slate-400">
                   Play / App Store Account Removal
                 </span>
                 {confirmDeleteAccount ? (
@@ -794,7 +802,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       const res = await deleteCloudAccount();
                       setSyncMessage(res.message);
                     }}
-                    className="text-[11px] font-bold text-[#C81E1E] dark:text-red-400"
+                    className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-bold text-[#C81E1E] dark:text-red-400"
                   >
                     Confirm Delete Cloud Account
                   </button>
@@ -802,7 +810,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteAccount(true)}
-                    className="text-[11px] font-semibold text-[#C81E1E] dark:text-red-400"
+                    className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-semibold text-[#C81E1E] dark:text-red-400"
                   >
                     Delete Cloud Account
                   </button>
@@ -811,7 +819,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
             )}
 
             {syncMessage && (
-              <p className="text-[11px] text-[#6C737E] dark:text-slate-300">
+              <p className="text-[11px] text-[#575F6B] dark:text-slate-300">
                 {syncMessage}
               </p>
             )}
@@ -827,10 +835,10 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                   key={pref}
                   type="button"
                   onClick={() => setThemePreference(pref)}
-                  className={`rounded-lg py-1.5 text-[11px] font-semibold capitalize transition ${
+                  className={`min-h-[44px] rounded-lg py-2 text-[11px] font-semibold capitalize transition ${
                     themePreference === pref
                       ? "bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-xs"
-                      : "text-[#6C737E] dark:text-slate-400"
+                      : "text-[#575F6B] dark:text-slate-400"
                   }`}
                 >
                   {pref}
@@ -875,7 +883,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
 
             <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
               <label className="space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                   Currency
                 </span>
                 <select
@@ -886,7 +894,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       currency: e.target.value as SupportedCurrency,
                     })
                   }
-                  className="w-full rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-1.5 text-[12px] font-medium outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2 text-[12px] font-medium"
                 >
                   {(Object.keys(CURRENCY_META) as SupportedCurrency[]).map((code) => (
                     <option key={code} value={code}>
@@ -897,7 +905,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               </label>
 
               <label className="space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                   Voice Language
                 </span>
                 <select
@@ -908,7 +916,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                       speechLocale: e.target.value as SupportedSpeechLocale,
                     })
                   }
-                  className="w-full rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-1.5 text-[12px] font-medium outline-none"
+                  className="min-h-[44px] w-full rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2 text-[12px] font-medium"
                 >
                   {SPEECH_LOCALE_OPTIONS.map((loc) => (
                     <option key={loc.code} value={loc.code}>
@@ -929,17 +937,18 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
             <div className="flex gap-2">
               <input
                 type="password"
+                aria-label="Gemini API key"
                 value={geminiDraft}
                 onChange={(e) => setGeminiDraft(e.target.value)}
                 placeholder="AIza... (kept only in IndexedDB)"
-                className="flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] outline-none"
+                className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
               />
               <button
                 type="button"
                 onClick={() =>
                   void updateSettings({ geminiApiKey: geminiDraft.trim() })
                 }
-                className="rounded-xl bg-[#111315] dark:bg-[#4D78FF] px-3.5 py-2 text-[12px] font-semibold text-white"
+                className="min-h-[44px] rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2 text-[12px] font-semibold text-white"
               >
                 Save
               </button>
@@ -954,10 +963,11 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
 
             <input
               type="password"
+              aria-label="Vault passphrase for AES-256 export"
               value={backupPassphrase}
               onChange={(e) => setBackupPassphrase(e.target.value)}
               placeholder="Vault passphrase for AES-256 export"
-              className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
             />
 
             <div className="grid grid-cols-2 gap-2">
@@ -971,7 +981,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                   }
                   void exportEncryptedBackup(backupPassphrase.trim());
                 }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#4D78FF] py-2 text-[11px] font-semibold text-white"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[11px] font-semibold text-white"
               >
                 <Download className="h-3.5 w-3.5" />
                 AES .nisvault
@@ -986,7 +996,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                     void exportBackup();
                   }
                 }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2 text-[11px] font-semibold"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2.5 text-[11px] font-semibold"
               >
                 <Download className="h-3.5 w-3.5" />
                 Plain JSON
@@ -1001,12 +1011,13 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                 <div className="flex gap-2">
                   <input
                     type="password"
+                    aria-label="Current PIN for unencrypted export"
                     inputMode="numeric"
                     maxLength={8}
                     value={plainExportPin}
                     onChange={(e) => setPlainExportPin(e.target.value)}
                     placeholder="Current PIN"
-                    className="font-mono-num flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2.5 py-1.5 text-[12px] outline-none"
+                    className="font-mono-num min-h-[44px] flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
                   />
                   <button
                     type="button"
@@ -1017,7 +1028,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                         setShowPlainExportPinBox(false);
                       }
                     }}
-                    className="rounded-lg bg-[#111315] dark:bg-[#4D78FF] px-3 py-1.5 text-[11px] font-semibold text-white"
+                    className="min-h-[44px] rounded-lg bg-[#111315] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white"
                   >
                     Verify &amp; Export
                   </button>
@@ -1028,6 +1039,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
             <input
               ref={fileInputRef}
               type="file"
+              aria-label="Import .nisvault or .json backup file"
               accept=".json,.nisvault,application/json"
               onChange={(e) => void handleImportFile(e)}
               className="hidden"
@@ -1036,7 +1048,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#C8CDD5] dark:border-white/20 py-2.5 text-[12px] font-semibold text-[#6C737E] dark:text-slate-300"
+              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#757C87] dark:border-white/25 py-2.5 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300"
             >
               <Upload className="h-3.5 w-3.5" />
               Import .nisvault / .json Backup
@@ -1050,15 +1062,16 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                 <div className="flex gap-2">
                   <input
                     type="password"
+                    aria-label="Backup decryption passphrase"
                     value={importPassphrase}
                     onChange={(e) => setImportPassphrase(e.target.value)}
                     placeholder="Passphrase"
-                    className="flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-2.5 py-1.5 text-[12px] outline-none"
+                    className="min-h-[44px] flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
                   />
                   <button
                     type="button"
                     onClick={() => void handleDecryptAndImport()}
-                    className="rounded-lg bg-[#1648F5] dark:bg-[#4D78FF] px-3 py-1.5 text-[11px] font-semibold text-white"
+                    className="min-h-[44px] rounded-lg bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white"
                   >
                     Unlock
                   </button>

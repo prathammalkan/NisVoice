@@ -38,20 +38,20 @@ function kindBadge(kind: ReminderEntry["kind"]) {
   if (kind === "warranty_expiry") {
     return {
       label: "Warranty",
-      classes: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+      classes: "bg-sky-500/15 text-sky-800 dark:text-sky-300",
       icon: Sparkles,
     };
   }
   if (kind === "bill_due") {
     return {
       label: "Bill Due",
-      classes: "bg-[#C81E1E]/12 text-[#C81E1E] dark:text-red-400",
+      classes: "bg-[#C81E1E]/12 text-[#A91818] dark:text-red-400",
       icon: Receipt,
     };
   }
   return {
     label: "Task",
-    classes: "bg-[#1648F5]/12 text-[#1648F5] dark:text-[#4D78FF]",
+    classes: "bg-[#1648F5]/12 text-[#1648F5] dark:bg-[#4D78FF]/15 dark:text-[#7FA2FF]",
     icon: AlarmClock,
   };
 }
@@ -131,13 +131,17 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
             type="button"
             aria-label={`Toggle ${rem.title}`}
             onClick={() => void toggleReminder(rem.id)}
-            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
-              rem.completed
-                ? "border-[#15803D] bg-[#15803D] text-white"
-                : "border-[#9AA1AC] dark:border-white/30 hover:border-[#1648F5]"
-            }`}
+            className="-m-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
           >
-            {rem.completed && <Check className="h-3.5 w-3.5" />}
+            <span
+              className={`flex h-5 w-5 items-center justify-center rounded-md border transition ${
+                rem.completed
+                  ? "border-[#15803D] bg-[#15803D] text-white"
+                  : "border-[#757C87] dark:border-white/40 hover:border-[#1648F5]"
+              }`}
+            >
+              {rem.completed && <Check className="h-3.5 w-3.5" />}
+            </span>
           </button>
 
           <div className="min-w-0 flex-1">
@@ -152,7 +156,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
                 className={`font-mono-num text-[11px] font-medium ${
                   due.isOverdue && !rem.completed
                     ? "text-[#C81E1E] dark:text-red-400"
-                    : "text-[#6C737E] dark:text-slate-400"
+                    : "text-[#575F6B] dark:text-slate-400"
                 }`}
               >
                 {due.label}
@@ -162,7 +166,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
             <p
               className={`mt-1 text-[13px] font-semibold leading-snug ${
                 rem.completed
-                  ? "line-through text-[#6C737E]"
+                  ? "line-through text-[#575F6B] dark:text-slate-400"
                   : "text-[#111315] dark:text-[#F3F4F6]"
               }`}
             >
@@ -170,7 +174,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
             </p>
 
             {rem.alertOffsetsHours.length > 0 && !rem.completed && (
-              <p className="font-mono-num mt-0.5 text-[10px] text-[#6C737E] dark:text-slate-500">
+              <p className="font-mono-num mt-0.5 text-[10px] text-[#575F6B] dark:text-slate-400">
                 Pre-alerts: {rem.alertOffsetsHours.map((h) => (h === 0 ? "Due" : `${h}h`)).join(" · ")}
               </p>
             )}
@@ -182,7 +186,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
             type="button"
             aria-label={`Edit ${rem.title}`}
             onClick={() => onEditReminder(rem)}
-            className="rounded-lg p-1.5 text-[#6C737E] hover:bg-black/5 dark:hover:bg-white/5"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
           >
             <Edit3 className="h-3.5 w-3.5" />
           </button>
@@ -190,7 +194,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
             type="button"
             aria-label={`Delete ${rem.title}`}
             onClick={() => void deleteEntry("reminder", rem.id)}
-            className="rounded-lg p-1.5 text-[#6C737E] hover:text-[#C81E1E]"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -207,7 +211,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
           <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
             Radar
           </h1>
-          <p className="text-[12px] text-[#6C737E] dark:text-slate-400">
+          <p className="text-[12px] text-[#575F6B] dark:text-slate-400">
             Free-trial exits, warranties &amp; due bills
           </p>
         </div>
@@ -215,7 +219,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
         <button
           type="button"
           onClick={() => prefillCapture("Cancel Netflix 7 day trial Sunday 6pm")}
-          className="inline-flex items-center gap-1 rounded-full bg-[#1648F5] dark:bg-[#4D78FF] px-3.5 py-2 text-[12px] font-semibold text-white active:scale-95"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
         >
           <Plus className="h-3.5 w-3.5" />
           Trial Guard
@@ -234,10 +238,10 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
             key={tab.id}
             type="button"
             onClick={() => setViewMode(tab.id)}
-            className={`rounded-lg py-2 text-[12px] font-semibold ${
+            className={`min-h-[44px] rounded-lg py-2 text-[12px] font-semibold ${
               viewMode === tab.id
-                ? "bg-[#111315] dark:bg-[#4D78FF] text-white"
-                : "text-[#6C737E] dark:text-slate-400"
+                ? "bg-[#111315] dark:bg-[#2554EB] text-white"
+                : "text-[#575F6B] dark:text-slate-400"
             }`}
           >
             {tab.label}
@@ -287,7 +291,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
 
             <div className="grid flex-1 grid-cols-3 divide-x divide-[#E4E6EB] dark:divide-white/[0.08]">
               <div className="pr-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                   Overdue
                 </p>
                 <p className="font-mono-num mt-0.5 text-[17px] font-bold text-[#C81E1E] dark:text-red-400">
@@ -295,7 +299,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
                 </p>
               </div>
               <div className="px-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                   Today
                 </p>
                 <p className="font-mono-num mt-0.5 text-[17px] font-bold text-amber-700 dark:text-amber-300">
@@ -303,7 +307,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
                 </p>
               </div>
               <div className="pl-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
                   Trials
                 </p>
                 <p className="font-mono-num mt-0.5 text-[17px] font-bold text-[#1648F5] dark:text-[#4D78FF]">
@@ -322,13 +326,13 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
               <h2 className="font-display text-[17px] font-bold">
                 All clear — 0 pending alerts
               </h2>
-              <p className="mt-1 text-[12px] text-[#6C737E] dark:text-slate-400">
+              <p className="mt-1 text-[12px] text-[#575F6B] dark:text-slate-400">
                 Automatic 48h &amp; 12h pre-alerts guard your bank balance before any trial auto-renews.
               </p>
               <button
                 type="button"
                 onClick={() => prefillCapture("Cancel Spotify 30 day free trial")}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#4D78FF] px-4 py-2.5 text-[12px] font-semibold text-white"
+                className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Track a Free Trial
@@ -348,12 +352,12 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
                           className={`text-[11px] font-semibold uppercase tracking-wider ${
                             sec.urgent
                               ? "text-[#C81E1E] dark:text-red-400"
-                              : "text-[#6C737E] dark:text-slate-400"
+                              : "text-[#575F6B] dark:text-slate-400"
                           }`}
                         >
                           {sec.title}
                         </span>
-                        <span className="font-mono-num text-[11px] font-semibold text-[#6C737E]">
+                        <span className="font-mono-num text-[11px] font-semibold text-[#575F6B] dark:text-slate-400">
                           {sec.items.length}
                         </span>
                       </div>
@@ -372,15 +376,15 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
               <button
                 type="button"
                 onClick={() => setShowCompleted((v) => !v)}
-                className="flex w-full items-center justify-between px-4 py-3 text-left"
+                className="flex min-h-[44px] w-full items-center justify-between px-4 py-3 text-left"
               >
-                <span className="text-[12px] font-semibold text-[#6C737E] dark:text-slate-300">
+                <span className="text-[12px] font-semibold text-[#575F6B] dark:text-slate-300">
                   Completed ({buckets.completed.length})
                 </span>
                 {showCompleted ? (
-                  <ChevronDown className="h-4 w-4 text-[#6C737E]" />
+                  <ChevronDown className="h-4 w-4 text-[#575F6B] dark:text-slate-300" />
                 ) : (
-                  <ChevronRight className="h-4 w-4 text-[#6C737E]" />
+                  <ChevronRight className="h-4 w-4 text-[#575F6B] dark:text-slate-300" />
                 )}
               </button>
               {showCompleted && (

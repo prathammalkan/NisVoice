@@ -367,7 +367,7 @@ function EditEntrySheetInner({
             <h2 className="font-display text-[17px] font-bold tracking-[-0.01em]">
               {isDraftMode ? "Edit Draft Entry" : "Edit Entry"}
             </h2>
-            <p className="text-[11px] text-[#6C737E] dark:text-slate-400">
+            <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
               Updates stay saved privately on your device
             </p>
           </div>
@@ -375,7 +375,7 @@ function EditEntrySheetInner({
             type="button"
             onClick={onClose}
             aria-label="Close editor"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#6C737E] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
           >
             <X className="h-4 w-4" />
           </button>
@@ -398,10 +398,10 @@ function EditEntrySheetInner({
                   type="button"
                   disabled={disabled}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-lg py-1.5 text-[12px] font-semibold transition ${
+                  className={`min-h-[44px] rounded-lg py-2 text-[12px] font-semibold transition ${
                     activeTab === tab.id
                       ? "bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-xs"
-                      : "text-[#6C737E] dark:text-slate-500 disabled:opacity-40"
+                      : "text-[#575F6B] dark:text-slate-400 disabled:opacity-40"
                   }`}
                 >
                   {tab.label}
@@ -413,40 +413,43 @@ function EditEntrySheetInner({
           {activeTab === "spend" && (
             <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                <label htmlFor="nv-edit-spend-title" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                   Title
                 </label>
                 <input
+                  id="nv-edit-spend-title"
                   type="text"
                   value={spendTitle}
                   onChange={(e) => setSpendTitle(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] outline-none focus:border-[#1648F5] dark:focus:border-[#4D78FF]"
+                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   placeholder="Coffee, Fuel, Groceries..."
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                  <label htmlFor="nv-edit-spend-amount" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                     Amount ({curSymbol})
                   </label>
                   <input
+                    id="nv-edit-spend-amount"
                     type="number"
                     min="0.01"
                     step="any"
                     value={spendAmount}
                     onChange={(e) => setSpendAmount(e.target.value)}
-                    className="font-mono-num w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] outline-none focus:border-[#1648F5] dark:focus:border-[#4D78FF]"
+                    className="font-mono-num min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                  <label htmlFor="nv-edit-spend-type" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                     Type
                   </label>
                   <select
+                    id="nv-edit-spend-type"
                     value={spendDirection}
                     onChange={(e) => setSpendDirection(e.target.value as SpendDirection)}
-                    className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] outline-none focus:border-[#1648F5]"
+                    className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   >
                     <option value="expense">Expense</option>
                     <option value="income">Income / Refund</option>
@@ -456,13 +459,14 @@ function EditEntrySheetInner({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                  <label htmlFor="nv-edit-spend-cat" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                     Category
                   </label>
                   <select
+                    id="nv-edit-spend-cat"
                     value={spendCategory}
                     onChange={(e) => setSpendCategory(e.target.value as SpendCategory)}
-                    className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] outline-none focus:border-[#1648F5]"
+                    className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   >
                     {SPEND_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -472,13 +476,14 @@ function EditEntrySheetInner({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                  <label htmlFor="nv-edit-spend-mode" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                     Payment Mode
                   </label>
                   <select
+                    id="nv-edit-spend-mode"
                     value={spendMode}
                     onChange={(e) => setSpendMode(e.target.value as PaymentMode)}
-                    className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] outline-none focus:border-[#1648F5]"
+                    className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   >
                     <option value="upi">UPI</option>
                     <option value="card">Card</option>
@@ -490,14 +495,15 @@ function EditEntrySheetInner({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                <label htmlFor="nv-edit-spend-date" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                   Date
                 </label>
                 <input
+                  id="nv-edit-spend-date"
                   type="date"
                   value={spendDate}
                   onChange={(e) => setSpendDate(e.target.value)}
-                  className="font-mono-num w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[13px] outline-none focus:border-[#1648F5]"
+                  className="font-mono-num min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                 />
               </div>
             </div>
@@ -506,40 +512,43 @@ function EditEntrySheetInner({
           {activeTab === "iou" && (
             <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                <label htmlFor="nv-edit-iou-person" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                   Person
                 </label>
                 <input
+                  id="nv-edit-iou-person"
                   type="text"
                   value={iouPerson}
                   onChange={(e) => setIouPerson(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] outline-none focus:border-[#1648F5]"
+                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   placeholder="Aman"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                  <label htmlFor="nv-edit-iou-amount" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                     Amount ({curSymbol})
                   </label>
                   <input
+                    id="nv-edit-iou-amount"
                     type="number"
                     min="0.01"
                     step="any"
                     value={iouAmount}
                     onChange={(e) => setIouAmount(e.target.value)}
-                    className="font-mono-num w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] outline-none focus:border-[#1648F5]"
+                    className="font-mono-num min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                  <label htmlFor="nv-edit-iou-dir" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                     Direction
                   </label>
                   <select
+                    id="nv-edit-iou-dir"
                     value={iouDirection}
                     onChange={(e) => setIouDirection(e.target.value as IouDirection)}
-                    className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] outline-none focus:border-[#1648F5]"
+                    className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   >
                     <option value="owed_to_me">They owe me</option>
                     <option value="i_owe">I owe them</option>
@@ -548,14 +557,15 @@ function EditEntrySheetInner({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                <label htmlFor="nv-edit-iou-note" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                   Note
                 </label>
                 <input
+                  id="nv-edit-iou-note"
                   type="text"
                   value={iouNote}
                   onChange={(e) => setIouNote(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] outline-none focus:border-[#1648F5]"
+                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   placeholder="Dinner split, cab share..."
                 />
               </div>
@@ -565,27 +575,29 @@ function EditEntrySheetInner({
           {activeTab === "reminder" && (
             <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                <label htmlFor="nv-edit-rem-title" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                   Alert Title
                 </label>
                 <input
+                  id="nv-edit-rem-title"
                   type="text"
                   value={remTitle}
                   onChange={(e) => setRemTitle(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] outline-none focus:border-[#1648F5]"
+                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   placeholder="Cancel Netflix Trial"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                  <label htmlFor="nv-edit-rem-kind" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                     Alert Kind
                   </label>
                   <select
+                    id="nv-edit-rem-kind"
                     value={remKind}
                     onChange={(e) => setRemKind(e.target.value as ReminderKind)}
-                    className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] outline-none focus:border-[#1648F5]"
+                    className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   >
                     <option value="trial_exit">Trial Guard</option>
                     <option value="bill_due">Bill / EMI Due</option>
@@ -594,25 +606,26 @@ function EditEntrySheetInner({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400 mb-1">
+                  <label htmlFor="nv-edit-rem-due" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
                     Due Date & Time
                   </label>
                   <input
+                    id="nv-edit-rem-due"
                     type="datetime-local"
                     value={remDueAt}
                     onChange={(e) => setRemDueAt(e.target.value)}
-                    className="font-mono-num w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2.5 text-[12px] outline-none focus:border-[#1648F5]"
+                    className="font-mono-num min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2.5 text-[12px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
                   />
                 </div>
               </div>
 
               {target.mode === "saved-reminder" && (
-                <label className="flex items-center gap-2.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[13px] font-medium cursor-pointer">
+                <label className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[13px] font-medium cursor-pointer">
                   <input
                     type="checkbox"
                     checked={remCompleted}
                     onChange={(e) => setRemCompleted(e.target.checked)}
-                    className="h-4 w-4 accent-[#1648F5]"
+                    className="h-5 w-5 accent-[#1648F5]"
                   />
                   Mark alert completed
                 </label>
@@ -632,14 +645,14 @@ function EditEntrySheetInner({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-3 text-[13px] font-semibold text-[#6C737E] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+              className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-3 text-[13px] font-semibold text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#4D78FF] py-3 text-[13px] font-semibold text-white active:scale-[0.98] disabled:opacity-50"
+              className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] py-3 text-[13px] font-semibold text-white active:scale-[0.98] disabled:opacity-50"
             >
               <Check className="h-4 w-4" />
               {saving ? "Saving..." : "Save Changes"}

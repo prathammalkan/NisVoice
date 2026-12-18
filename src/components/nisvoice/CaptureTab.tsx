@@ -85,7 +85,7 @@ function draftBadgeMeta(
     return {
       label: "SPEND",
       badgeClass:
-        "bg-[#15803D]/12 text-[#15803D] dark:bg-emerald-500/15 dark:text-emerald-300",
+        "bg-[#15803D]/12 text-[#116932] dark:bg-emerald-500/15 dark:text-emerald-300",
       title: draft.title,
       detail: `${draft.direction === "income" ? "+" : ""}${formatMoney(draft.amount, draft.currency ?? currency)} · ${draft.category} · ${draft.paymentMode.toUpperCase()}`,
     };
@@ -347,8 +347,8 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
             NisVoice
           </h1>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D]/10 dark:bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D] dark:text-emerald-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#15803D] dark:bg-emerald-400" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D]/10 dark:bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#116932] dark:text-emerald-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#116932] dark:bg-emerald-400" />
             On-Device
           </span>
         </div>
@@ -358,7 +358,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
             type="button"
             onClick={lockAppNow}
             aria-label="Lock NisVoice"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-1.5 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
           >
             <Lock className="h-3 w-3 text-[#1648F5] dark:text-[#4D78FF]" />
             Lock
@@ -367,7 +367,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           <button
             type="button"
             onClick={() => setActiveTab("vault")}
-            className="inline-flex items-center gap-1 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-1.5 text-[11px] font-semibold text-[#6C737E] dark:text-slate-300"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
           >
             <Lock className="h-3 w-3" />
             Set PIN
@@ -382,7 +382,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           onClick={() => setActiveTab("money")}
           className="px-3 py-3 text-left transition hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
         >
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
             Today
           </p>
           <p className="font-mono-num mt-0.5 text-[15px] font-bold text-[#111315] dark:text-[#F3F4F6]">
@@ -395,7 +395,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           onClick={() => setActiveTab("money")}
           className="px-3 py-3 text-left transition hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
         >
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
             Splits
           </p>
           <p className="font-mono-num mt-0.5 text-[15px] font-bold text-[#1648F5] dark:text-[#4D78FF]">
@@ -408,7 +408,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           onClick={() => setActiveTab("today")}
           className="px-3 py-3 text-left transition hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
         >
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
             Radar
           </p>
           <p className="font-mono-num mt-0.5 text-[15px] font-bold text-amber-700 dark:text-amber-300">
@@ -424,19 +424,19 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           className="flex items-center justify-between gap-2 rounded-2xl bg-[#111315] dark:bg-[#19233D] border border-[#1648F5]/30 px-4 py-3 text-white shadow-sm"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1648F5] dark:bg-[#4D78FF] text-white">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1648F5] dark:bg-[#2554EB] text-white">
               <Check className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0">
               <p className="text-[12px] font-bold">Drop #{celebration.dropNumber} filed</p>
-              <p className="truncate text-[11px] text-white/75">{celebration.headline}</p>
+              <p className="truncate text-[11px] text-white/80">{celebration.headline}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setCelebration(null)}
             aria-label="Close celebration"
-            className="text-white/60 hover:text-white"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-white/80 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -452,13 +452,13 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           <h2 className="font-display mt-1 text-[17px] font-bold tracking-[-0.01em]">
             One messy line. Four calm workspaces.
           </h2>
-          <p className="mt-1 text-[12px] leading-relaxed text-[#6C737E] dark:text-slate-400">
+          <p className="mt-1 text-[12px] leading-relaxed text-[#575F6B] dark:text-slate-400">
             Speak or type expenses, split IOUs, free-trial exits, and private vault codes in one drop. Everything stays privately on your device.
           </p>
           <button
             type="button"
             onClick={() => void loadSampleDay()}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#4D78FF] px-4 py-2 text-[12px] font-semibold text-white active:scale-95"
+            className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Experience Demo Day
@@ -470,7 +470,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
       <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow space-y-3">
         {isListening && (
           <div className="flex items-center justify-between rounded-xl bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 px-3 py-2">
-            <span className="text-[12px] font-semibold text-[#1648F5] dark:text-[#4D78FF]">
+            <span className="text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]">
               Listening... speak naturally
             </span>
             <span className="flex items-end gap-1 h-4" aria-hidden="true">
@@ -487,6 +487,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
 
         <textarea
           ref={textareaRef}
+          aria-label="Capture note or transaction"
           rows={3}
           maxLength={3000}
           value={composerText}
@@ -501,7 +502,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
             }
           }}
           placeholder="Paid 240 petrol via UPI, Aman owes me 800 dinner, Netflix trial ends Sunday 6pm, gate code 4491 #home"
-          className="w-full resize-none bg-transparent text-[14px] leading-relaxed text-[#111315] dark:text-[#F3F4F6] placeholder:text-[#9AA1AC] dark:placeholder:text-slate-500 outline-none"
+          className="w-full resize-none rounded-lg bg-transparent text-[14px] leading-relaxed text-[#111315] dark:text-[#F3F4F6] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1648F5] dark:focus-visible:ring-[#7FA2FF]"
         />
 
         {voiceError && (
@@ -526,7 +527,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
             <button
               type="button"
               onClick={() => void handleToggleMic()}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-semibold transition active:scale-95 ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-[12px] font-semibold transition active:scale-95 ${
                 isListening
                   ? "bg-[#C81E1E] text-white"
                   : "border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6]"
@@ -550,7 +551,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
               type="button"
               disabled={!composerText.trim() || aiLoading}
               onClick={() => void handleAiSplit()}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2 text-[12px] font-semibold text-[#6C737E] dark:text-slate-300 disabled:opacity-40 active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300 disabled:opacity-40 active:scale-95"
             >
               <Sparkles className="h-3.5 w-3.5 text-[#1648F5] dark:text-[#4D78FF]" />
               {aiLoading ? "Splitting..." : "AI Split"}
@@ -562,7 +563,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
             data-testid="save-drop-btn"
             disabled={isSaving || !composerText.trim() || activeDrafts.length === 0}
             onClick={() => void handleSave()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#4D78FF] px-4 py-2 text-[12px] font-semibold text-white shadow-xs active:scale-95 disabled:opacity-40 transition"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white shadow-xs active:scale-95 disabled:opacity-40 transition"
           >
             <Check className="h-3.5 w-3.5" />
             {isSaving ? "Saving..." : `Save (${activeDrafts.length})`}
@@ -577,7 +578,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] chassis-shadow overflow-hidden"
         >
           <div className="flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/[0.08] px-4 py-2.5 bg-[#F4F5F6]/50 dark:bg-[#0D0E11]/40">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
               Live Auto-Split Preview
             </span>
             <span className="font-mono-num text-[11px] font-semibold text-[#1648F5] dark:text-[#4D78FF]">
@@ -612,7 +613,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
                         {meta.title}
                       </p>
                     </div>
-                    <p className="font-mono-num mt-0.5 truncate text-[11px] text-[#6C737E] dark:text-slate-400">
+                    <p className="font-mono-num mt-0.5 truncate text-[11px] text-[#575F6B] dark:text-slate-400">
                       {meta.detail}
                     </p>
                   </div>
@@ -633,7 +634,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
                             }));
                           })
                         }
-                        className="rounded-lg p-1.5 text-[#6C737E] hover:bg-black/5 dark:hover:bg-white/5"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -642,7 +643,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
                     <button
                       type="button"
                       onClick={() => toggleExcludeDraft(idx)}
-                      className="rounded-lg border border-[#E4E6EB] dark:border-white/10 px-2 py-1 text-[10px] font-semibold text-[#6C737E] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
                     >
                       {skipped ? "Restore" : "Skip"}
                     </button>
@@ -656,7 +657,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
 
       {/* 2x2 Quick Starters Grid */}
       <section className="space-y-2">
-        <p className="px-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+        <p className="px-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
           Quick Starters
         </p>
         <div className="grid grid-cols-2 gap-2">
@@ -675,7 +676,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
                 <p className="text-[12px] font-bold text-[#111315] dark:text-[#F3F4F6]">
                   {q.title}
                 </p>
-                <p className="truncate text-[10px] text-[#6C737E] dark:text-slate-400">
+                <p className="truncate text-[10px] text-[#575F6B] dark:text-slate-400">
                   {q.sub}
                 </p>
               </div>
@@ -690,7 +691,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
               key={i}
               type="button"
               onClick={() => setComposerText(sample)}
-              className="shrink-0 max-w-[260px] truncate rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-1.5 text-[11px] font-medium text-[#6C737E] dark:text-slate-300 hover:border-[#1648F5]"
+              className="shrink-0 max-w-[260px] min-h-[44px] truncate rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2.5 text-[11px] font-medium text-[#575F6B] dark:text-slate-300 hover:border-[#1648F5]"
             >
               {sample}
             </button>
@@ -701,7 +702,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
       {/* Recent Drops Feed */}
       {snapshot.drops.length > 0 && (
         <section className="space-y-2">
-          <p className="px-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#6C737E] dark:text-slate-400">
+          <p className="px-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
             Recent Drops ({snapshot.drops.length})
           </p>
           <div className="space-y-2">
@@ -714,10 +715,10 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono-num rounded-md bg-[#F4F5F6] dark:bg-[#0D0E11] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#6C737E] dark:text-slate-400">
+                    <span className="font-mono-num rounded-md bg-[#F4F5F6] dark:bg-[#0D0E11] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#575F6B] dark:text-slate-400">
                       {drop.source}
                     </span>
-                    <span className="font-mono-num text-[11px] text-[#6C737E] dark:text-slate-400">
+                    <span className="font-mono-num text-[11px] text-[#575F6B] dark:text-slate-400">
                       {formatShortTimestamp(drop.createdAt)}
                     </span>
                   </div>
@@ -726,13 +727,13 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
                     <button
                       type="button"
                       onClick={() => void undoDrop(drop.id)}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#6C737E] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Undo
                     </button>
                   ) : (
-                    <span className="text-[10px] font-semibold uppercase text-[#6C737E]">
+                    <span className="text-[10px] font-semibold uppercase text-[#575F6B] dark:text-slate-400">
                       Undone
                     </span>
                   )}
@@ -744,12 +745,12 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
 
                 <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
                   {drop.spendIds.length > 0 && (
-                    <span className="rounded-full bg-[#15803D]/10 text-[#15803D] dark:text-emerald-400 px-2 py-0.5">
+                    <span className="rounded-full bg-[#15803D]/10 text-[#116932] dark:bg-emerald-500/15 dark:text-emerald-300 px-2 py-0.5">
                       {drop.spendIds.length} spend
                     </span>
                   )}
                   {drop.iouIds.length > 0 && (
-                    <span className="rounded-full bg-[#1648F5]/10 text-[#1648F5] dark:text-[#4D78FF] px-2 py-0.5">
+                    <span className="rounded-full bg-[#1648F5]/10 text-[#1648F5] dark:bg-[#4D78FF]/15 dark:text-[#7FA2FF] px-2 py-0.5">
                       {drop.iouIds.length} split
                     </span>
                   )}

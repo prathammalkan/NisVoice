@@ -269,4 +269,44 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("toast-undo-btn").click();
     await expect(page.getByText("safe pin 9911 #home")).toBeVisible();
   });
+
+  test("Parser extracts explicit $20 USD under INR default and Trip Groups keep creation currency (FINAL-03)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // Default currency is INR; "Paid $20 lunch" must save & render as $20
+    const captureInput = page.getByLabel("Capture note or transaction");
+    await captureInput.fill("Paid $20 lunch");
+    await expect(page.getByText(/\$20\b/).first()).toBeVisible();
+    await page.getByTestId("save-drop-btn").click();
+
+    await page.getByTestId("nav-tab-money").click();
+    await expect(page.getByText(/\$20\b/).first()).toBeVisible();
+    await expect(page.getByText("₹20")).toHaveCount(0);
+
+    // Create INR Trip Group, add 500 expense, then switch global default to USD
+    await page.getByRole("button", { name: /Trip Groups/i }).click();
+    await page.getByRole("button", { name: /New Group/i }).click();
+    await page.getByLabel("Group name").fill("Goa");
+    await page.getByLabel("Group members").fill("You, Aman");
+    await page.getByRole("button", { name: "Create Group Ledger" }).click();
+
+    await page.getByRole("button", { name: /Add Expense/i }).click();
+    await page.getByLabel("Expense title").fill("Ferry");
+    await page.getByLabel("Expense amount").fill("500");
+    await page.getByRole("button", { name: /Save Group Expense/i }).click();
+    await expect(page.getByText("₹500").first()).toBeVisible();
+
+    // Switch global default currency to USD
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    await page.getByLabel("Preferred Currency").selectOption("USD");
+
+    // Existing Goa group retains INR currency and ₹500 display
+    await page.getByTestId("nav-tab-money").click();
+    await page.getByRole("button", { name: /Trip Groups/i }).click();
+    await expect(page.getByText(/· INR ·/)).toBeVisible();
+    await expect(page.getByText("₹500").first()).toBeVisible();
+  });
 });

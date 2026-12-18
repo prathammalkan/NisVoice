@@ -7,6 +7,7 @@ import type {
   ReminderKind,
   SpendCategory,
   SpendDirection,
+  SupportedCurrency,
 } from './types.ts';
 
 const WEEKDAYS: Record<string, number> = {
@@ -258,13 +259,14 @@ export interface ExtractedMoneyResult {
   amount: number | null;
   matchedText: string | null;
   isExplicitCurrency: boolean;
+  currency?: SupportedCurrency;
   rejectedNegative?: boolean;
 }
 
 export function extractMoneyAmount(clause: string): ExtractedMoneyResult {
   // 0. Reject explicit negative monetary amounts whether '-' precedes or follows currency symbol
   const negativeMatch = clause.match(
-    /(?:^|[\s(])(?:-\s*(?:₹|rs\.?|inr|\$|€|£)?|(?:₹|rs\.?|inr|\$|€|£)\s*-)\s*\d[\d,]*(?:\.\d{1,2})?(?!(?:day|days|week|weeks|month|months|year|years)\b)/i
+    /(?:^|[\s(])(?:-\s*(?:₹|rs\.?|inr|\$|€|£|aed\b)?|(?:₹|rs\.?|inr|\$|€|£|\baed)\s*-)\s*\d[\d,]*(?:\.\d{1,2})?(?!(?:day|days|week|weeks|month|months|year|years)\b)/i
   );
   if (negativeMatch) {
     return {
@@ -275,15 +277,24 @@ export function extractMoneyAmount(clause: string): ExtractedMoneyResult {
     };
   }
 
-  // 1. Explicit currency prefixes/suffixes always win
-  const explicitPatterns: RegExp[] = [
-    /(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d{1,2})?)\s*([kl])?\b/i,
-    /\b(\d+(?:\.\d{1,2})?)\s*k\b/i,
-    /\b(\d+(?:\.\d{1,2})?)\s*(?:lakh|lac)\b/i,
-    /\b(\d[\d,]*(?:\.\d{1,2})?)\s*(?:\/-|rupees?|bucks|rs\.?|inr)\b/i,
+  // 1. Explicit currency prefixes/suffixes always win and capture explicit currency when present
+  const explicitPatterns: Array<{ pattern: RegExp; currency?: SupportedCurrency }> = [
+    { pattern: /(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d{1,2})?)\s*([kl])?\b/i, currency: 'INR' },
+    { pattern: /(?:\$|\busd)\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(k)?\b/i, currency: 'USD' },
+    { pattern: /(?:€|\beur)\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(k)?\b/i, currency: 'EUR' },
+    { pattern: /(?:£|\bgbp)\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(k)?\b/i, currency: 'GBP' },
+    { pattern: /\baed\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(k)?\b/i, currency: 'AED' },
+    { pattern: /\b(\d[\d,]*(?:\.\d{1,2})?)\s*(?:\/-|rupees?|rs\.?|inr)\b/i, currency: 'INR' },
+    { pattern: /\b(\d[\d,]*(?:\.\d{1,2})?)\s*(?:usd|dollars?)\b/i, currency: 'USD' },
+    { pattern: /\b(\d[\d,]*(?:\.\d{1,2})?)\s*(?:eur|euros?)\b/i, currency: 'EUR' },
+    { pattern: /\b(\d[\d,]*(?:\.\d{1,2})?)\s*(?:gbp|pounds?)\b/i, currency: 'GBP' },
+    { pattern: /\b(\d[\d,]*(?:\.\d{1,2})?)\s*(?:aed|dirhams?)\b/i, currency: 'AED' },
+    { pattern: /\b(\d+(?:\.\d{1,2})?)\s*k\b/i },
+    { pattern: /\b(\d+(?:\.\d{1,2})?)\s*(?:lakh|lac)\b/i, currency: 'INR' },
+    { pattern: /\b(\d[\d,]*(?:\.\d{1,2})?)\s*bucks\b/i },
   ];
 
-  for (const pattern of explicitPatterns) {
+  for (const { pattern, currency } of explicitPatterns) {
     const match = clause.match(pattern);
     if (match) {
       const numeric = Number(match[1].replace(/,/g, ''));
@@ -296,6 +307,7 @@ export function extractMoneyAmount(clause: string): ExtractedMoneyResult {
           amount: roundMoney(numeric * multiplier),
           matchedText: match[0],
           isExplicitCurrency: true,
+          ...(currency ? { currency } : {}),
         };
       }
     }
@@ -566,7 +578,11 @@ export function computeAlertOffsets(kind: ReminderKind, precision: DuePrecision)
   return precision === 'exact_time' ? [0] : [2, 0];
 }
 
-function tryParseSplitDrafts(clause: string, amount: number): ParsedActionDraft[] | null {
+function tryParseSplitDrafts(
+  clause: string,
+  amount: number,
+  currency?: SupportedCurrency
+): ParsedActionDraft[] | null {
   if (!/\bsplit\b/i.test(clause)) return null;
 
   const withMatch = clause.match(/\bwith\s+(.+)$/i);
@@ -594,7 +610,7 @@ function tryParseSplitDrafts(clause: string, amount: number): ParsedActionDraft[
     .replace(/\bsplit\b/i, '')
     .replace(/\b\d+\s*ways?\b/gi, '')
     .replace(/\bwith\s+.+$/i, '')
-    .replace(/(?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d{1,2})?\s*[kl]?(?:\/-|rupees?|bucks)?/gi, '')
+    .replace(/(?:₹|rs\.?|inr|\$|€|£|\baed\b|\busd\b|\beur\b|\bgbp\b)?\s*\d[\d,]*(?:\.\d{1,2})?\s*[kl]?(?:\/-|rupees?|bucks|dollars?|euros?|pounds?|dirhams?|usd|eur|gbp|aed)?/gi, '')
     .replace(/\bfor\s+/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -605,13 +621,18 @@ function tryParseSplitDrafts(clause: string, amount: number): ParsedActionDraft[
     person,
     direction: 'owed_to_me' as const,
     amount: share,
+    ...(currency ? { currency } : {}),
     note: resolvedNote,
     confidence: 0.94,
     rawClause: clause,
   }));
 }
 
-function tryParseSingleIou(clause: string, amount: number): ParsedActionDraft | null {
+function tryParseSingleIou(
+  clause: string,
+  amount: number,
+  currency?: SupportedCurrency
+): ParsedActionDraft | null {
   let person = '';
   let direction: IouDirection | null = null;
 
@@ -685,6 +706,7 @@ function tryParseSingleIou(clause: string, amount: number): ParsedActionDraft | 
     person,
     direction,
     amount,
+    ...(currency ? { currency } : {}),
     note: cleanedNote,
     confidence: 0.92,
     rawClause: clause,
@@ -787,12 +809,12 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
 
   // 1. Multi-way split or single IOU takes priority when money + people cues exist
   if (money.amount !== null) {
-    const splitDrafts = tryParseSplitDrafts(trimmed, money.amount);
+    const splitDrafts = tryParseSplitDrafts(trimmed, money.amount, money.currency);
     if (splitDrafts && splitDrafts.length > 0) {
       return splitDrafts;
     }
 
-    const singleIou = tryParseSingleIou(trimmed, money.amount);
+    const singleIou = tryParseSingleIou(trimmed, money.amount, money.currency);
     if (singleIou) {
       return [singleIou];
     }
@@ -808,6 +830,7 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
       kind: 'spend',
       title: cleanSpendTitle(trimmed, money.matchedText),
       amount: money.amount,
+      ...(money.currency ? { currency: money.currency } : {}),
       direction: 'expense',
       category,
       paymentMode,
@@ -879,6 +902,7 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
       kind: 'spend',
       title: cleanSpendTitle(trimmed, money.matchedText),
       amount: money.amount,
+      ...(money.currency ? { currency: money.currency } : {}),
       direction,
       category,
       paymentMode,

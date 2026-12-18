@@ -126,6 +126,7 @@ export const TripGroupSchema = z.object({
   id: z.string().min(1).max(80),
   name: z.string().min(1).max(160),
   dateRange: z.string().min(1).max(80),
+  currency: z.enum(['INR', 'USD', 'EUR', 'GBP', 'AED']).optional(),
   members: z.array(z.string().min(1).max(80)).min(1).max(40),
   expenses: z.array(GroupExpenseSchema).max(1000),
   settledPathKeys: z.array(z.string().max(160)).max(500).optional(),

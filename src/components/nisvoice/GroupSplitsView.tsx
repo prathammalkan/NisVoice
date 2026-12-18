@@ -17,8 +17,6 @@ export function GroupSplitsView() {
     addGroupExpense,
     toggleGroupSettlementPath,
   } = useNisVoice();
-  const activeCurrency = snapshot.settings.currency ?? "INR";
-  const curSymbol = CURRENCY_META[activeCurrency]?.symbol ?? "₹";
 
   const groups = useMemo(() => snapshot.tripGroups ?? [], [snapshot.tripGroups]);
   const [selectedGroupId, setSelectedGroupId] = useState<string>("");
@@ -39,6 +37,8 @@ export function GroupSplitsView() {
     () => groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null,
     [groups, selectedGroupId]
   );
+  const groupCurrency = activeGroup?.currency ?? snapshot.settings.currency ?? "INR";
+  const curSymbol = CURRENCY_META[groupCurrency]?.symbol ?? "₹";
 
   const effectivePaidBy =
     activeGroup && activeGroup.members.includes(expPaidBy)
@@ -198,7 +198,7 @@ export function GroupSplitsView() {
                   {activeGroup.name}
                 </h3>
                 <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
-                  {activeGroup.dateRange} · {activeGroup.members.join(", ")}
+                  {activeGroup.dateRange} · {groupCurrency} · {activeGroup.members.join(", ")}
                 </p>
               </div>
               <button
@@ -217,7 +217,7 @@ export function GroupSplitsView() {
                   Total Trip Spend
                 </p>
                 <p className="font-mono-num mt-0.5 text-[18px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-                  {formatMoney(debtSummary.totalSpend, activeCurrency)}
+                  {formatMoney(debtSummary.totalSpend, groupCurrency)}
                 </p>
               </div>
               <div className="rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-3">
@@ -225,7 +225,7 @@ export function GroupSplitsView() {
                   Per Person Share
                 </p>
                 <p className="font-mono-num mt-0.5 text-[18px] font-bold text-[#1648F5] dark:text-[#4D78FF]">
-                  {formatMoney(debtSummary.perHeadAvg, activeCurrency)}
+                  {formatMoney(debtSummary.perHeadAvg, groupCurrency)}
                 </p>
               </div>
             </div>
@@ -329,7 +329,7 @@ export function GroupSplitsView() {
 
                       <div className="flex items-center gap-2">
                         <span className="font-mono-num text-[13px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-                          {formatMoney(tr.amount, activeCurrency)}
+                          {formatMoney(tr.amount, groupCurrency)}
                         </span>
                         <button
                           type="button"
@@ -377,7 +377,7 @@ export function GroupSplitsView() {
                       </p>
                     </div>
                     <span className="font-mono-num shrink-0 text-[13px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-                      {formatMoney(ex.amount, activeCurrency)}
+                      {formatMoney(ex.amount, groupCurrency)}
                     </span>
                   </div>
                 ))}

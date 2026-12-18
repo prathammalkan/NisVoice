@@ -229,6 +229,7 @@ export interface TripGroup {
   id: string;
   name: string;
   dateRange: string;
+  currency?: SupportedCurrency;
   members: string[];
   expenses: GroupExpenseEntry[];
   settledPathKeys?: string[];

@@ -371,3 +371,50 @@ test('NV-P14: VER-003 resolves 24:00 boundary time as next midnight and preserve
     assert.equal(due.getMinutes(), 0);
   }
 });
+
+test('NV-P15: FINAL-03 extracts explicit USD, EUR, GBP, and AED symbols while keeping bare numbers agnostic', () => {
+  const usdSpend = parseDropInput('Paid $20 lunch', FIXED_NOW);
+  assert.equal(usdSpend.drafts.length, 1);
+  assert.equal(usdSpend.drafts[0]?.kind, 'spend');
+  if (usdSpend.drafts[0]?.kind === 'spend') {
+    assert.equal(usdSpend.drafts[0].amount, 20);
+    assert.equal(usdSpend.drafts[0].currency, 'USD');
+  }
+
+  const eurSpend = parseDropInput('€45 museum ticket', FIXED_NOW);
+  assert.equal(eurSpend.drafts[0]?.kind, 'spend');
+  if (eurSpend.drafts[0]?.kind === 'spend') {
+    assert.equal(eurSpend.drafts[0].amount, 45);
+    assert.equal(eurSpend.drafts[0].currency, 'EUR');
+  }
+
+  const gbpSpend = parseDropInput('£12.50 coffee', FIXED_NOW);
+  assert.equal(gbpSpend.drafts[0]?.kind, 'spend');
+  if (gbpSpend.drafts[0]?.kind === 'spend') {
+    assert.equal(gbpSpend.drafts[0].amount, 12.5);
+    assert.equal(gbpSpend.drafts[0].currency, 'GBP');
+  }
+
+  const aedSpend = parseDropInput('Paid AED 150 taxi', FIXED_NOW);
+  assert.equal(aedSpend.drafts[0]?.kind, 'spend');
+  if (aedSpend.drafts[0]?.kind === 'spend') {
+    assert.equal(aedSpend.drafts[0].amount, 150);
+    assert.equal(aedSpend.drafts[0].currency, 'AED');
+  }
+
+  const usdSplit = parseDropInput('Split $60 dinner with Aman, Riya', FIXED_NOW);
+  assert.equal(usdSplit.drafts.length, 2);
+  for (const d of usdSplit.drafts) {
+    assert.equal(d.kind, 'iou');
+    if (d.kind === 'iou') {
+      assert.equal(d.currency, 'USD');
+      assert.equal(d.amount, 20);
+    }
+  }
+
+  const bareSpend = parseDropInput('Paid 200 coffee', FIXED_NOW);
+  assert.equal(bareSpend.drafts[0]?.kind, 'spend');
+  if (bareSpend.drafts[0]?.kind === 'spend') {
+    assert.equal(bareSpend.drafts[0].currency, undefined);
+  }
+});

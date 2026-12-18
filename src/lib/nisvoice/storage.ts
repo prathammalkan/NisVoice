@@ -360,6 +360,14 @@ export function validateSnapshotShape(raw: unknown): NisVoiceSnapshot | null {
     tripGroups: Array.isArray(candidate.tripGroups)
       ? candidate.tripGroups.map((g) => ({
           ...g,
+          currency:
+            g.currency === 'USD' ||
+            g.currency === 'EUR' ||
+            g.currency === 'GBP' ||
+            g.currency === 'AED' ||
+            g.currency === 'INR'
+              ? g.currency
+              : undefined,
           members: Array.isArray(g.members) ? [...g.members] : [],
           settledPathKeys: Array.isArray(g.settledPathKeys)
             ? [...g.settledPathKeys]

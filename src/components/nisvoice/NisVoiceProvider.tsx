@@ -783,8 +783,12 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     async (groupId: string, expense: Omit<GroupExpenseEntry, "id">) => {
       await store.addGroupExpense(groupId, expense);
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
+      const grpCur =
+        store.getSnapshot().tripGroups?.find((g) => g.id === groupId)?.currency ??
+        store.getSnapshot().settings.currency ??
+        "INR";
       showToast(
-        `Added ${formatMoney(expense.amount, store.getSnapshot().settings.currency ?? "INR")} to group`
+        `Added ${formatMoney(expense.amount, grpCur)} to group`
       );
     },
     [showToast, store]

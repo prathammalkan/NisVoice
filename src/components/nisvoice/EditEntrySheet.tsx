@@ -174,7 +174,10 @@ function EditEntrySheetInner({
   const entryCurrency =
     target.mode === "saved-spend" || target.mode === "saved-iou"
       ? (target.entry.currency ?? snapshot.settings.currency ?? "INR")
-      : (snapshot.settings.currency ?? "INR");
+      : target.mode === "draft" &&
+          (target.draft.kind === "spend" || target.draft.kind === "iou")
+        ? (target.draft.currency ?? snapshot.settings.currency ?? "INR")
+        : (snapshot.settings.currency ?? "INR");
   const curSymbol = CURRENCY_META[entryCurrency]?.symbol.trim() ?? "₹";
   const init = deriveInitialFormState(target);
   const [activeTab, setActiveTab] = useState<EditorTab>(init.initialTab);
@@ -244,6 +247,9 @@ function EditEntrySheetInner({
           kind: "spend",
           title: cleanTitle,
           amount: Math.round(parsedAmt * 100) / 100,
+          ...(target.draft.kind === "spend" && target.draft.currency
+            ? { currency: target.draft.currency }
+            : {}),
           direction: spendDirection,
           category: spendCategory,
           paymentMode: spendMode,
@@ -291,6 +297,9 @@ function EditEntrySheetInner({
           kind: "iou",
           person: cleanPerson,
           amount: Math.round(parsedAmt * 100) / 100,
+          ...(target.draft.kind === "iou" && target.draft.currency
+            ? { currency: target.draft.currency }
+            : {}),
           direction: iouDirection,
           note: iouNote.trim(),
           confidence: 1,

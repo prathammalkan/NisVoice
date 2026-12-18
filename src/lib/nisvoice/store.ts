@@ -509,12 +509,14 @@ export class NisVoiceStore {
   async createTripGroup(
     name: string,
     dateRange: string,
-    members: string[]
+    members: string[],
+    currency?: import('./types.ts').SupportedCurrency
   ): Promise<TripGroup> {
     const group: TripGroup = {
       id: generateLocalId('grp'),
       name: name.trim(),
       dateRange: dateRange.trim() || `${members.length} Friends`,
+      currency: currency ?? this.snapshot.settings.currency ?? 'INR',
       members: members.map((m) => m.trim()).filter(Boolean),
       expenses: [],
       settledPathKeys: [],
@@ -916,6 +918,7 @@ export class NisVoiceStore {
         id: 'grp-demo-coorg',
         name: 'Coorg Coffee Estate Weekend',
         dateRange: '4 Friends · Active Trip',
+        currency: 'INR',
         members: ['You', 'Aman', 'Priya', 'Kabir'],
         settledPathKeys: [],
         updatedAt: now.toISOString(),

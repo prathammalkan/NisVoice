@@ -367,3 +367,27 @@ test('NV-S12: FINAL-01 restoreItem, restoreIous, and restoreRecurringEvent prese
   assert.equal(store.getSnapshot().recurringEvents[0].id, rec.id);
   assert.equal(store.getSnapshot().recurringEvents[0].amount, 299);
 });
+
+test('NV-S13: FINAL-03 stores parsed USD spends under INR default and freezes per-group currency across global switches', async () => {
+  const store = new NisVoiceStore(new MemoryStorageDriver());
+  await store.hydrate();
+  assert.equal(store.getSnapshot().settings.currency, 'INR');
+
+  const parsed = parseDropInput('Paid $20 lunch', NOW);
+  await store.commitDrop('Paid $20 lunch', parsed.drafts, 'text', NOW);
+  assert.equal(store.getSnapshot().spends[0].currency, 'USD');
+  assert.equal(store.getSnapshot().spends[0].amount, 20);
+
+  const inrGroup = await store.createTripGroup('Goa', 'Dec 12-15', ['You', 'Aman']);
+  assert.equal(inrGroup.currency, 'INR');
+
+  await store.updateSettings({ currency: 'USD' });
+
+  const persistedInrGroup = store
+    .getSnapshot()
+    .tripGroups.find((g) => g.id === inrGroup.id);
+  assert.equal(persistedInrGroup?.currency, 'INR');
+
+  const usdGroup = await store.createTripGroup('NYC', 'Jan 10-12', ['You', 'Riya']);
+  assert.equal(usdGroup.currency, 'USD');
+});

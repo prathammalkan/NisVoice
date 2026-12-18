@@ -147,7 +147,7 @@ export function PrivacySheetModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] w-full rounded-xl bg-[#111315] dark:bg-[#2554EB] py-3 text-[13px] font-semibold text-white active:scale-[0.98]"
+            className="min-h-[44px] w-full rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] py-3 text-[13px] font-semibold text-white active:scale-[0.98]"
           >
             Close Policy
           </button>

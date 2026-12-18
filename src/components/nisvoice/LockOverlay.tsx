@@ -279,7 +279,7 @@ export function LockOverlay() {
             data-testid="unlock-submit-btn"
             disabled={pin.length < 4 || lockedOut || checking || wiping}
             onClick={() => void handleSubmit()}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[#111315] dark:bg-[#2554EB] py-3.5 [@media(max-height:500px)]:py-2.5 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:shadow-none disabled:cursor-not-allowed transition"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-transparent bg-[#111315] dark:bg-[#2554EB] py-3.5 [@media(max-height:500px)]:py-2.5 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:shadow-none disabled:cursor-not-allowed transition"
           >
             <Lock className="h-4 w-4" />
             {checking ? "Decrypting Vault…" : "Unlock"}
@@ -320,7 +320,7 @@ export function LockOverlay() {
                   type="button"
                   data-testid="forgot-pin-continue-btn"
                   onClick={() => setForgotStep(2)}
-                  className="min-h-[44px] flex-1 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-3 py-2 text-[12px] font-semibold text-white"
+                  className="min-h-[44px] flex-1 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 py-2 text-[12px] font-semibold text-white"
                 >
                   Continue Reset
                 </button>

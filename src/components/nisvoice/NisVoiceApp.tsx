@@ -152,7 +152,7 @@ function NisVoiceShell() {
                 <button
                   type="button"
                   onClick={() => void undoDrop(toast.undoDropId!)}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white active:scale-95"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-transparent bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white active:scale-95"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Undo

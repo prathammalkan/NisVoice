@@ -221,7 +221,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
         <button
           type="button"
           onClick={() => prefillCapture("Cancel Netflix 7 day trial Sunday 6pm")}
-          className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
         >
           <Plus className="h-3.5 w-3.5" />
           Trial Guard
@@ -349,7 +349,7 @@ export function TodayTab({ onEditReminder }: TodayTabProps) {
               <button
                 type="button"
                 onClick={() => prefillCapture("Cancel Spotify 30 day free trial")}
-                className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
+                className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Track a Free Trial

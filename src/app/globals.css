@@ -151,3 +151,17 @@ html.dark .chassis-shadow {
     opacity: 0.85;
   }
 }
+
+@media (forced-colors: active) {
+  button,
+  [role="button"],
+  [role="switch"],
+  a[class*="rounded-"] {
+    border: 1px solid ButtonText;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    border-color: GrayText;
+  }
+}

@@ -458,7 +458,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
           <button
             type="button"
             onClick={() => void loadSampleDay()}
-            className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
+            className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Experience Demo Day
@@ -566,7 +566,7 @@ export function CaptureTab({ onEditDraft }: CaptureTabProps) {
             data-testid="save-drop-btn"
             disabled={isSaving || !composerText.trim() || activeDrafts.length === 0}
             onClick={() => void handleSave()}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white shadow-xs active:scale-95 disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:shadow-none disabled:cursor-not-allowed transition"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white shadow-xs active:scale-95 disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:shadow-none disabled:cursor-not-allowed transition"
           >
             <Check className="h-3.5 w-3.5" />
             {isSaving ? "Saving..." : `Save (${activeDrafts.length})`}

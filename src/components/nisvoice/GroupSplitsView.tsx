@@ -164,7 +164,7 @@ export function GroupSplitsView() {
           />
           <button
             type="submit"
-            className="min-h-[44px] w-full rounded-xl bg-[#1648F5] dark:bg-[#2554EB] py-2.5 text-[12px] font-semibold text-white"
+            className="min-h-[44px] w-full rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] py-2.5 text-[12px] font-semibold text-white"
           >
             Create Group Ledger
           </button>
@@ -183,7 +183,7 @@ export function GroupSplitsView() {
           <button
             type="button"
             onClick={() => setShowNewGroupForm(true)}
-            className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
+            className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
           >
             <Plus className="h-3.5 w-3.5" />
             Create First Group
@@ -204,7 +204,7 @@ export function GroupSplitsView() {
               <button
                 type="button"
                 onClick={() => setShowAddExpenseForm((v) => !v)}
-                className="min-h-[44px] shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-full bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white active:scale-95"
+                className="min-h-[44px] shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white active:scale-95"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 Add Expense
@@ -285,7 +285,7 @@ export function GroupSplitsView() {
                 </div>
                 <button
                   type="submit"
-                  className="min-h-[44px] w-full rounded-xl bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[12px] font-semibold text-white"
+                  className="min-h-[44px] w-full rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[12px] font-semibold text-white"
                 >
                   Save Group Expense
                 </button>

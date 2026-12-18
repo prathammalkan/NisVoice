@@ -69,7 +69,7 @@ export default function GlobalError({
               onClick={handleRecover}
               style={{
                 minHeight: "44px",
-                border: "none",
+                border: "1px solid transparent",
                 borderRadius: "12px",
                 backgroundColor: "#1648F5",
                 color: "#FFFFFF",

@@ -199,7 +199,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
         <button
           type="button"
           onClick={() => prefillCapture("Paid 250 lunch via UPI")}
-          className="shrink-0 whitespace-nowrap inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
+          className="shrink-0 whitespace-nowrap inline-flex min-h-[44px] items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
         >
           <Plus className="h-3.5 w-3.5 shrink-0" />
           Quick Add
@@ -437,7 +437,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                 <button
                   type="button"
                   onClick={() => prefillCapture("Paid 240 petrol via UPI")}
-                  className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
+                  className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Log First Expense
@@ -555,7 +555,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
               <button
                 type="button"
                 onClick={() => prefillCapture("Aman owes me 600 dinner")}
-                className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
+                className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Log a Split
@@ -683,7 +683,7 @@ export function MoneyTab({ onEditSpend, onEditIou }: MoneyTabProps) {
                         onClick={() =>
                           void settlePerson(person.personKey, person.person)
                         }
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[12px] font-semibold text-white active:scale-[0.98]"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[12px] font-semibold text-white active:scale-[0.98]"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Mark Settled

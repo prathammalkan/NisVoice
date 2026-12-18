@@ -656,7 +656,7 @@ function EditEntrySheetInner({
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] py-3 text-[13px] font-semibold text-white active:scale-[0.98] disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:cursor-not-allowed"
+              className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] py-3 text-[13px] font-semibold text-white active:scale-[0.98] disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:cursor-not-allowed"
             >
               <Check className="h-4 w-4" />
               {saving ? "Saving..." : "Save Changes"}

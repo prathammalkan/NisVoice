@@ -358,7 +358,7 @@ export function RadarCalendarView({
               </select>
               <button
                 type="submit"
-                className="min-h-[44px] rounded-lg bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2 text-[12px] font-semibold text-white"
+                className="min-h-[44px] rounded-lg border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2 text-[12px] font-semibold text-white"
               >
                 Save Monthly Alert
               </button>

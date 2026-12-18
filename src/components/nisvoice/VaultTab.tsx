@@ -456,7 +456,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               <button
                 type="button"
                 onClick={() => prefillCapture("Gate code 4491 #home")}
-                className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
+                className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Save Gate Code Note
@@ -752,7 +752,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                     <button
                       type="button"
                       onClick={() => void handleEnablePin()}
-                      className="min-h-[44px] shrink-0 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-3 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
+                      className="min-h-[44px] shrink-0 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
                     >
                       Enable Lock
                     </button>
@@ -837,7 +837,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
               <button
                 type="button"
                 onClick={() => void handleSyncAction()}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[12px] font-semibold text-white"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[12px] font-semibold text-white"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 {syncStatus.email ? "Sync E2EE Now" : "Sign in with Google"}
@@ -1030,7 +1030,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                     cleanGeminiKey ? "Gemini key saved locally" : "Gemini key cleared"
                   );
                 }}
-                className="min-h-[44px] shrink-0 rounded-xl bg-[#111315] dark:bg-[#2554EB] px-3.5 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
+                className="min-h-[44px] shrink-0 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3.5 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
               >
                 Save
               </button>
@@ -1063,7 +1063,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                   }
                   void exportEncryptedBackup(backupPassphrase.trim());
                 }}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[11px] font-semibold text-white"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[11px] font-semibold text-white"
               >
                 <Download className="h-3.5 w-3.5" />
                 AES .nisvault
@@ -1143,7 +1143,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                         setShowPlainExportPinBox(false);
                       }
                     }}
-                    className="min-h-[44px] rounded-lg bg-[#111315] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white"
+                    className="min-h-[44px] rounded-lg border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white"
                   >
                     Verify &amp; Export
                   </button>
@@ -1186,7 +1186,7 @@ export function VaultTab({ onOpenPrivacy }: VaultTabProps) {
                   <button
                     type="button"
                     onClick={() => void handleDecryptAndImport()}
-                    className="min-h-[44px] rounded-lg bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white"
+                    className="min-h-[44px] rounded-lg border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white"
                   >
                     Unlock
                   </button>

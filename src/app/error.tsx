@@ -52,7 +52,7 @@ export default function ErrorPage({
           <button
             type="button"
             onClick={handleRecover}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[13px] font-semibold text-white active:scale-[0.98]"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[13px] font-semibold text-white active:scale-[0.98]"
           >
             <RotateCcw className="h-4 w-4" />
             Try again

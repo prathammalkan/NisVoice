@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import {
+  AlertCircle,
   BellRing,
   Check,
   ChevronLeft,
@@ -9,6 +10,7 @@ import {
   Clock,
   Edit3,
   Plus,
+  X,
 } from "lucide-react";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import {
@@ -18,33 +20,47 @@ import {
   TonalCard,
 } from "@/components/nisvoice/shared";
 import { formatMoney } from "@/lib/nisvoice/ledger-math";
-import type { RecurringEvent, ReminderEntry } from "@/lib/nisvoice/types";
+import {
+  CURRENCY_META,
+  type PaymentMode,
+  type RecurringEvent,
+  type RecurringEventType,
+  type ReminderEntry,
+} from "@/lib/nisvoice/types";
+import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 
 interface RadarCalendarViewProps {
   reminders: ReminderEntry[];
   recurringEvents: RecurringEvent[];
   onToggleReminder: (id: string) => Promise<void>;
   onEditReminder: (rem: ReminderEntry) => void;
-  onOpenCreateRecurring: (dayOfMonth: number) => void;
-  onInspectRecurring: (ev: RecurringEvent) => void;
 }
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const RECURRING_TYPES: RecurringEventType[] = [
+  "Trial Exit",
+  "Subscription",
+  "Warranty",
+  "EMI / Bill",
+];
 
 export function RadarCalendarView({
   reminders,
   recurringEvents,
   onToggleReminder,
   onEditReminder,
-  onOpenCreateRecurring,
-  onInspectRecurring,
 }: RadarCalendarViewProps) {
-  const { snapshot } = useNisVoice();
+  const { snapshot, addRecurringEvent, deleteRecurringEvent } = useNisVoice();
   const activeCurrency = snapshot.settings.currency ?? "INR";
   const now = useMemo(() => new Date(), []);
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
   const [selectedDay, setSelectedDay] = useState(now.getDate());
+  const [recurringModal, setRecurringModal] = useState<{
+    open: boolean;
+    dayOfMonth?: number;
+    editingRecurring?: RecurringEvent | null;
+  }>({ open: false });
 
   const monthLabel = useMemo(() => {
     return new Date(viewYear, viewMonth, 1).toLocaleDateString("en-IN", {
@@ -238,7 +254,9 @@ export function RadarCalendarView({
           </div>
           <button
             type="button"
-            onClick={() => onOpenCreateRecurring(selectedDay)}
+            onClick={() =>
+              setRecurringModal({ open: true, dayOfMonth: selectedDay })
+            }
             className="nv-btn-secondary px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -328,7 +346,12 @@ export function RadarCalendarView({
                     <button
                       type="button"
                       aria-label={`Edit recurring ${ev.title}`}
-                      onClick={() => onInspectRecurring(ev)}
+                      onClick={() =>
+                        setRecurringModal({
+                          open: true,
+                          editingRecurring: ev,
+                        })
+                      }
                       className="nv-icon-btn"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
@@ -340,6 +363,268 @@ export function RadarCalendarView({
           </FlatListGroup>
         )}
       </section>
+
+      {recurringModal.open && (
+        <RecurringCalendarSheet
+          key={
+            recurringModal.editingRecurring
+              ? `rec-${recurringModal.editingRecurring.id}`
+              : `new-${recurringModal.dayOfMonth ?? selectedDay}`
+          }
+          initialDayOfMonth={recurringModal.dayOfMonth}
+          editingRecurring={recurringModal.editingRecurring ?? null}
+          activeCurrency={activeCurrency}
+          onClose={() => setRecurringModal({ open: false })}
+          onCreate={addRecurringEvent}
+          onDelete={deleteRecurringEvent}
+        />
+      )}
+    </div>
+  );
+}
+
+function RecurringCalendarSheet({
+  initialDayOfMonth,
+  editingRecurring,
+  activeCurrency,
+  onClose,
+  onCreate,
+  onDelete,
+}: {
+  initialDayOfMonth?: number;
+  editingRecurring: RecurringEvent | null;
+  activeCurrency: keyof typeof CURRENCY_META;
+  onClose: () => void;
+  onCreate: (ev: Omit<RecurringEvent, "id" | "createdAt">) => Promise<RecurringEvent>;
+  onDelete: (id: string) => Promise<void>;
+}) {
+  const curSymbol = CURRENCY_META[activeCurrency]?.symbol.trim() ?? "₹";
+  const isInspecting = Boolean(editingRecurring);
+  const dialogRef = useModalA11y<HTMLDivElement>(true, onClose);
+
+  const [recTitle, setRecTitle] = useState(editingRecurring?.title ?? "");
+  const [recType, setRecType] = useState<RecurringEventType>(
+    editingRecurring?.type ?? "Trial Exit"
+  );
+  const [recDay, setRecDay] = useState(
+    String(
+      editingRecurring?.dayOfMonth ?? initialDayOfMonth ?? new Date().getDate()
+    )
+  );
+  const [recAmount, setRecAmount] = useState(
+    editingRecurring?.amount ? String(editingRecurring.amount) : ""
+  );
+  const [recAutopay, setRecAutopay] = useState<PaymentMode>(
+    editingRecurring?.autopayMode ?? "upi"
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const cleanRecTitle = recTitle.trim();
+    if (!cleanRecTitle) {
+      setError("Title cannot be empty.");
+      return;
+    }
+    const parsedDay = Math.min(31, Math.max(1, Number(recDay) || 1));
+    const parsedAmt = Number(recAmount);
+    setSaving(true);
+    try {
+      await onCreate({
+        title: cleanRecTitle,
+        type: recType,
+        dayOfMonth: parsedDay,
+        amount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : undefined,
+        autopayMode: recAutopay,
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isInspecting ? "Recurring Alert Details" : "New Recurring Entry"}
+      data-testid="calendar-recurring-sheet"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="nv-sheet-enter flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
+      >
+        <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-2">
+          <div>
+            <h2 className="font-display text-[18px] font-bold tracking-[-0.02em]">
+              Monthly Alert
+            </h2>
+            <p className="nv-meta-quiet">
+              {isInspecting
+                ? "Manage recurring monthly reminder"
+                : "Track a recurring monthly cycle"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close recurring sheet"
+            className="nv-icon-btn"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3 space-y-3.5">
+            <div>
+              <label htmlFor="nv-rec-title" className="nv-label-quiet block mb-1.5">
+                Recurring Alert Title
+              </label>
+              <input
+                id="nv-rec-title"
+                type="text"
+                aria-label="Recurring alert title"
+                readOnly={isInspecting}
+                value={recTitle}
+                onChange={(e) => setRecTitle(e.target.value)}
+                placeholder="e.g., iCloud+ Auto-Renewal or Home Rent"
+                className="nv-input w-full px-3.5 py-2.5 text-[14px]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2.5">
+              <div>
+                <label htmlFor="nv-rec-type" className="nv-label-quiet block mb-1.5">
+                  Type
+                </label>
+                <select
+                  id="nv-rec-type"
+                  aria-label="Alert type"
+                  disabled={isInspecting}
+                  value={recType}
+                  onChange={(e) => setRecType(e.target.value as RecurringEventType)}
+                  className="nv-input w-full px-2.5 py-2.5 text-[12px]"
+                >
+                  {RECURRING_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="nv-rec-day" className="nv-label-quiet block mb-1.5">
+                  Day
+                </label>
+                <input
+                  id="nv-rec-day"
+                  type="number"
+                  aria-label="Day of month"
+                  readOnly={isInspecting}
+                  min={1}
+                  max={31}
+                  value={recDay}
+                  onChange={(e) => setRecDay(e.target.value)}
+                  className="nv-input font-mono-num w-full px-3 py-2.5 text-[13px]"
+                />
+              </div>
+              <div>
+                <label htmlFor="nv-rec-amt" className="nv-label-quiet block mb-1.5">
+                  Amount ({curSymbol})
+                </label>
+                <input
+                  id="nv-rec-amt"
+                  type="number"
+                  aria-label="Amount"
+                  readOnly={isInspecting}
+                  min={0}
+                  step="any"
+                  value={recAmount}
+                  onChange={(e) => setRecAmount(e.target.value)}
+                  placeholder="Optional"
+                  className="nv-input font-mono-num w-full px-3 py-2.5 text-[13px]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="nv-rec-mode" className="nv-label-quiet block mb-1.5">
+                Payment Method
+              </label>
+              <select
+                id="nv-rec-mode"
+                aria-label="Payment method"
+                disabled={isInspecting}
+                value={recAutopay}
+                onChange={(e) => setRecAutopay(e.target.value as PaymentMode)}
+                className="nv-input w-full px-3 py-2.5 text-[13px]"
+              >
+                <option value="upi">UPI Autopay</option>
+                <option value="card">Card</option>
+                <option value="bank">Bank Mandate</option>
+                <option value="other">Manual</option>
+              </select>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-[16px] bg-[var(--nv-danger-soft)] px-3.5 py-2.5 text-[12px] font-medium text-[var(--nv-danger)]"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="shrink-0 space-y-1.5 px-5 pt-2 pb-3">
+            {isInspecting && editingRecurring ? (
+              <>
+                <button
+                  type="button"
+                  data-testid="delete-recurring-entry-btn"
+                  disabled={saving}
+                  onClick={async () => {
+                    setSaving(true);
+                    try {
+                      await onDelete(editingRecurring.id);
+                      onClose();
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                  className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-danger)]"
+                >
+                  Delete Monthly Alert
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="nv-btn-primary w-full px-5 text-[14px]"
+                >
+                  Done
+                </button>
+              </>
+            ) : (
+              <button
+                type="submit"
+                disabled={saving}
+                className="nv-btn-primary w-full px-5 text-[14px]"
+              >
+                <Check className="h-4 w-4" />
+                {saving ? "Saving..." : "Save Monthly Alert"}
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

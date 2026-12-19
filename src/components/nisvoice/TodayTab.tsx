@@ -21,10 +21,6 @@ import { SettingsTriggerButton } from "@/components/nisvoice/SettingsControls";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import { RadarCalendarView } from "@/components/nisvoice/RadarCalendarView";
 import {
-  ScheduleCreateSheet,
-  type ScheduleCreateMode,
-} from "@/components/nisvoice/ScheduleCreateSheet";
-import {
   AnimatedAmount,
   FlatListGroup,
   FlatListRow,
@@ -33,11 +29,12 @@ import {
 import { prefersReducedMotion } from "@/components/nisvoice/shared/motion-utils";
 import { formatDueLabel } from "@/lib/nisvoice/format";
 import { bucketReminders } from "@/lib/nisvoice/ledger-math";
-import type { RecurringEvent, ReminderEntry } from "@/lib/nisvoice/types";
+import type { ReminderEntry } from "@/lib/nisvoice/types";
 
 interface TodayTabProps {
   onEditReminder: (rem: ReminderEntry) => void;
   onOpenSettings?: () => void;
+  onOpenNew?: () => void;
 }
 
 type ScheduleMode = "timeline" | "calendar";
@@ -71,11 +68,10 @@ function kindVisual(kind: ReminderEntry["kind"]) {
   };
 }
 
-export function TodayTab({ onEditReminder, onOpenSettings }: TodayTabProps) {
+export function TodayTab({ onEditReminder, onOpenSettings, onOpenNew }: TodayTabProps) {
   const {
     snapshot,
     toggleReminder,
-    deleteRecurringEvent,
     lockAppNow,
   } = useNisVoice();
 
@@ -84,12 +80,6 @@ export function TodayTab({ onEditReminder, onOpenSettings }: TodayTabProps) {
   const [showCompleted, setShowCompleted] = useState(false);
   const [visibleCompletedCount, setVisibleCompletedCount] = useState(25);
   const [sectionLimits, setSectionLimits] = useState<Record<string, number>>({});
-  const [createSheetState, setCreateSheetState] = useState<{
-    open: boolean;
-    mode: ScheduleCreateMode;
-    dayOfMonth?: number;
-    editingRecurring?: RecurringEvent | null;
-  }>({ open: false, mode: "alert" });
 
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -239,12 +229,7 @@ export function TodayTab({ onEditReminder, onOpenSettings }: TodayTabProps) {
           <button
             type="button"
             data-testid="schedule-new-btn"
-            onClick={() =>
-              setCreateSheetState({
-                open: true,
-                mode: viewMode === "calendar" ? "recurring" : "alert",
-              })
-            }
+            onClick={() => onOpenNew?.()}
             className="nv-btn-secondary px-3 text-[12px] text-[var(--nv-accent-ink)]"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -283,16 +268,6 @@ export function TodayTab({ onEditReminder, onOpenSettings }: TodayTabProps) {
           recurringEvents={snapshot.recurringEvents ?? []}
           onToggleReminder={toggleReminder}
           onEditReminder={onEditReminder}
-          onOpenCreateRecurring={(dayOfMonth) =>
-            setCreateSheetState({ open: true, mode: "recurring", dayOfMonth })
-          }
-          onInspectRecurring={(ev) =>
-            setCreateSheetState({
-              open: true,
-              mode: "recurring",
-              editingRecurring: ev,
-            })
-          }
         />
       ) : (
         <div className="space-y-5">
@@ -397,9 +372,7 @@ export function TodayTab({ onEditReminder, onOpenSettings }: TodayTabProps) {
               </div>
               <button
                 type="button"
-                onClick={() =>
-                  setCreateSheetState({ open: true, mode: "alert" })
-                }
+                onClick={() => onOpenNew?.()}
                 className="nv-btn-primary px-6 text-[13px]"
               >
                 <Plus className="h-4 w-4" />
@@ -485,15 +458,6 @@ export function TodayTab({ onEditReminder, onOpenSettings }: TodayTabProps) {
           )}
         </div>
       )}
-
-      <ScheduleCreateSheet
-        open={createSheetState.open}
-        initialMode={createSheetState.mode}
-        initialDayOfMonth={createSheetState.dayOfMonth}
-        editingRecurring={createSheetState.editingRecurring}
-        onClose={() => setCreateSheetState({ open: false, mode: "alert" })}
-        onDeleteRecurring={deleteRecurringEvent}
-      />
     </div>
   );
 }

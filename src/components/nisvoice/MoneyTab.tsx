@@ -33,10 +33,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { GroupSplitsView } from "@/components/nisvoice/GroupSplitsView";
-import {
-  MoneyCreateSheet,
-  type MoneyCreateKind,
-} from "@/components/nisvoice/MoneyCreateSheet";
 import { SettingsTriggerButton } from "@/components/nisvoice/SettingsControls";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import {
@@ -66,6 +62,7 @@ interface MoneyTabProps {
   onEditSpend: (entry: SpendEntry) => void;
   onEditIou: (entry: IouEntry) => void;
   onOpenSettings?: () => void;
+  onOpenNew?: (kind: "spend" | "split") => void;
 }
 
 type MoneyView = "spending" | "splits" | "groups";
@@ -138,7 +135,7 @@ const AVATAR_COLORS = [
   "bg-purple-500/15 text-purple-700 dark:text-purple-300",
 ];
 
-export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabProps) {
+export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings, onOpenNew }: MoneyTabProps) {
   const {
     snapshot,
     settlePerson,
@@ -160,8 +157,6 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
   const [visiblePeopleCount, setVisiblePeopleCount] = useState(25);
   const [expandedPeople, setExpandedPeople] = useState<Record<string, boolean>>({});
   const [showSettledHistory, setShowSettledHistory] = useState(false);
-  const [createSheetOpen, setCreateSheetOpen] = useState(false);
-  const [createKind, setCreateKind] = useState<MoneyCreateKind>("spend");
 
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -244,8 +239,7 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
   }, [categoryFilter, snapshot.spends, spendQuery]);
 
   const openNewSheet = () => {
-    setCreateKind(view === "splits" ? "iou" : "spend");
-    setCreateSheetOpen(true);
+    onOpenNew?.(view === "splits" ? "split" : "spend");
   };
 
   return (
@@ -917,12 +911,6 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
           )}
         </div>
       )}
-
-      <MoneyCreateSheet
-        open={createSheetOpen}
-        initialKind={createKind}
-        onClose={() => setCreateSheetOpen(false)}
-      />
     </div>
   );
 }

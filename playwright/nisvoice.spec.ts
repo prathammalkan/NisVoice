@@ -598,14 +598,18 @@ test.describe("NisVoice pre-release E2E suite", () => {
       "page"
     );
 
-    // Calendar recurring toast states Added to Calendar via unified creation sheet without clobbering Capture composer
+    // Schedule + New opens shared QuickAmountSheet defaulted to Alert without clobbering Capture composer
     await page.getByLabel("Capture note or transaction").fill("Draft stays intact");
     await page.getByTestId("nav-tab-today").click();
     await expect(page.getByTestId("schedule-screen")).toBeVisible();
     await page.getByTestId("schedule-new-btn").click();
-    await expect(page.getByTestId("schedule-create-sheet")).toBeVisible();
-    await page.getByLabel("Alert Title").fill("Cancel Prime Trial");
-    await page.getByRole("button", { name: /^Save Alert$/i }).click();
+    const quickAlertSheet = page.getByTestId("quick-amount-sheet");
+    await expect(quickAlertSheet).toBeVisible();
+    await expect(
+      quickAlertSheet.getByRole("button", { name: "Alert", exact: true })
+    ).toHaveAttribute("aria-pressed", "true");
+    await quickAlertSheet.getByLabel("Alert Title").fill("Cancel Prime Trial");
+    await quickAlertSheet.getByTestId("quick-amount-save-btn").click();
     await expect(page.getByTestId("schedule-total-pending")).toHaveText("1");
 
     await page.getByRole("button", { name: "Calendar", exact: true }).click();
@@ -804,5 +808,29 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("nav-tab-money").click();
     await expect(page.getByTestId("money-month-total")).toContainText("345");
     await expect(page.getByText("Cold Brew")).toBeVisible();
+
+    // Money + New (Spending) opens shared QuickAmountSheet defaulted to Spend
+    await page.getByTestId("money-new-btn").click();
+    await expect(quickSheet).toBeVisible();
+    await expect(
+      quickSheet.getByRole("button", { name: "Spend", exact: true })
+    ).toHaveAttribute("aria-pressed", "true");
+    await quickSheet.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(quickSheet).toHaveCount(0);
+
+    // Money + New (Friends) opens shared QuickAmountSheet defaulted to Split
+    await page.getByRole("button", { name: /^Friends$/i }).click();
+    await page.getByTestId("money-new-btn").click();
+    await expect(quickSheet).toBeVisible();
+    await expect(
+      quickSheet.getByRole("button", { name: "Split", exact: true })
+    ).toHaveAttribute("aria-pressed", "true");
+    for (const digit of ["1", "2", "0"]) {
+      await quickSheet.getByRole("button", { name: digit, exact: true }).click();
+    }
+    await quickSheet.getByLabel("Friend name").fill("Riya");
+    await quickSheet.getByTestId("quick-amount-save-btn").click();
+    await expect(quickSheet).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Riya" })).toBeVisible();
   });
 });

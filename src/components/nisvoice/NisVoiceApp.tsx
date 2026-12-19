@@ -7,6 +7,7 @@ import { BottomNav } from "@/components/nisvoice/BottomNav";
 import { CaptureTab } from "@/components/nisvoice/CaptureTab";
 import { NisVoiceErrorBoundary } from "@/components/nisvoice/NisVoiceErrorBoundary";
 import type { EditSheetTarget } from "@/components/nisvoice/EditEntrySheet";
+import type { QuickEntryKind } from "@/components/nisvoice/QuickAmountSheet";
 import {
   NisVoiceProvider,
   useNisVoice,
@@ -100,7 +101,10 @@ function NisVoiceShell() {
     initialView?: "main" | "advanced";
     initialFocusSection?: "ai-parsing";
   }>({ open: false });
-  const [showQuickAmountModal, setShowQuickAmountModal] = useState(false);
+  const [quickAmountModal, setQuickAmountModal] = useState<{
+    open: boolean;
+    initialKind: QuickEntryKind;
+  }>({ open: false, initialKind: "spend" });
 
   const scheduleBadge = useMemo(() => {
     const buckets = bucketReminders(snapshot.reminders);
@@ -216,7 +220,9 @@ function NisVoiceShell() {
                   initialFocusSection: "ai-parsing",
                 })
               }
-              onOpenQuickAmount={() => setShowQuickAmountModal(true)}
+              onOpenQuickAmount={() =>
+                setQuickAmountModal({ open: true, initialKind: "spend" })
+              }
             />
           )}
           {activeTab === "today" && (
@@ -226,6 +232,9 @@ function NisVoiceShell() {
               }
               onOpenSettings={() =>
                 setSettingsModal({ open: true, initialView: "main" })
+              }
+              onOpenNew={() =>
+                setQuickAmountModal({ open: true, initialKind: "alert" })
               }
             />
           )}
@@ -239,6 +248,9 @@ function NisVoiceShell() {
               }
               onOpenSettings={() =>
                 setSettingsModal({ open: true, initialView: "main" })
+              }
+              onOpenNew={(kind) =>
+                setQuickAmountModal({ open: true, initialKind: kind })
               }
             />
           )}
@@ -309,8 +321,11 @@ function NisVoiceShell() {
       />
 
       <QuickAmountSheet
-        open={showQuickAmountModal}
-        onClose={() => setShowQuickAmountModal(false)}
+        open={quickAmountModal.open}
+        initialKind={quickAmountModal.initialKind}
+        onClose={() =>
+          setQuickAmountModal((prev) => ({ ...prev, open: false }))
+        }
       />
     </div>
   );

@@ -453,7 +453,15 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.goto("/");
 
     await expect(page.getByRole("button", { name: /AI Split/i })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Advanced: Add AI key" })).toBeVisible();
+    const addAiBtn = page.getByRole("button", { name: "Advanced: Add AI key" });
+    await expect(addAiBtn).toBeVisible();
+    await addAiBtn.click();
+    const advAiSheet = page.getByTestId("advanced-settings-sheet");
+    await expect(advAiSheet).toBeVisible();
+    await expect(advAiSheet.getByLabel("Gemini API key")).toBeFocused();
+    await advAiSheet.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(advAiSheet).toHaveCount(0);
+    await expect(page.getByTestId("capture-screen")).toBeVisible();
     await expect(page.getByTestId("voice-unavailable-pill")).toHaveText(
       /Voice unavailable in this browser/
     );

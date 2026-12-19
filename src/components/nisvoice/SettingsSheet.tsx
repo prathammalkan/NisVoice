@@ -18,6 +18,8 @@ import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 interface SettingsSheetProps {
   open: boolean;
   onClose: () => void;
+  initialView?: "main" | "advanced";
+  initialFocusSection?: "ai-parsing";
 }
 
 const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string }> = [
@@ -26,18 +28,39 @@ const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string }> = [
   { id: "dark", label: "Dark" },
 ];
 
-export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
+export function SettingsSheet({
+  open,
+  onClose,
+  initialView = "main",
+  initialFocusSection,
+}: SettingsSheetProps) {
   if (!open) return null;
-  return <SettingsSheetInner onClose={onClose} />;
+  return (
+    <SettingsSheetInner
+      key={`${initialView}-${initialFocusSection ?? ""}`}
+      initialView={initialView}
+      initialFocusSection={initialFocusSection}
+      onClose={onClose}
+    />
+  );
 }
 
-function SettingsSheetInner({ onClose }: { onClose: () => void }) {
-  const [showAdvanced, setShowAdvanced] = useState(false);
+function SettingsSheetInner({
+  initialView,
+  initialFocusSection,
+  onClose,
+}: {
+  initialView: "main" | "advanced";
+  initialFocusSection?: "ai-parsing";
+  onClose: () => void;
+}) {
+  const [showAdvanced, setShowAdvanced] = useState(initialView === "advanced");
 
   if (showAdvanced) {
     return (
       <AdvancedSettingsSheet
         open
+        focusSection={initialFocusSection}
         onBack={() => setShowAdvanced(false)}
         onClose={onClose}
       />

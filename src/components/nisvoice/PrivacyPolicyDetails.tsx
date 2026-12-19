@@ -24,7 +24,7 @@ const POLICY_SECTIONS = [
   {
     num: "04",
     title: "Custom AI Key (Gemini)",
-    body: "Offline multi-clause parsing works with zero keys. Gemini Flash is contacted only when you explicitly add your own API key in Vault and tap AI Split.",
+    body: "Offline multi-clause parsing works with zero keys. Gemini Flash is contacted only when you explicitly add your own API key in Settings → Advanced and tap AI Split.",
   },
   {
     num: "05",

@@ -95,7 +95,11 @@ function NisVoiceShell() {
     onDraftSave?: (index: number, nextDraft: ParsedActionDraft) => void;
   } | null>(null);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [settingsModal, setSettingsModal] = useState<{
+    open: boolean;
+    initialView?: "main" | "advanced";
+    initialFocusSection?: "ai-parsing";
+  }>({ open: false });
   const [showQuickAmountModal, setShowQuickAmountModal] = useState(false);
 
   const scheduleBadge = useMemo(() => {
@@ -202,7 +206,16 @@ function NisVoiceShell() {
                   onDraftSave,
                 })
               }
-              onOpenSettings={() => setShowSettingsModal(true)}
+              onOpenSettings={() =>
+                setSettingsModal({ open: true, initialView: "main" })
+              }
+              onOpenAdvancedAi={() =>
+                setSettingsModal({
+                  open: true,
+                  initialView: "advanced",
+                  initialFocusSection: "ai-parsing",
+                })
+              }
               onOpenQuickAmount={() => setShowQuickAmountModal(true)}
             />
           )}
@@ -211,7 +224,9 @@ function NisVoiceShell() {
               onEditReminder={(entry) =>
                 setEditRequest({ target: { mode: "saved-reminder", entry } })
               }
-              onOpenSettings={() => setShowSettingsModal(true)}
+              onOpenSettings={() =>
+                setSettingsModal({ open: true, initialView: "main" })
+              }
             />
           )}
           {activeTab === "money" && (
@@ -222,7 +237,9 @@ function NisVoiceShell() {
               onEditIou={(entry) =>
                 setEditRequest({ target: { mode: "saved-iou", entry } })
               }
-              onOpenSettings={() => setShowSettingsModal(true)}
+              onOpenSettings={() =>
+                setSettingsModal({ open: true, initialView: "main" })
+              }
             />
           )}
           {activeTab === "vault" && (
@@ -231,7 +248,9 @@ function NisVoiceShell() {
               onEditNote={(entry) =>
                 setEditRequest({ target: { mode: "saved-note", entry } })
               }
-              onOpenSettings={() => setShowSettingsModal(true)}
+              onOpenSettings={() =>
+                setSettingsModal({ open: true, initialView: "main" })
+              }
             />
           )}
         </div>
@@ -283,8 +302,10 @@ function NisVoiceShell() {
       />
 
       <SettingsSheet
-        open={showSettingsModal}
-        onClose={() => setShowSettingsModal(false)}
+        open={settingsModal.open}
+        initialView={settingsModal.initialView}
+        initialFocusSection={settingsModal.initialFocusSection}
+        onClose={() => setSettingsModal({ open: false })}
       />
 
       <QuickAmountSheet

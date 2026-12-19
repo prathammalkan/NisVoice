@@ -54,6 +54,7 @@ interface CaptureTabProps {
     onSave: (idx: number, nextDraft: ParsedActionDraft) => void
   ) => void;
   onOpenSettings?: () => void;
+  onOpenAdvancedAi?: () => void;
   onOpenQuickAmount?: () => void;
 }
 
@@ -163,6 +164,7 @@ function getDraftVisual(draft: ParsedActionDraft) {
 export function CaptureTab({
   onEditDraft,
   onOpenSettings,
+  onOpenAdvancedAi,
   onOpenQuickAmount,
 }: CaptureTabProps) {
   const {
@@ -407,7 +409,7 @@ export function CaptureTab({
     const clean = composerText.trim();
     if (!clean) return;
     if (!hasAiKey) {
-      setVoiceError("Add your Gemini API key in Vault > Lock & Backups for AI Split.");
+      setVoiceError("Add your Gemini API key in Settings → Advanced → AI & Parsing for AI Split.");
       return;
     }
     setAiLoading(true);
@@ -615,7 +617,7 @@ export function CaptureTab({
             ) : (
               <button
                 type="button"
-                onClick={() => setActiveTab("vault")}
+                onClick={() => onOpenAdvancedAi?.()}
                 className="nv-btn-tertiary px-2 text-[12px]"
               >
                 Advanced: Add AI key

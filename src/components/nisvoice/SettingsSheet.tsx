@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
-import { X } from "lucide-react";
+import React, { useState } from "react";
+import { ChevronRight, X } from "lucide-react";
+import { AdvancedSettingsSheet } from "@/components/nisvoice/AdvancedSettingsSheet";
 import {
   useNisVoice,
   type ThemePreference,
@@ -28,15 +29,45 @@ const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string }> = [
 ];
 
 export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
+  if (!open) return null;
+  return <SettingsSheetInner onClose={onClose} />;
+}
+
+function SettingsSheetInner({ onClose }: { onClose: () => void }) {
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  if (showAdvanced) {
+    return (
+      <AdvancedSettingsSheet
+        open
+        onBack={() => setShowAdvanced(false)}
+        onClose={onClose}
+      />
+    );
+  }
+
+  return (
+    <SettingsMainDialog
+      onClose={onClose}
+      onOpenAdvanced={() => setShowAdvanced(true)}
+    />
+  );
+}
+
+function SettingsMainDialog({
+  onClose,
+  onOpenAdvanced,
+}: {
+  onClose: () => void;
+  onOpenAdvanced: () => void;
+}) {
   const {
     snapshot,
     updateSettings,
     themePreference,
     setThemePreference,
   } = useNisVoice();
-  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
-
-  if (!open) return null;
+  const dialogRef = useModalA11y<HTMLDivElement>(true, onClose);
 
   const activeCurrency = snapshot.settings.currency ?? "INR";
 
@@ -186,6 +217,19 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
                   }
                 />
               }
+            />
+          </section>
+
+          {/* 4. Advanced */}
+          <section className="space-y-1">
+            <FlatListRow
+              divider={false}
+              className="px-1 rounded-[16px]"
+              testId="settings-advanced-row"
+              title="Advanced"
+              subtitle="AI key, voice language, backups & haptics"
+              trailing={<ChevronRight className="h-4 w-4 text-[var(--nv-muted)]" />}
+              onClick={onOpenAdvanced}
             />
           </section>
 

@@ -22,15 +22,15 @@ export function ToggleSwitch({
       className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-end rounded-full"
     >
       <span
-        className={`relative inline-flex h-6 w-11 items-center rounded-full border border-transparent transition-colors ${
+        className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-200 ${
           checked
-            ? "bg-[#1648F5] dark:bg-[#2554EB]"
-            : "bg-[#757C87] dark:bg-white/35"
+            ? "bg-[var(--nv-accent)]"
+            : "bg-[#8B94A3] dark:bg-white/25"
         }`}
       >
         <span
-          className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
-            checked ? "translate-x-[22px]" : "translate-x-[3px]"
+          className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ease-[cubic-bezier(0.22,1.15,0.36,1)] ${
+            checked ? "translate-x-[24px]" : "translate-x-[4px]"
           }`}
         />
       </span>

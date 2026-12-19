@@ -563,7 +563,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByRole("button", { name: "Export Unencrypted JSON" })).toBeVisible();
 
     await page.getByTestId("open-settings-btn").click();
-    await page.getByRole("button", { name: "dark", exact: true }).click();
+    await page.getByRole("button", { name: /^Dark$/i }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
     await page.getByRole("button", { name: "Done", exact: true }).click();
     await expect(page.getByRole("button", { name: "Encrypted Backup (.nisvault)" })).toBeVisible();
@@ -626,7 +626,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(sheet).toBeVisible();
 
     // Update every moved preference and confirm immediate + persisted effect
-    await sheet.getByRole("button", { name: "dark", exact: true }).click();
+    await sheet.getByRole("button", { name: /^Dark$/i }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
     await sheet.getByLabel("Preferred Currency").selectOption("EUR");
     await sheet.getByLabel("Voice Recognition Language").selectOption("en-GB");

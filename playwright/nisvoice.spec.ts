@@ -56,7 +56,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   }) => {
     await page.goto("/");
     await page.getByTestId("nav-tab-vault").click();
-    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
 
     // Step 1 -> Step 2 mismatch must NOT seal vault and returns to Step 1 with error
     await page.getByLabel("Set 4 to 8 digit Vault PIN").fill("4291");
@@ -64,14 +64,14 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByLabel("Confirm 4 to 8 digit Vault PIN").fill("9999");
     await page.getByRole("button", { name: /Enable Lock/i }).click();
     await expect(page.getByText(/PINs did not match/i)).toBeVisible();
-    await expect(page.getByText("PIN Vault Lock Active")).toHaveCount(0);
+    await expect(page.getByText("App Lock Active")).toHaveCount(0);
 
     // Matching PINs seal vault cleanly and unlock works
     await page.getByLabel("Set 4 to 8 digit Vault PIN").fill("4291");
     await page.getByRole("button", { name: /^Next$/i }).click();
     await page.getByLabel("Confirm 4 to 8 digit Vault PIN").fill("4291");
     await page.getByRole("button", { name: /Enable Lock/i }).click();
-    await expect(page.getByText("PIN Vault Lock Active")).toBeVisible();
+    await expect(page.getByText("App Lock Active")).toBeVisible();
 
     await page.getByRole("button", { name: /Lock Now/i }).click();
     await expect(page.getByTestId("lock-overlay")).toBeVisible();
@@ -91,8 +91,8 @@ test.describe("NisVoice pre-release E2E suite", () => {
 
     await expect(page.getByTestId("lock-overlay")).toHaveCount(0);
     await expect(page.getByTestId("vault-screen")).toBeVisible();
-    await page.getByRole("button", { name: /Security & Backup/i }).click();
-    await expect(page.getByText("PIN Vault Lock Active")).toBeVisible();
+    await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
+    await expect(page.getByText("App Lock Active")).toBeVisible();
   });
 
   test("Edit modal opens, saves sub-1 decimal amounts, and closes via Escape at 667x375", async ({
@@ -139,7 +139,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("nav-tab-vault").click();
     await expect(page.getByText("Safe locker pin 9876 #bank")).toBeVisible();
 
-    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
     const passphrase = "vault-backup-pass-99";
     await page
       .getByLabel("Vault passphrase for AES-256 export")
@@ -159,14 +159,14 @@ test.describe("NisVoice pre-release E2E suite", () => {
     expect(encryptedBytes.toString("utf8")).not.toContain("9876");
 
     // Wipe local workspace cleanly
-    await page.getByRole("button", { name: /Erase Data/i }).click();
+    await page.getByRole("button", { name: /Erase All Data/i }).click();
     await page.getByRole("button", { name: /Confirm Wipe/i }).click();
 
-    await page.getByRole("button", { name: /Notes & Search/i }).click();
+    await page.getByRole("button", { name: /^Notes$/i }).click();
     await expect(page.getByText("Safe locker pin 9876 #bank")).toHaveCount(0);
 
     // Import encrypted backup and verify restored note
-    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
     await page
       .getByLabel("Import .nisvault or .json backup file")
       .setInputFiles({
@@ -178,7 +178,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByLabel("Backup decryption passphrase").fill(passphrase);
     await page.getByRole("button", { name: "Unlock", exact: true }).click();
 
-    await page.getByRole("button", { name: /Notes & Search/i }).click();
+    await page.getByRole("button", { name: /^Notes$/i }).click();
     await expect(page.getByText("Safe locker pin 9876 #bank")).toBeVisible();
   });
 
@@ -271,10 +271,12 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("toast-undo-btn").click();
     await expect(page.getByRole("heading", { name: "Aman" })).toBeVisible();
 
-    // Vault note delete also lives inside EditEntrySheet with 5s Undo toast
+    // Vault note delete lives inside Note sheet & EditEntrySheet with 5s Undo toast
     await page.getByTestId("nav-tab-vault").click();
     await expect(page.getByRole("button", { name: "Delete note" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Edit note" }).click();
+    await page.getByRole("button", { name: /Open note: safe pin 9911 #home/i }).click();
+    await expect(page.getByTestId("vault-note-sheet")).toBeVisible();
+    await page.getByRole("button", { name: "Edit Note" }).click();
     await page.getByTestId("edit-delete-entry-btn").click();
     await expect(page.getByText("safe pin 9911 #home")).toHaveCount(0);
     await page.getByTestId("toast-undo-btn").click();
@@ -344,13 +346,15 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByTestId("live-preview-card")).toContainText("UPI");
     await expect(page.getByText("₹180").first()).toBeVisible();
 
-    // 2. Save a Vault note, then edit its content & tags in Vault
+    // 2. Save a Vault note, open Note Detail Sheet, and edit its content & tags
     await input.fill("Locker code 1122 #office");
     await page.getByTestId("save-drop-btn").click();
     await expect(page.getByTestId("save-celebration")).toBeVisible();
 
     await page.getByTestId("nav-tab-vault").click();
-    await page.getByRole("button", { name: "Edit note" }).click();
+    await page.getByRole("button", { name: /Open note: Locker code 1122 #office/i }).click();
+    await expect(page.getByTestId("vault-note-sheet")).toBeVisible();
+    await page.getByRole("button", { name: "Edit Note" }).click();
     await expect(page.getByTestId("edit-entry-sheet")).toBeVisible();
     await page.getByLabel("Note Content").fill("Locker code 3344 updated");
     await page.getByLabel("Tags").fill("office, finance");
@@ -508,22 +512,15 @@ test.describe("NisVoice pre-release E2E suite", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: /Set PIN/i })).toHaveCount(0);
 
-    // Log three real captures so Examples collapses cleanly behind tertiary toggle
+    // Seed Demo data from first-run Tertiary link and mix with real captures
+    await page.getByRole("button", { name: /Try a Demo Instead/i }).click();
+    await expect(page.getByTestId("demo-mode-banner")).toBeVisible();
+
     const input = page.getByLabel("Capture note or transaction");
     await input.fill("Paid 150 tea");
     await page.getByTestId("save-drop-btn").click();
     await input.fill("Paid 250 bagel");
     await page.getByTestId("save-drop-btn").click();
-    await input.fill("Gate code 4488 #home");
-    await page.getByTestId("save-drop-btn").click();
-    await expect(page.getByTestId("save-celebration")).toContainText("Capture #3 saved");
-    await expect(page.getByRole("button", { name: /^Examples$/i })).toBeVisible();
-
-    // Seed Demo Day from Vault and confirm demo data mixes with real data
-    await page.getByTestId("nav-tab-vault").click();
-    await page.getByRole("button", { name: /Security & Backup/i }).click();
-    await page.getByRole("button", { name: "Demo Day", exact: true }).click();
-    await expect(page.getByTestId("demo-mode-banner")).toBeVisible();
 
     await page.getByTestId("nav-tab-money").click();
     await expect(page.getByText("Petrol (HP Pump)")).toBeVisible();
@@ -542,6 +539,13 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByText("Petrol (HP Pump)")).toHaveCount(0);
     await expect(page.getByText("Tea")).toBeVisible();
     await expect(page.getByText("Bagel")).toBeVisible();
+
+    // Capture #3 collapses Quick Examples behind Tertiary toggle
+    await page.getByTestId("nav-tab-capture").click();
+    await input.fill("Gate code 4488 #home");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("save-celebration")).toContainText("Capture #3 saved");
+    await expect(page.getByRole("button", { name: /^Examples$/i })).toBeVisible();
   });
 
   test("Plain-language terminology, neutral Money icon, and truthful calendar toast work across themes (FINAL-09)", async ({
@@ -571,13 +575,14 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("nav-tab-capture").click();
     await expect(page.getByLabel("Capture note or transaction")).toHaveValue("Draft stays intact");
 
-    // Vault copy updates in light and dark themes
+    // Vault Lock & Backups copy updates in light and dark themes
     await page.getByTestId("nav-tab-vault").click();
-    await expect(page.getByText("Screen Blur", { exact: true })).toBeVisible();
-    await expect(page.getByText("App Lock", { exact: true })).toBeVisible();
-    await expect(page.getByText("Backup", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: /Security & Backup/i }).click();
-    await expect(page.getByText("Hides ledger when switching apps")).toBeVisible();
+    await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
+    const posture = page.getByRole("region", { name: "Vault security status" });
+    await expect(posture.getByText("Screen Blur", { exact: true })).toBeVisible();
+    await expect(posture.getByText("App Lock", { exact: true })).toBeVisible();
+    await expect(posture.getByText("Backup", { exact: true })).toBeVisible();
+    await expect(page.getByText("Hide Screen in App Switcher")).toBeVisible();
     await expect(page.getByText("Custom AI Key (Gemini)")).toBeVisible();
     await expect(page.getByRole("button", { name: "Encrypted Backup (.nisvault)" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Export Unencrypted JSON" })).toBeVisible();
@@ -666,17 +671,17 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.reload();
     await expect(page.locator("html")).toHaveClass(/dark/);
     await page.getByTestId("nav-tab-vault").click();
-    await page.getByRole("button", { name: /Security & Backup/i }).click();
+    await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
 
-    // General preferences were removed from Vault -> Security & Backup
+    // General preferences were removed from Vault -> Lock & Backups
     await expect(page.getByText("Appearance & Alerts")).toHaveCount(0);
-    // Security & Backup controls genuinely stayed in Vault
-    await expect(page.getByText("Security & Privacy Guard")).toBeVisible();
+    // Lock & Backups controls genuinely stayed in Vault
+    await expect(page.getByText("Hide Screen in App Switcher")).toBeVisible();
     await expect(
       page.getByRole("switch", { name: "Toggle Auto-Clear Copied Secrets" })
     ).toBeVisible();
     await expect(page.getByLabel("Set 4 to 8 digit Vault PIN")).toBeVisible();
-    await expect(page.getByText("Optional Google Cloud Sync")).toBeVisible();
+    await expect(page.getByText("Google Cloud Sync")).toBeVisible();
     await expect(page.getByText("Custom AI Key (Gemini)")).toBeVisible();
     await expect(page.getByRole("button", { name: "Encrypted Backup (.nisvault)" })).toBeVisible();
 

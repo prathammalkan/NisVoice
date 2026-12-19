@@ -10,7 +10,6 @@ import {
   Copy,
   Download,
   Edit3,
-  FileText,
   KeyRound,
   Lock,
   LogOut,
@@ -18,8 +17,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
-  Sparkles,
   Trash2,
   Upload,
   X,
@@ -27,10 +24,15 @@ import {
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import {
   SettingsTriggerButton,
-  ToggleSwitch as SwissSwitch,
+  ToggleSwitch,
 } from "@/components/nisvoice/SettingsControls";
+import {
+  FlatListGroup,
+  FlatListRow,
+  SegmentedControl,
+  TonalCard,
+} from "@/components/nisvoice/shared";
 import { formatShortTimestamp } from "@/lib/nisvoice/format";
-import { formatMoney } from "@/lib/nisvoice/ledger-math";
 import { searchSnapshotVault } from "@/lib/nisvoice/store";
 import {
   getCloudSyncStatus,
@@ -38,21 +40,54 @@ import {
   subscribeCloudAuth,
   type CloudSyncStatus,
 } from "@/lib/nisvoice/sync/supabase-sync";
+import type { VaultNote } from "@/lib/nisvoice/types";
+import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 
 interface VaultTabProps {
   onOpenPrivacy: () => void;
-  onEditNote?: (entry: import("@/lib/nisvoice/types").VaultNote) => void;
+  onEditNote?: (entry: VaultNote) => void;
   onOpenSettings?: () => void;
 }
 
 type VaultSubTab = "notes" | "security";
 
-export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTabProps) {
+function summarizeNotePreview(note: VaultNote): {
+  title: string;
+  preview: string;
+} {
+  const lines = note.content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const title = lines[0] || note.content.trim() || "Untitled note";
+  const tagText = note.tags.map((t) => `#${t}`).join(" · ");
+  const dateText = formatShortTimestamp(note.createdAt);
+
+  if (lines.length > 1) {
+    const rest = lines.slice(1).join(" · ");
+    return {
+      title,
+      preview: tagText ? `${rest} · ${tagText}` : rest,
+    };
+  }
+
+  return {
+    title,
+    preview: tagText ? `${tagText} · ${dateText}` : dateText,
+  };
+}
+
+export function VaultTab({
+  onOpenPrivacy,
+  onEditNote,
+  onOpenSettings,
+}: VaultTabProps) {
   const {
     snapshot,
     biometricAvailable,
     biometryCapability,
     togglePinNote,
+    deleteEntry,
     updateSettings,
     setupPinLock,
     disablePinLock,
@@ -64,21 +99,19 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
     syncCloudTwoWay,
     signOutCloud,
     deleteCloudAccount,
-    loadSampleDay,
     eraseAllData,
     copyNoteSecret,
     prefillCapture,
   } = useNisVoice();
 
-  const activeCurrency = snapshot.settings.currency ?? "INR";
-
   const [subTab, setSubTab] = useState<VaultSubTab>("notes");
   const [query, setQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [visibleNoteCount, setVisibleNoteCount] = useState(35);
 
-  // Security & Backup states
+  // Lock & Backups states
   const [pinDraft, setPinDraft] = useState("");
   const [pinConfirmDraft, setPinConfirmDraft] = useState("");
   const [pinSetupStep, setPinSetupStep] = useState<"enter" | "confirm">("enter");
@@ -86,6 +119,7 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
   const [pinError, setPinError] = useState<string | null>(null);
   const [showDisablePinBox, setShowDisablePinBox] = useState(false);
   const [disablePinDraft, setDisablePinDraft] = useState("");
+  const [confirmForgotReset, setConfirmForgotReset] = useState(false);
   const [showPlainExportPinBox, setShowPlainExportPinBox] = useState(false);
   const [showPlainExportWarnBox, setShowPlainExportWarnBox] = useState(false);
   const [plainExportPin, setPlainExportPin] = useState("");
@@ -95,7 +129,9 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
   );
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [backupPassphrase, setBackupPassphrase] = useState("");
-  const [pendingEncryptedRaw, setPendingEncryptedRaw] = useState<string | null>(null);
+  const [pendingEncryptedRaw, setPendingEncryptedRaw] = useState<string | null>(
+    null
+  );
   const [importPassphrase, setImportPassphrase] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [confirmErase, setConfirmErase] = useState(false);
@@ -125,6 +161,7 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
     setPinSetupStep("enter");
     setDisablePinDraft("");
     setShowDisablePinBox(false);
+    setConfirmForgotReset(false);
     setPlainExportPin("");
     setShowPlainExportPinBox(false);
     setShowPlainExportWarnBox(false);
@@ -150,32 +187,36 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
     return Array.from(tagSet).sort();
   }, [snapshot.notes]);
 
-  const searchResults = useMemo(() => {
+  const filteredNotes = useMemo(() => {
     const effectiveQuery = selectedTag ? `#${selectedTag} ${query}`.trim() : query;
     const raw = searchSnapshotVault(snapshot, effectiveQuery);
     if (selectedTag && query.trim()) {
       const q = query.trim().toLowerCase();
-      return {
-        ...raw,
-        notes: snapshot.notes
-          .filter(
-            (n) =>
-              n.tags.includes(selectedTag) &&
-              n.content.toLowerCase().includes(q)
-          )
-          .sort((a, b) => Number(b.pinned) - Number(a.pinned)),
-      };
+      return snapshot.notes
+        .filter(
+          (n) =>
+            n.tags.includes(selectedTag) &&
+            n.content.toLowerCase().includes(q)
+        )
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned));
     }
     if (selectedTag) {
-      return {
-        ...raw,
-        notes: snapshot.notes
-          .filter((n) => n.tags.includes(selectedTag))
-          .sort((a, b) => Number(b.pinned) - Number(a.pinned)),
-      };
+      return snapshot.notes
+        .filter((n) => n.tags.includes(selectedTag))
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned));
     }
-    return raw;
+    return raw.notes;
   }, [snapshot, query, selectedTag]);
+
+  const selectedNote = useMemo(
+    () => snapshot.notes.find((n) => n.id === selectedNoteId) ?? null,
+    [snapshot.notes, selectedNoteId]
+  );
+
+  const noteSheetRef = useModalA11y<HTMLDivElement>(
+    Boolean(selectedNote),
+    () => setSelectedNoteId(null)
+  );
 
   const hasQuery = query.trim().length > 0;
 
@@ -260,16 +301,14 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
   };
 
   return (
-    <div className="space-y-4 pb-4" data-testid="vault-screen">
-      {/* Header */}
+    <div className="space-y-5 pb-4" data-testid="vault-screen">
+      {/* Quiet Header */}
       <header className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div>
-          <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
+          <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--nv-ink)]">
             Vault
           </h1>
-          <p className="text-[12px] text-[#575F6B] dark:text-slate-400">
-            Private codes, offline search &amp; AES-256 backups
-          </p>
+          <p className="nv-meta-quiet">Private notes, lock &amp; encrypted backups</p>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -277,9 +316,10 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
             <button
               type="button"
               onClick={lockAppNow}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
+              aria-label="Lock NisVoice"
+              className="nv-btn-secondary px-3.5 text-[12px]"
             >
-              <Lock className="h-3 w-3 text-[#1648F5] dark:text-[#4D78FF]" />
+              <Lock className="h-3.5 w-3.5 text-[var(--nv-accent-ink)]" />
               Lock
             </button>
           )}
@@ -287,86 +327,33 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
         </div>
       </header>
 
-      {/* 3-State Security Posture Bar */}
-      <section className="grid grid-cols-3 divide-x divide-[#E4E6EB] dark:divide-white/[0.08] rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] chassis-shadow">
-        <div className="px-3 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            Screen Blur
-          </p>
-          <p
-            className={`font-mono-num mt-0.5 text-[14px] font-bold ${
-              snapshot.settings.privacyScreenEnabled
-                ? "text-[#15803D] dark:text-emerald-400"
-                : "text-amber-700 dark:text-amber-300"
-            }`}
-          >
-            {snapshot.settings.privacyScreenEnabled ? "On" : "Off"}
-          </p>
-        </div>
-
-        <div className="px-3 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            App Lock
-          </p>
-          <p
-            className={`font-mono-num mt-0.5 text-[14px] font-bold ${
-              snapshot.settings.lockEnabled
-                ? "text-[#1648F5] dark:text-[#4D78FF]"
-                : "text-[#575F6B] dark:text-slate-300"
-            }`}
-          >
-            {snapshot.settings.lockEnabled ? "Active" : "Off"}
-          </p>
-        </div>
-
-        <div className="px-3 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            Backup
-          </p>
-          <p className="font-mono-num mt-0.5 truncate text-[14px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-            {syncStatus.email ? "Cloud" : "Local"}
-          </p>
-        </div>
-      </section>
-
-      {/* Notes & Search | Security & Backup Segmented Switcher */}
-      <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-1">
-        {(
-          [
-            { id: "notes", label: `Notes & Search (${snapshot.notes.length})` },
-            { id: "security", label: "Security & Backup" },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setSubTab(tab.id)}
-            className={`min-h-[44px] rounded-lg py-2 text-[11px] font-semibold ${
-              subTab === tab.id
-                ? "bg-[#111315] dark:bg-[#2554EB] text-white"
-                : "text-[#575F6B] dark:text-slate-400"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {/* Segmented Control (Notes | Lock & Backups) */}
+      <SegmentedControl
+        ariaLabel="Vault sections"
+        surface="canvas"
+        value={subTab}
+        onChange={setSubTab}
+        options={[
+          { id: "notes", label: "Notes" },
+          { id: "security", label: "Lock & Backups" },
+        ]}
+      />
 
       {subTab === "notes" ? (
-        <div className="space-y-3">
-          {/* Search Input */}
-          <div className="flex min-h-[44px] items-center gap-2 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 chassis-shadow">
-            <Search className="h-4 w-4 shrink-0 text-[#575F6B] dark:text-slate-400" />
+        <div className="space-y-3.5">
+          {/* Full-width Borderless Tonal Search Bar */}
+          <div className="flex min-h-[44px] items-center gap-2.5 rounded-[18px] bg-[var(--nv-surface-1)] px-3.5">
+            <Search className="h-4 w-4 shrink-0 text-[var(--nv-muted)]" />
             <input
               type="search"
-              aria-label="Search vault notes, codes, expenses, and friends"
+              aria-label="Search Vault notes"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setVisibleNoteCount(35);
               }}
-              placeholder="Search gate codes, notes, expenses, friends..."
-              className="min-h-[44px] w-full rounded-md bg-transparent text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1648F5] dark:focus-visible:ring-[#7FA2FF]"
+              placeholder="Search gate codes, Wi-Fi, notes..."
+              className="min-h-[44px] w-full bg-transparent text-[14px] text-[var(--nv-ink)] placeholder:text-[var(--nv-muted)] focus:outline-none"
             />
             {query && (
               <button
@@ -376,26 +363,26 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
                   setQuery("");
                   setVisibleNoteCount(35);
                 }}
-                className="inline-flex min-h-[44px] min-w-[44px] -mr-2 items-center justify-center rounded-full text-[#575F6B] hover:text-[#111315] dark:text-slate-300"
+                className="nv-press -mr-1.5 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[var(--nv-muted)] hover:text-[var(--nv-ink)]"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
           </div>
 
-          {/* Tag Filter Pills */}
+          {/* Horizontal Tag Filter Pills */}
           {allTags.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => {
                   setSelectedTag(null);
                   setVisibleNoteCount(35);
                 }}
-                className={`min-h-[44px] shrink-0 rounded-full px-3.5 py-2 text-[11px] font-semibold transition ${
+                className={`nv-press min-h-[44px] shrink-0 rounded-full px-3.5 py-2 text-[12px] font-semibold ${
                   selectedTag === null
-                    ? "bg-[#111315] dark:bg-[#2554EB] text-white"
-                    : "border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#575F6B] dark:text-slate-300"
+                    ? "bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]"
+                    : "bg-[var(--nv-surface-1)] text-[var(--nv-muted)]"
                 }`}
               >
                 All ({snapshot.notes.length})
@@ -408,10 +395,10 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
                     setSelectedTag((prev) => (prev === tag ? null : tag));
                     setVisibleNoteCount(35);
                   }}
-                  className={`min-h-[44px] shrink-0 rounded-full px-3.5 py-2 text-[11px] font-semibold transition ${
+                  className={`nv-press min-h-[44px] shrink-0 rounded-full px-3.5 py-2 text-[12px] font-semibold ${
                     selectedTag === tag
-                      ? "bg-[#1648F5] dark:bg-[#2554EB] text-white"
-                      : "border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#575F6B] dark:text-slate-300"
+                      ? "bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]"
+                      : "bg-[var(--nv-surface-1)] text-[var(--nv-muted)]"
                   }`}
                 >
                   #{tag}
@@ -420,236 +407,206 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
             </div>
           )}
 
-          {/* Notes List */}
-          {searchResults.notes.length === 0 && !hasQuery ? (
-            <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-6 text-center chassis-shadow">
-              <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl bg-[#1648F5]/10 text-[#1648F5] dark:text-[#4D78FF]">
+          {/* Notes List — Minimal TonalCards */}
+          {filteredNotes.length === 0 && !hasQuery && !selectedTag ? (
+            <TonalCard surface="base" radius="lg" padding="lg" className="text-center">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-[16px] bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]">
                 <Bookmark className="h-5 w-5" />
               </div>
-              <p className="font-display text-[15px] font-bold">
+              <p className="font-display text-[16px] font-semibold text-[var(--nv-ink)]">
                 Your offline memory vault is empty
               </p>
-              <p className="mt-1 text-[12px] text-[#575F6B] dark:text-slate-400">
+              <p className="nv-meta-quiet mt-1">
                 Save Wi-Fi passphrases, gate codes, or quick ideas with #tags.
               </p>
               <button
                 type="button"
                 onClick={() => prefillCapture("Gate code 4491 #home")}
-                className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
+                className="nv-btn-primary mt-4 px-5 text-[13px]"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
                 Save Gate Code Note
               </button>
-            </div>
+            </TonalCard>
+          ) : filteredNotes.length === 0 ? (
+            <TonalCard surface="base" padding="md" className="text-center space-y-2">
+              <p className="text-[14px] font-semibold text-[var(--nv-ink)]">
+                No matching notes
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setSelectedTag(null);
+                }}
+                className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-accent-ink)]"
+              >
+                Clear Search
+              </button>
+            </TonalCard>
           ) : (
-            <div className="space-y-2">
-              {searchResults.notes.slice(0, visibleNoteCount).map((note) => {
-                const isCopied = copiedId === note.id;
+            <div className="space-y-2.5">
+              {filteredNotes.slice(0, visibleNoteCount).map((note) => {
+                const { title, preview } = summarizeNotePreview(note);
                 return (
-                  <article
+                  <TonalCard
                     key={note.id}
-                    className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-2.5"
+                    as="article"
+                    surface="base"
+                    radius="md"
+                    padding="none"
+                    className="overflow-hidden"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-[13px] font-medium leading-relaxed text-[#111315] dark:text-[#F3F4F6] break-words">
-                        {note.content}
-                      </p>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedNoteId(note.id)}
+                      aria-label={`Open note: ${title}`}
+                      className="nv-press flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[14px] font-semibold leading-snug text-[var(--nv-ink)] line-clamp-1">
+                          {title}
+                        </p>
+                        <p className="nv-meta-quiet mt-0.5 line-clamp-1">
+                          {preview}
+                        </p>
+                      </div>
                       {note.pinned && (
-                        <span className="shrink-0 rounded-full bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 px-2 py-0.5 text-[10px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--nv-accent-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--nv-accent-ink)]">
+                          <Pin className="h-3 w-3" />
                           Pinned
                         </span>
                       )}
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {note.tags.map((t) => (
-                          <span
-                            key={t}
-                            className="rounded-md bg-[#F4F5F6] dark:bg-[#0D0E11] px-2 py-0.5 text-[10px] font-semibold text-[#575F6B] dark:text-slate-300"
-                          >
-                            #{t}
-                          </span>
-                        ))}
-                        <span className="font-mono-num text-[10px] text-[#575F6B] dark:text-slate-400">
-                          {formatShortTimestamp(note.createdAt)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => void handleCopyNote(note.id, note.content)}
-                          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
-                        >
-                          {isCopied ? (
-                            <>
-                              <Check className="h-3 w-3 text-[#15803D]" />
-                              Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3 w-3" />
-                              Copy
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={note.pinned ? "Unpin note" : "Pin note"}
-                          aria-pressed={note.pinned}
-                          onClick={() => void togglePinNote(note.id)}
-                          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg ${
-                            note.pinned
-                              ? "text-[#1648F5] dark:text-[#4D78FF]"
-                              : "text-[#575F6B] dark:text-slate-300"
-                          }`}
-                        >
-                          <Pin className="h-3.5 w-3.5" />
-                        </button>
-                        {onEditNote && (
-                          <button
-                            type="button"
-                            aria-label="Edit note"
-                            onClick={() => onEditNote(note)}
-                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </article>
+                    </button>
+                  </TonalCard>
                 );
               })}
-              {searchResults.notes.length > visibleNoteCount && (
+
+              {filteredNotes.length > visibleNoteCount && (
                 <button
                   type="button"
                   data-testid="vault-load-more-notes"
                   onClick={() => setVisibleNoteCount((c) => c + 35)}
-                  className="min-h-[44px] w-full rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] py-2.5 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF] chassis-shadow"
+                  className="nv-btn-secondary w-full text-[13px] text-[var(--nv-accent-ink)]"
                 >
-                  Show {Math.min(35, searchResults.notes.length - visibleNoteCount)} more notes (
-                  {searchResults.notes.length - visibleNoteCount} remaining)
+                  Show {Math.min(35, filteredNotes.length - visibleNoteCount)} more notes (
+                  {filteredNotes.length - visibleNoteCount} remaining)
                 </button>
               )}
             </div>
           )}
-
-          {/* Cross-Workspace Other Matches when searching */}
-          {hasQuery &&
-            (searchResults.spends.length > 0 ||
-              searchResults.ious.length > 0 ||
-              searchResults.reminders.length > 0) && (
-              <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                  Other Matches Across Ledger ({searchResults.spends.length + searchResults.ious.length + searchResults.reminders.length})
-                </p>
-                <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08] text-[12px]">
-                  {searchResults.spends.slice(0, 20).map((s) => (
-                    <div key={s.id} className="flex justify-between py-2">
-                      <span className="font-medium truncate">{s.title}</span>
-                      <span className="font-mono-num font-semibold">
-                        {formatMoney(s.amount, s.currency ?? activeCurrency)}
-                      </span>
-                    </div>
-                  ))}
-                  {searchResults.ious.slice(0, 20).map((i) => (
-                    <div key={i.id} className="flex justify-between py-2">
-                      <span className="font-medium truncate">
-                        {i.person} · {i.note || "Split"}
-                      </span>
-                      <span className="font-mono-num font-semibold text-[#1648F5] dark:text-[#4D78FF]">
-                        {formatMoney(i.amount, i.currency ?? activeCurrency)}
-                      </span>
-                    </div>
-                  ))}
-                  {searchResults.reminders.slice(0, 20).map((r) => (
-                    <div key={r.id} className="flex justify-between py-2">
-                      <span className="font-medium truncate">{r.title}</span>
-                      <span className="text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-300">
-                        {r.kind}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
         </div>
       ) : (
-        <div className="space-y-3">
-          {/* Security & Privacy Guard Card */}
-          <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-3.5">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#1648F5] dark:text-[#4D78FF]" />
-              <h2 className="text-[13px] font-bold">Security &amp; Privacy Guard</h2>
+        <div className="space-y-6">
+          {/* Quiet Security Posture Summary */}
+          <TonalCard
+            as="section"
+            surface="base"
+            radius="md"
+            padding="md"
+            ariaLabel="Vault security status"
+            className="grid grid-cols-3 gap-2"
+          >
+            <div>
+              <p className="nv-meta-quiet">Screen Blur</p>
+              <p
+                className={`font-mono-num mt-0.5 text-[14px] font-bold ${
+                  snapshot.settings.privacyScreenEnabled
+                    ? "text-[var(--nv-success)]"
+                    : "text-[var(--nv-warning)]"
+                }`}
+              >
+                {snapshot.settings.privacyScreenEnabled ? "On" : "Off"}
+              </p>
             </div>
 
-            <div className="flex items-center justify-between gap-3 py-1">
-              <div>
-                <p className="text-[13px] font-medium">
-                  Screen Blur
-                </p>
-                <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
-                  Hides ledger when switching apps
-                </p>
-              </div>
-              <SwissSwitch
-                checked={snapshot.settings.privacyScreenEnabled}
-                label="Toggle Screen Shield"
-                onToggle={(next) =>
-                  void updateSettings({ privacyScreenEnabled: next })
+            <div>
+              <p className="nv-meta-quiet">App Lock</p>
+              <p
+                className={`font-mono-num mt-0.5 text-[14px] font-bold ${
+                  snapshot.settings.lockEnabled
+                    ? "text-[var(--nv-accent-ink)]"
+                    : "text-[var(--nv-muted)]"
+                }`}
+              >
+                {snapshot.settings.lockEnabled ? "Active" : "Off"}
+              </p>
+            </div>
+
+            <div>
+              <p className="nv-meta-quiet">Backup</p>
+              <p className="font-mono-num mt-0.5 truncate text-[14px] font-bold text-[var(--nv-ink)]">
+                {syncStatus.email ? "Cloud" : "Local"}
+              </p>
+            </div>
+          </TonalCard>
+
+          {/* 1. App Lock Section */}
+          <section className="space-y-2.5" aria-label="App Lock settings">
+            <p className="nv-label-quiet px-1">App Lock</p>
+
+            <FlatListGroup>
+              <FlatListRow
+                title="Hide Screen in App Switcher"
+                subtitle="Blurs screen preview when switching apps"
+                trailing={
+                  <ToggleSwitch
+                    checked={snapshot.settings.privacyScreenEnabled}
+                    label="Toggle Hide Screen in App Switcher"
+                    onToggle={(next) =>
+                      void updateSettings({ privacyScreenEnabled: next })
+                    }
+                  />
                 }
               />
-            </div>
 
-            <div className="flex items-center justify-between gap-3 py-1">
-              <span className="text-[13px] font-medium">
-                Auto-Clear Copied Secrets (30s)
-              </span>
-              <SwissSwitch
-                checked={(snapshot.settings.clipboardClearSeconds ?? 30) > 0}
-                label="Toggle Auto-Clear Copied Secrets"
-                onToggle={(next) =>
-                  void updateSettings({ clipboardClearSeconds: next ? 30 : 0 })
+              <FlatListRow
+                title="Auto-Clear Copied Secrets"
+                subtitle="Clears clipboard 30 seconds after copy"
+                trailing={
+                  <ToggleSwitch
+                    checked={(snapshot.settings.clipboardClearSeconds ?? 30) > 0}
+                    label="Toggle Auto-Clear Copied Secrets"
+                    onToggle={(next) =>
+                      void updateSettings({ clipboardClearSeconds: next ? 30 : 0 })
+                    }
+                  />
                 }
               />
-            </div>
 
-            <div className="border-t border-[#E4E6EB] dark:border-white/[0.08] pt-3 space-y-2.5">
               {snapshot.settings.lockEnabled ? (
                 <>
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-[13px] font-semibold text-[#15803D] dark:text-emerald-400">
-                        PIN Vault Lock Active
-                      </p>
-                      <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
-                        Salted PBKDF2-SHA256 verification enabled
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={lockAppNow}
-                        className="min-h-[44px] rounded-lg border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[11px] font-semibold"
-                      >
-                        Lock Now
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowDisablePinBox((v) => !v)}
-                        className="min-h-[44px] rounded-lg border border-[#C81E1E]/30 px-3 py-2 text-[11px] font-semibold text-[#C81E1E] dark:text-red-400"
-                      >
-                        Disable
-                      </button>
-                    </div>
-                  </div>
+                  <FlatListRow
+                    title={
+                      <span className="text-[var(--nv-success)]">
+                        App Lock Active
+                      </span>
+                    }
+                    subtitle="Protected with salted PBKDF2-SHA256 verification"
+                    trailing={
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={lockAppNow}
+                          className="nv-btn-secondary px-3 text-[12px]"
+                        >
+                          Lock Now
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowDisablePinBox((v) => !v)}
+                          className="nv-btn-tertiary px-2.5 text-[12px] text-[var(--nv-danger)]"
+                        >
+                          Disable
+                        </button>
+                      </div>
+                    }
+                  />
 
                   {showDisablePinBox && (
-                    <div className="space-y-2 rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-3">
-                      <p className="text-[11px] font-semibold">
-                        Verify current PIN to remove Vault encryption lock:
+                    <div className="mx-4 my-3 space-y-2.5 rounded-[16px] bg-[var(--nv-surface-2)] p-3.5">
+                      <p className="text-[12px] font-semibold text-[var(--nv-ink)]">
+                        Verify current PIN to remove App Lock:
                       </p>
                       <div className="flex gap-2">
                         <input
@@ -660,7 +617,7 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
                           value={disablePinDraft}
                           onChange={(e) => setDisablePinDraft(e.target.value)}
                           placeholder="Current PIN"
-                          className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                          className="nv-input font-mono-num min-w-0 flex-1 bg-[var(--nv-surface-1)] px-3 py-2 text-[13px]"
                         />
                         <button
                           type="button"
@@ -671,7 +628,7 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
                               setShowDisablePinBox(false);
                             }
                           }}
-                          className="min-h-[44px] rounded-lg bg-[#C81E1E] px-3.5 py-2 text-[11px] font-semibold text-white"
+                          className="nv-btn-secondary bg-[var(--nv-danger)] px-3.5 text-[12px] text-white"
                         >
                           Confirm Disable
                         </button>
@@ -680,59 +637,58 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
                   )}
 
                   {biometricAvailable ? (
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-[12px] font-medium">
-                        {biometryCapability.label} Unlock
-                      </span>
-                      <SwissSwitch
-                        checked={
-                          snapshot.settings.biometricLockEnabled &&
-                          snapshot.settings.biometricMethod !== "face"
-                        }
-                        label={`Toggle ${biometryCapability.label} Unlock`}
-                        onToggle={(next) => void setBiometricLock(next)}
-                      />
-                    </div>
+                    <FlatListRow
+                      title={`${biometryCapability.label} Unlock`}
+                      subtitle="Quick device biometric unlock"
+                      trailing={
+                        <ToggleSwitch
+                          checked={
+                            snapshot.settings.biometricLockEnabled &&
+                            snapshot.settings.biometricMethod !== "face"
+                          }
+                          label={`Toggle ${biometryCapability.label} Unlock`}
+                          onToggle={(next) => void setBiometricLock(next)}
+                        />
+                      }
+                    />
                   ) : biometryCapability.weakOnly ? (
-                    <p className="text-[11px] text-[#575F6B] dark:text-slate-400 pt-1">
-                      Biometric unlock is unavailable on this device because it only supports Class 2 (non-hardware-backed) biometrics. Device PIN unlock is required to protect your vault key.
-                    </p>
+                    <div className="px-4 py-3 border-b border-[var(--nv-divider)]">
+                      <p className="nv-meta-quiet leading-relaxed">
+                        Biometric unlock is unavailable because this device only supports Class 2 biometrics. Device PIN unlock protects your vault key.
+                      </p>
+                    </div>
                   ) : null}
 
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-[12px] font-medium">Auto-Lock Timer</span>
-                    <div className="inline-flex rounded-lg bg-[#F4F5F6] dark:bg-[#0D0E11] p-0.5">
-                      {(
-                        [
-                          { sec: 0, label: "Now" },
-                          { sec: 30, label: "30s" },
-                          { sec: 120, label: "2m" },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.sec}
-                          type="button"
-                          onClick={() =>
-                            void updateSettings({ autoLockGraceSeconds: opt.sec })
-                          }
-                          className={`min-h-[44px] rounded-md px-3 py-2 text-[11px] font-semibold transition ${
-                            (snapshot.settings.autoLockGraceSeconds ?? 0) === opt.sec
-                              ? "bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-xs"
-                              : "text-[#575F6B] dark:text-slate-400"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+                  <div className="px-4 py-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-[var(--nv-ink)]">
+                        Auto-Lock Timer
+                      </span>
                     </div>
+                    <SegmentedControl
+                      ariaLabel="Auto-Lock Timer"
+                      surface="sheet"
+                      size="sm"
+                      value={String(snapshot.settings.autoLockGraceSeconds ?? 0)}
+                      onChange={(val) =>
+                        void updateSettings({
+                          autoLockGraceSeconds: Number(val) as 0 | 30 | 120,
+                        })
+                      }
+                      options={[
+                        { id: "0", label: "Now" },
+                        { id: "30", label: "30s" },
+                        { id: "120", label: "2m" },
+                      ]}
+                    />
                   </div>
                 </>
               ) : (
-                <div className="space-y-2">
-                  <p className="text-[12px] font-medium">
+                <div className="px-4 py-3.5 space-y-2.5">
+                  <p className="text-[13px] font-semibold text-[var(--nv-ink)]">
                     {pinSetupStep === "enter"
-                      ? "Set 4–8 Digit Vault PIN (Step 1 of 2)"
-                      : "Confirm 4–8 Digit Vault PIN (Step 2 of 2)"}
+                      ? "Set 4–8 Digit App PIN (Step 1 of 2)"
+                      : "Confirm 4–8 Digit App PIN (Step 2 of 2)"}
                   </p>
                   {pinSetupStep === "enter" ? (
                     <div className="flex gap-2">
@@ -750,463 +706,662 @@ export function VaultTab({ onOpenPrivacy, onEditNote, onOpenSettings }: VaultTab
                           }
                         }}
                         placeholder="4–8 digits"
-                        className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                        className="nv-input font-mono-num min-w-0 flex-1 px-3 py-2 text-[13px]"
                       />
                       <button
                         type="button"
                         onClick={() => void handleEnablePin()}
-                        className="min-h-[44px] shrink-0 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
+                        className="nv-btn-secondary shrink-0 px-4 text-[12px] text-[var(--nv-accent-ink)]"
                       >
                         Next
                       </button>
                     </div>
                   ) : (
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap gap-2">
-                        <input
-                          type="password"
-                          aria-label="Confirm 4 to 8 digit Vault PIN"
-                          inputMode="numeric"
-                          maxLength={8}
-                          value={pinConfirmDraft}
-                          onChange={(e) => setPinConfirmDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              void handleEnablePin();
-                            }
-                          }}
-                          placeholder="Re-enter PIN"
-                          className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPinConfirmDraft("");
-                            setPinError(null);
-                            setPinSetupStep("enter");
-                          }}
-                          className="min-h-[44px] shrink-0 rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300"
-                        >
-                          Back
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleEnablePin()}
-                          className="min-h-[44px] shrink-0 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
-                        >
-                          Enable Lock
-                        </button>
-                      </div>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="password"
+                        aria-label="Confirm 4 to 8 digit Vault PIN"
+                        inputMode="numeric"
+                        maxLength={8}
+                        value={pinConfirmDraft}
+                        onChange={(e) => setPinConfirmDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void handleEnablePin();
+                          }
+                        }}
+                        placeholder="Re-enter PIN"
+                        className="nv-input font-mono-num min-w-0 flex-1 px-3 py-2 text-[13px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinConfirmDraft("");
+                          setPinError(null);
+                          setPinSetupStep("enter");
+                        }}
+                        className="nv-btn-tertiary shrink-0 px-3 text-[12px]"
+                      >
+                        Back
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleEnablePin()}
+                        className="nv-btn-primary shrink-0 px-4 text-[12px]"
+                      >
+                        Enable Lock
+                      </button>
                     </div>
                   )}
+
                   {biometricAvailable ? (
-                    <label className="flex min-h-[44px] items-center gap-2 text-[11px] text-[#575F6B] dark:text-slate-400">
+                    <label className="flex min-h-[44px] items-center gap-2 text-[12px] text-[var(--nv-muted)]">
                       <input
                         type="checkbox"
                         checked={pinBioOpt}
                         onChange={(e) => setPinBioOpt(e.target.checked)}
-                        className="h-5 w-5 accent-[#1648F5]"
+                        className="h-5 w-5 accent-[var(--nv-accent)]"
                       />
                       Also allow {biometryCapability.label} unlock
                     </label>
                   ) : biometryCapability.weakOnly ? (
-                    <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
-                      Biometric unlock unavailable: this device lacks Class 3 hardware-backed biometrics, so Device PIN unlock is required.
+                    <p className="nv-meta-quiet leading-relaxed">
+                      Biometric unlock is unavailable on this device because it only supports Class 2 biometrics. Device PIN unlock is required.
                     </p>
                   ) : null}
+
                   {pinError && (
                     <p
                       role="alert"
-                      className="text-[11px] font-medium text-[#C81E1E] dark:text-red-400"
+                      className="text-[12px] font-medium text-[var(--nv-danger)]"
                     >
                       {pinError}
                     </p>
                   )}
                 </div>
               )}
-            </div>
-          </section>
+            </FlatListGroup>
 
-          {/* Optional Google Cloud Sync Card */}
-          <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {syncStatus.email ? (
-                  <Cloud className="h-4 w-4 text-[#15803D] dark:text-emerald-400" />
-                ) : (
-                  <CloudOff className="h-4 w-4 text-[#575F6B] dark:text-slate-400" />
-                )}
-                <h2 className="text-[13px] font-bold">Optional Google Cloud Sync</h2>
-              </div>
-              <span className="rounded-full bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-0.5 text-[10px] font-semibold text-[#575F6B] dark:text-slate-300">
-                {syncStatus.email ? syncStatus.email : syncStatus.configured ? "Ready" : "Local-Only"}
-              </span>
-            </div>
-
-            {(syncStatus.configured || syncStatus.email) && (
-              <div className="flex gap-2">
-                <input
-                  type="password"
-                  aria-label="E2EE sync passphrase"
-                  value={syncPassDraft}
-                  onChange={(e) => setSyncPassDraft(e.target.value)}
-                  placeholder="E2EE Sync Passphrase (min 8 chars)"
-                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
-                />
+            {/* Bottom of App Lock section: Forgot PIN? Reset & Erase Vault */}
+            <div className="px-1">
+              {confirmForgotReset ? (
+                <TonalCard surface="base" padding="md" className="space-y-3">
+                  <p className="text-[12px] font-semibold text-[var(--nv-danger)]">
+                    Forgot PIN? Resetting permanently erases local notes, expenses, alerts, and removes your PIN lock.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmForgotReset(false)}
+                      className="nv-btn-secondary flex-1 text-[12px]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setConfirmForgotReset(false);
+                        await eraseAllData();
+                        resetSecretDrafts();
+                      }}
+                      className="nv-btn-secondary flex-1 bg-[var(--nv-danger)] text-[12px] text-white"
+                    >
+                      Confirm Reset &amp; Erase
+                    </button>
+                  </div>
+                </TonalCard>
+              ) : (
                 <button
                   type="button"
-                  onClick={async () => {
-                    const cleanKey = syncPassDraft.trim();
-                    if (cleanKey.length > 0 && cleanKey.length < 8) {
-                      const msg = "E2EE sync passphrase must be at least 8 characters.";
-                      setSyncMessage(msg);
-                      return;
-                    }
-                    setSyncMessage(null);
-                    await updateSettings(
-                      { cloudSyncPassphrase: cleanKey },
-                      cleanKey ? "Sync passphrase saved" : "Sync passphrase cleared"
-                    );
-                  }}
-                  className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3.5 py-2 text-[11px] font-semibold"
+                  onClick={() => setConfirmForgotReset(true)}
+                  className="nv-btn-tertiary px-2 text-[12px] text-[var(--nv-danger)]"
                 >
-                  Save Key
-                </button>
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void handleSyncAction()}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[12px] font-semibold text-white"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                {syncStatus.email ? "Sync E2EE Now" : "Sign in with Google"}
-              </button>
-              {syncStatus.email && (
-                <button
-                  type="button"
-                  onClick={() => void signOutCloud()}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3.5 py-2 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Sign Out
+                  Forgot PIN? Reset &amp; Erase Vault
                 </button>
               )}
             </div>
+          </section>
 
-            {syncStatus.email && (
-              <div className="flex items-center justify-between pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
-                <span className="text-[11px] text-[#575F6B] dark:text-slate-400">
-                  Cloud Sync Account
-                </span>
-                {confirmDeleteAccount ? (
+          {/* 2. Cloud Sync & Custom AI Key Section */}
+          <section className="space-y-2.5" aria-label="Cloud Sync settings">
+            <p className="nv-label-quiet px-1">Cloud Sync</p>
+
+            <FlatListGroup>
+              <FlatListRow
+                leading={
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-full ${
+                      syncStatus.email
+                        ? "bg-[var(--nv-success-soft)] text-[var(--nv-success)]"
+                        : "bg-[var(--nv-surface-2)] text-[var(--nv-muted)]"
+                    }`}
+                  >
+                    {syncStatus.email ? (
+                      <Cloud className="h-4 w-4" />
+                    ) : (
+                      <CloudOff className="h-4 w-4" />
+                    )}
+                  </span>
+                }
+                title="Google Cloud Sync"
+                subtitle={
+                  syncStatus.email
+                    ? syncStatus.email
+                    : syncStatus.configured
+                      ? "End-to-end encrypted sync ready"
+                      : "Local-only until signed in"
+                }
+                trailing={
+                  <span className="rounded-full bg-[var(--nv-surface-2)] px-2.5 py-1 text-[11px] font-semibold text-[var(--nv-muted)]">
+                    {syncStatus.email
+                      ? "Cloud"
+                      : syncStatus.configured
+                        ? "Ready"
+                        : "Local"}
+                  </span>
+                }
+              />
+
+              <div className="px-4 py-3.5 space-y-3">
+                {(syncStatus.configured || syncStatus.email) && (
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      aria-label="E2EE sync passphrase"
+                      value={syncPassDraft}
+                      onChange={(e) => setSyncPassDraft(e.target.value)}
+                      placeholder="E2EE Sync Passphrase (min 8 chars)"
+                      className="nv-input min-w-0 flex-1 px-3 py-2 text-[13px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const cleanKey = syncPassDraft.trim();
+                        if (cleanKey.length > 0 && cleanKey.length < 8) {
+                          setSyncMessage(
+                            "E2EE sync passphrase must be at least 8 characters."
+                          );
+                          return;
+                        }
+                        setSyncMessage(null);
+                        await updateSettings(
+                          { cloudSyncPassphrase: cleanKey },
+                          cleanKey ? "Sync passphrase saved" : "Sync passphrase cleared"
+                        );
+                      }}
+                      className="nv-btn-secondary shrink-0 px-3.5 text-[12px]"
+                    >
+                      Save Key
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={async () => {
-                      setConfirmDeleteAccount(false);
-                      const res = await deleteCloudAccount();
-                      if (res.ok) {
-                        resetSecretDrafts();
-                      }
-                      setSyncMessage(res.message);
-                    }}
-                    className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-bold text-[#C81E1E] dark:text-red-400"
+                    onClick={() => void handleSyncAction()}
+                    className="nv-btn-secondary flex-1 text-[13px] text-[var(--nv-accent-ink)]"
                   >
-                    Confirm Delete Cloud Account
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    {syncStatus.email ? "Sync E2EE Now" : "Sign in with Google"}
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteAccount(true)}
-                    className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-semibold text-[#C81E1E] dark:text-red-400"
+                  {syncStatus.email && (
+                    <button
+                      type="button"
+                      onClick={() => void signOutCloud()}
+                      className="nv-btn-secondary px-4 text-[13px] text-[var(--nv-muted)]"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Sign Out
+                    </button>
+                  )}
+                </div>
+
+                {syncStatus.email && (
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="nv-meta-quiet">Cloud Account</span>
+                    {confirmDeleteAccount ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setConfirmDeleteAccount(false);
+                          const res = await deleteCloudAccount();
+                          if (res.ok) {
+                            resetSecretDrafts();
+                          }
+                          setSyncMessage(res.message);
+                        }}
+                        className="nv-btn-tertiary px-2 text-[12px] text-[var(--nv-danger)] font-bold"
+                      >
+                        Confirm Delete Cloud Account
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteAccount(true)}
+                        className="nv-btn-tertiary px-2 text-[12px] text-[var(--nv-danger)]"
+                      >
+                        Delete Cloud Account
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {syncMessage && (
+                  <p
+                    role={
+                      /fail|error|unable|enter|could not|invalid|not configured|blocked|aborted/i.test(
+                        syncMessage
+                      )
+                        ? "alert"
+                        : "status"
+                    }
+                    aria-live="polite"
+                    className="nv-meta-quiet"
                   >
-                    Delete Cloud Account
-                  </button>
+                    {syncMessage}
+                  </p>
                 )}
               </div>
-            )}
+            </FlatListGroup>
 
-            {syncMessage && (
-              <p
-                role={
-                  /fail|error|unable|enter|could not|invalid|not configured|blocked|aborted/i.test(
-                    syncMessage
-                  )
-                    ? "alert"
-                    : "status"
-                }
-                aria-live="polite"
-                className="text-[11px] text-[#575F6B] dark:text-slate-300"
-              >
-                {syncMessage}
-              </p>
-            )}
+            {/* Custom AI Key (Gemini) */}
+            <p className="nv-label-quiet px-1 pt-2">Custom AI Key (Gemini)</p>
+            <FlatListGroup>
+              <div className="px-4 py-3.5 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="h-4 w-4 text-[var(--nv-accent-ink)]" />
+                  <span className="text-[13px] font-semibold text-[var(--nv-ink)]">
+                    Optional Gemini API Key
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    aria-label="Gemini API key"
+                    value={geminiDraft}
+                    onChange={(e) => setGeminiDraft(e.target.value)}
+                    placeholder="AIza... (stored only on this device)"
+                    className="nv-input min-w-0 flex-1 px-3 py-2 text-[13px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleanGeminiKey = geminiDraft.trim();
+                      void updateSettings(
+                        { geminiApiKey: cleanGeminiKey },
+                        cleanGeminiKey ? "Gemini key saved locally" : "Gemini key cleared"
+                      );
+                    }}
+                    className="nv-btn-secondary shrink-0 px-4 text-[12px] text-[var(--nv-accent-ink)]"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+            </FlatListGroup>
           </section>
 
-          {/* Custom AI Key (Gemini) */}
-          <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-2.5">
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-[#1648F5] dark:text-[#4D78FF]" />
-              <h2 className="text-[13px] font-bold">Custom AI Key (Gemini)</h2>
-            </div>
-            <div className="flex gap-2">
+          {/* 3. Backups Section */}
+          <section className="space-y-2.5" aria-label="Backup and restore settings">
+            <p className="nv-label-quiet px-1">Backups</p>
+
+            <FlatListGroup className="p-4 space-y-3">
               <input
                 type="password"
-                aria-label="Gemini API key"
-                value={geminiDraft}
-                onChange={(e) => setGeminiDraft(e.target.value)}
-                placeholder="AIza... (kept only in IndexedDB)"
-                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                aria-label="Vault passphrase for AES-256 export"
+                value={backupPassphrase}
+                onChange={(e) => setBackupPassphrase(e.target.value)}
+                placeholder="Vault passphrase for AES-256 export"
+                className="nv-input w-full px-3.5 py-2.5 text-[13px]"
               />
-              <button
-                type="button"
-                onClick={() => {
-                  const cleanGeminiKey = geminiDraft.trim();
-                  void updateSettings(
-                    { geminiApiKey: cleanGeminiKey },
-                    cleanGeminiKey ? "Gemini key saved locally" : "Gemini key cleared"
-                  );
-                }}
-                className="min-h-[44px] shrink-0 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3.5 min-[320px]:px-4 py-2 text-[12px] font-semibold text-white"
-              >
-                Save
-              </button>
-            </div>
-          </section>
 
-          {/* Encrypted .nisvault & JSON Backups */}
-          <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-3">
-            <h2 className="text-[13px] font-bold">
-              Encrypted .nisvault &amp; JSON Backups
-            </h2>
-
-            <input
-              type="password"
-              aria-label="Vault passphrase for AES-256 export"
-              value={backupPassphrase}
-              onChange={(e) => setBackupPassphrase(e.target.value)}
-              placeholder="Vault passphrase for AES-256 export"
-              className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
-            />
-
-            <div className="space-y-2">
+              {/* Single Primary Action on this screen */}
               <button
                 type="button"
                 onClick={() => {
                   setImportError(null);
                   if (backupPassphrase.trim().length < 8) {
-                    setImportError("Passphrase must be at least 8 characters for AES-256 export.");
+                    setImportError(
+                      "Passphrase must be at least 8 characters for AES-256 export."
+                    );
                     return;
                   }
                   void exportEncryptedBackup(backupPassphrase.trim());
                 }}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 py-2.5 text-[12px] font-semibold text-white"
+                className="nv-btn-primary w-full text-[13px]"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-4 w-4" />
                 Encrypted Backup (.nisvault)
               </button>
+
+              <div className="flex flex-col items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImportError(null);
+                    if (snapshot.settings.lockEnabled) {
+                      setShowPlainExportPinBox((v) => !v);
+                      setShowPlainExportWarnBox(false);
+                    } else {
+                      setShowPlainExportWarnBox((v) => !v);
+                      setShowPlainExportPinBox(false);
+                    }
+                  }}
+                  className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-muted)]"
+                >
+                  Export Unencrypted JSON
+                </button>
+              </div>
+
+              {showPlainExportWarnBox && !snapshot.settings.lockEnabled && (
+                <div
+                  role="region"
+                  aria-label="Plaintext export security warning"
+                  className="space-y-2.5 rounded-[18px] bg-[var(--nv-warning-soft)] p-3.5"
+                >
+                  <p className="text-[12px] font-semibold leading-relaxed text-[var(--nv-warning)]">
+                    Unencrypted Plaintext Warning: this JSON file is NOT encrypted and exposes all Vault notes, expenses, and Friend splits in readable text. Prefer Encrypted Backup (.nisvault) for sharing or cloud storage.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowPlainExportWarnBox(false)}
+                      className="nv-btn-secondary flex-1 text-[12px]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setShowPlainExportWarnBox(false);
+                        await exportBackup();
+                      }}
+                      className="nv-btn-secondary flex-1 bg-[var(--nv-warning)] text-[12px] text-white"
+                    >
+                      Export Unencrypted JSON Anyway
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {showPlainExportPinBox && snapshot.settings.lockEnabled && (
+                <div className="space-y-2.5 rounded-[18px] bg-[var(--nv-surface-2)] p-3.5">
+                  <p className="text-[12px] font-semibold text-[var(--nv-ink)]">
+                    Verify Vault PIN before unencrypted JSON export:
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      aria-label="Current PIN for unencrypted export"
+                      inputMode="numeric"
+                      maxLength={8}
+                      value={plainExportPin}
+                      onChange={(e) => setPlainExportPin(e.target.value)}
+                      placeholder="Current PIN"
+                      className="nv-input font-mono-num min-w-0 flex-1 bg-[var(--nv-surface-1)] px-3 py-2 text-[13px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await exportBackup(plainExportPin.trim());
+                        if (ok) {
+                          setPlainExportPin("");
+                          setShowPlainExportPinBox(false);
+                        }
+                      }}
+                      className="nv-btn-secondary px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
+                    >
+                      Verify &amp; Export
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                aria-label="Import .nisvault or .json backup file"
+                accept=".json,.nisvault,application/json"
+                onChange={(e) => void handleImportFile(e)}
+                className="hidden"
+              />
+
               <button
                 type="button"
-                onClick={() => {
-                  setImportError(null);
-                  if (snapshot.settings.lockEnabled) {
-                    setShowPlainExportPinBox((v) => !v);
-                    setShowPlainExportWarnBox(false);
-                  } else {
-                    setShowPlainExportWarnBox((v) => !v);
-                    setShowPlainExportPinBox(false);
-                  }
-                }}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[11px] font-medium text-[#575F6B] dark:text-slate-300"
+                onClick={() => fileInputRef.current?.click()}
+                className="nv-btn-secondary w-full text-[13px]"
               >
-                <Download className="h-3 w-3" />
-                Export Unencrypted JSON
+                <Upload className="h-4 w-4" />
+                Import .nisvault / .json Backup
+              </button>
+
+              {pendingEncryptedRaw && (
+                <div className="space-y-2.5 rounded-[18px] bg-[var(--nv-surface-2)] p-3.5">
+                  <p className="text-[12px] font-semibold text-[var(--nv-ink)]">
+                    Enter passphrase to decrypt backup:
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      aria-label="Backup decryption passphrase"
+                      value={importPassphrase}
+                      onChange={(e) => setImportPassphrase(e.target.value)}
+                      placeholder="Passphrase"
+                      className="nv-input min-w-0 flex-1 bg-[var(--nv-surface-1)] px-3 py-2 text-[13px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleDecryptAndImport()}
+                      className="nv-btn-secondary bg-[var(--nv-accent-soft)] px-4 text-[12px] text-[var(--nv-accent-ink)]"
+                    >
+                      Unlock
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {importError && (
+                <p
+                  role="alert"
+                  className="text-[12px] font-medium text-[var(--nv-danger)]"
+                >
+                  {importError}
+                </p>
+              )}
+            </FlatListGroup>
+          </section>
+
+          {/* Legal / Utility Footer */}
+          <footer className="space-y-2 pt-2">
+            <nav
+              aria-label="Legal and account deletion links"
+              className="flex flex-wrap items-center justify-center gap-2"
+            >
+              <button
+                type="button"
+                onClick={onOpenPrivacy}
+                className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-muted)]"
+              >
+                Privacy Policy
+              </button>
+              <Link
+                href="/terms/"
+                className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-muted)]"
+              >
+                Terms of Service
+              </Link>
+              <Link
+                href="/delete-account/"
+                className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-muted)]"
+              >
+                Delete Account
+              </Link>
+            </nav>
+
+            <div className="flex flex-col items-center">
+              {confirmErase ? (
+                <TonalCard surface="base" padding="md" className="w-full space-y-2.5">
+                  <p className="text-[12px] font-semibold text-center text-[var(--nv-danger)]">
+                    Erase all local Vault notes, expenses, alerts, and settings?
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmErase(false)}
+                      className="nv-btn-secondary flex-1 text-[12px]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setConfirmErase(false);
+                        await eraseAllData();
+                        resetSecretDrafts();
+                      }}
+                      className="nv-btn-secondary flex-1 bg-[var(--nv-danger)] text-[12px] text-white"
+                    >
+                      Confirm Wipe
+                    </button>
+                  </div>
+                </TonalCard>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmErase(true)}
+                  className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-danger)]"
+                >
+                  Erase All Data
+                </button>
+              )}
+            </div>
+          </footer>
+        </div>
+      )}
+
+      {/* Note Detail Sheet */}
+      {selectedNote && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Vault Note Details"
+          data-testid="vault-note-sheet"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
+          onClick={() => setSelectedNoteId(null)}
+        >
+          <div
+            ref={noteSheetRef}
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="nv-sheet-enter flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
+          >
+            <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-2">
+              <div>
+                <h2 className="font-display text-[19px] font-bold tracking-[-0.02em]">
+                  Vault Note
+                </h2>
+                <p className="nv-meta-quiet">
+                  {formatShortTimestamp(selectedNote.createdAt)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedNoteId(null)}
+                aria-label="Close note"
+                className="nv-icon-btn"
+              >
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            {showPlainExportWarnBox && !snapshot.settings.lockEnabled && (
-              <div
-                role="region"
-                aria-label="Plaintext export security warning"
-                className="space-y-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3"
-              >
-                <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
-                  Unencrypted Plaintext Warning: this JSON file is NOT encrypted and exposes all Vault notes, expenses, and split IOUs in readable text. Prefer Encrypted Backup (.nisvault) for sharing or cloud storage.
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3 space-y-4">
+              <TonalCard surface="elevated" radius="md" padding="md">
+                <p className="text-[14px] leading-relaxed text-[var(--nv-ink)] whitespace-pre-wrap break-words">
+                  {selectedNote.content}
                 </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowPlainExportWarnBox(false)}
-                    className="min-h-[44px] flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setShowPlainExportWarnBox(false);
-                      await exportBackup();
-                    }}
-                    className="min-h-[44px] flex-1 rounded-lg bg-[#9A5B00] px-3 py-2 text-[11px] font-semibold text-white"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Export Unencrypted JSON Anyway
-                  </button>
+              </TonalCard>
+
+              {selectedNote.tags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {selectedNote.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full bg-[var(--nv-surface-2)] px-3 py-1 text-[11px] font-semibold text-[var(--nv-muted)]"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
                 </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyNote(selectedNote.id, selectedNote.content)
+                  }
+                  className="nv-btn-secondary w-full text-[13px]"
+                >
+                  {copiedId === selectedNote.id ? (
+                    <>
+                      <Check className="h-4 w-4 text-[var(--nv-success)]" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      Copy
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  aria-pressed={selectedNote.pinned}
+                  onClick={() => void togglePinNote(selectedNote.id)}
+                  className={`nv-btn-secondary w-full text-[13px] ${
+                    selectedNote.pinned ? "text-[var(--nv-accent-ink)]" : ""
+                  }`}
+                >
+                  <Pin className="h-4 w-4" />
+                  {selectedNote.pinned ? "Unpin" : "Pin"}
+                </button>
               </div>
-            )}
+            </div>
 
-            {showPlainExportPinBox && snapshot.settings.lockEnabled && (
-              <div className="space-y-2 rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-3">
-                <p className="text-[11px] font-semibold">
-                  Verify Vault PIN before unencrypted JSON export:
-                </p>
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    aria-label="Current PIN for unencrypted export"
-                    inputMode="numeric"
-                    maxLength={8}
-                    value={plainExportPin}
-                    onChange={(e) => setPlainExportPin(e.target.value)}
-                    placeholder="Current PIN"
-                    className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const ok = await exportBackup(plainExportPin.trim());
-                      if (ok) {
-                        setPlainExportPin("");
-                        setShowPlainExportPinBox(false);
-                      }
-                    }}
-                    className="min-h-[44px] rounded-lg border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white"
-                  >
-                    Verify &amp; Export
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              aria-label="Import .nisvault or .json backup file"
-              accept=".json,.nisvault,application/json"
-              onChange={(e) => void handleImportFile(e)}
-              className="hidden"
-            />
-
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#757C87] dark:border-white/25 py-2.5 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              Import .nisvault / .json Backup
-            </button>
-
-            {pendingEncryptedRaw && (
-              <div className="space-y-2 rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-3">
-                <p className="text-[11px] font-semibold">
-                  Enter passphrase to decrypt backup:
-                </p>
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    aria-label="Backup decryption passphrase"
-                    value={importPassphrase}
-                    onChange={(e) => setImportPassphrase(e.target.value)}
-                    placeholder="Passphrase"
-                    className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-2 text-[12px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleDecryptAndImport()}
-                    className="min-h-[44px] rounded-lg border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white"
-                  >
-                    Unlock
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {importError && (
-              <p
-                role="alert"
-                className="text-[11px] font-medium text-[#C81E1E] dark:text-red-400"
-              >
-                {importError}
-              </p>
-            )}
-          </section>
-
-          {/* Bottom 3-Column Utility Actions */}
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => void loadSampleDay()}
-              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] py-3 text-[11px] font-semibold text-[#1648F5] dark:text-[#4D78FF] chassis-shadow"
-            >
-              <Sparkles className="h-4 w-4" />
-              Demo Day
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenPrivacy}
-              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] py-3 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] chassis-shadow"
-            >
-              <FileText className="h-4 w-4" />
-              Privacy Policy
-            </button>
-
-            {confirmErase ? (
+            <div className="shrink-0 bg-[var(--nv-sheet-bg)] px-5 py-3 space-y-1.5">
               <button
                 type="button"
-                onClick={async () => {
-                  setConfirmErase(false);
-                  await eraseAllData();
-                  resetSecretDrafts();
+                data-testid="note-sheet-delete-btn"
+                onClick={() => {
+                  const id = selectedNote.id;
+                  setSelectedNoteId(null);
+                  void deleteEntry("note", id);
                 }}
-                className="flex flex-col items-center justify-center gap-1 rounded-2xl bg-[#C81E1E] py-3 text-[11px] font-semibold text-white shadow-xs"
+                className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-danger)]"
               >
-                <Trash2 className="h-4 w-4" />
-                Confirm Wipe
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete Note
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmErase(true)}
-                className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] py-3 text-[11px] font-semibold text-[#C81E1E] dark:text-red-400 chassis-shadow"
-              >
-                <Trash2 className="h-4 w-4" />
-                Erase Data
-              </button>
-            )}
-          </div>
 
-          <nav
-            aria-label="Legal and account deletion links"
-            className="flex flex-wrap items-center justify-center gap-4 pt-1"
-          >
-            <Link
-              href="/terms/"
-              className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
-            >
-              Terms of Service
-            </Link>
-            <Link
-              href="/delete-account/"
-              className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
-            >
-              Data &amp; Account Deletion
-            </Link>
-          </nav>
+              {onEditNote && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const note = selectedNote;
+                    setSelectedNoteId(null);
+                    onEditNote(note);
+                  }}
+                  className="nv-btn-primary w-full text-[14px]"
+                >
+                  <Edit3 className="h-4 w-4" />
+                  Edit Note
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

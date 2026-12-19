@@ -10,7 +10,6 @@ import {
   Copy,
   Download,
   Edit3,
-  KeyRound,
   Lock,
   LogOut,
   Pin,
@@ -18,7 +17,6 @@ import {
   RefreshCw,
   Search,
   Trash2,
-  Upload,
   X,
 } from "lucide-react";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
@@ -93,9 +91,7 @@ export function VaultTab({
     disablePinLock,
     setBiometricLock,
     lockAppNow,
-    exportBackup,
     exportEncryptedBackup,
-    importBackup,
     syncCloudTwoWay,
     signOutCloud,
     deleteCloudAccount,
@@ -120,20 +116,12 @@ export function VaultTab({
   const [showDisablePinBox, setShowDisablePinBox] = useState(false);
   const [disablePinDraft, setDisablePinDraft] = useState("");
   const [confirmForgotReset, setConfirmForgotReset] = useState(false);
-  const [showPlainExportPinBox, setShowPlainExportPinBox] = useState(false);
-  const [showPlainExportWarnBox, setShowPlainExportWarnBox] = useState(false);
-  const [plainExportPin, setPlainExportPin] = useState("");
-  const [geminiDraft, setGeminiDraft] = useState(snapshot.settings.geminiApiKey);
   const [syncPassDraft, setSyncPassDraft] = useState(
     snapshot.settings.cloudSyncPassphrase ?? ""
   );
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [backupPassphrase, setBackupPassphrase] = useState("");
-  const [pendingEncryptedRaw, setPendingEncryptedRaw] = useState<string | null>(
-    null
-  );
-  const [importPassphrase, setImportPassphrase] = useState("");
-  const [importError, setImportError] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
   const [confirmErase, setConfirmErase] = useState(false);
 
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>({
@@ -144,7 +132,6 @@ export function VaultTab({
   });
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -162,15 +149,9 @@ export function VaultTab({
     setDisablePinDraft("");
     setShowDisablePinBox(false);
     setConfirmForgotReset(false);
-    setPlainExportPin("");
-    setShowPlainExportPinBox(false);
-    setShowPlainExportWarnBox(false);
-    setGeminiDraft("");
     setSyncPassDraft("");
     setBackupPassphrase("");
-    setPendingEncryptedRaw(null);
-    setImportPassphrase("");
-    setImportError(null);
+    setBackupError(null);
     setSyncMessage(null);
   };
 
@@ -267,37 +248,6 @@ export function VaultTab({
     }
     const res = await syncCloudTwoWay();
     setSyncMessage(res.message);
-  };
-
-  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImportError(null);
-    if (file.size > 10 * 1024 * 1024) {
-      setImportError("Backup file exceeds 10 MB limit.");
-      e.target.value = "";
-      return;
-    }
-    const text = await file.text();
-    const res = await importBackup(text, "merge");
-    if (!res.ok && res.needsPassphrase) {
-      setPendingEncryptedRaw(text);
-    } else if (!res.ok) {
-      setImportError(res.error ?? "Invalid backup file.");
-    }
-    e.target.value = "";
-  };
-
-  const handleDecryptAndImport = async () => {
-    if (!pendingEncryptedRaw || !importPassphrase) return;
-    setImportError(null);
-    const res = await importBackup(pendingEncryptedRaw, "merge", importPassphrase);
-    if (res.ok) {
-      setPendingEncryptedRaw(null);
-      setImportPassphrase("");
-    } else {
-      setImportError(res.error ?? "Incorrect passphrase.");
-    }
   };
 
   return (
@@ -823,7 +773,7 @@ export function VaultTab({
             </div>
           </section>
 
-          {/* 2. Cloud Sync & Custom AI Key Section */}
+          {/* 2. Cloud Sync Section */}
           <section className="space-y-2.5" aria-label="Cloud Sync settings">
             <p className="nv-label-quiet px-1">Cloud Sync</p>
 
@@ -965,46 +915,10 @@ export function VaultTab({
                 )}
               </div>
             </FlatListGroup>
-
-            {/* Custom AI Key (Gemini) */}
-            <p className="nv-label-quiet px-1 pt-2">Custom AI Key (Gemini)</p>
-            <FlatListGroup>
-              <div className="px-4 py-3.5 space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <KeyRound className="h-4 w-4 text-[var(--nv-accent-ink)]" />
-                  <span className="text-[13px] font-semibold text-[var(--nv-ink)]">
-                    Gemini API Key (Optional)
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    aria-label="Gemini API key"
-                    value={geminiDraft}
-                    onChange={(e) => setGeminiDraft(e.target.value)}
-                    placeholder="AIza... (stored only on this device)"
-                    className="nv-input min-w-0 flex-1 px-3 py-2 text-[13px]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const cleanGeminiKey = geminiDraft.trim();
-                      void updateSettings(
-                        { geminiApiKey: cleanGeminiKey },
-                        cleanGeminiKey ? "Gemini key saved locally" : "Gemini key cleared"
-                      );
-                    }}
-                    className="nv-btn-secondary shrink-0 px-4 text-[12px] text-[var(--nv-accent-ink)]"
-                  >
-                    Save
-                  </button>
-                </div>
-              </div>
-            </FlatListGroup>
           </section>
 
           {/* 3. Backups Section */}
-          <section className="space-y-2.5" aria-label="Backup and restore settings">
+          <section className="space-y-2.5" aria-label="Backup settings">
             <p className="nv-label-quiet px-1">Backups</p>
 
             <FlatListGroup className="p-4 space-y-3">
@@ -1021,9 +935,9 @@ export function VaultTab({
               <button
                 type="button"
                 onClick={() => {
-                  setImportError(null);
+                  setBackupError(null);
                   if (backupPassphrase.trim().length < 8) {
-                    setImportError(
+                    setBackupError(
                       "Passphrase must be at least 8 characters for AES-256 export."
                     );
                     return;
@@ -1036,138 +950,12 @@ export function VaultTab({
                 Encrypted Backup (.nisvault)
               </button>
 
-              <div className="flex flex-col items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setImportError(null);
-                    if (snapshot.settings.lockEnabled) {
-                      setShowPlainExportPinBox((v) => !v);
-                      setShowPlainExportWarnBox(false);
-                    } else {
-                      setShowPlainExportWarnBox((v) => !v);
-                      setShowPlainExportPinBox(false);
-                    }
-                  }}
-                  className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-muted)]"
-                >
-                  Export Unencrypted JSON
-                </button>
-              </div>
-
-              {showPlainExportWarnBox && !snapshot.settings.lockEnabled && (
-                <div
-                  role="region"
-                  aria-label="Plaintext export security warning"
-                  className="space-y-2.5 rounded-[18px] bg-[var(--nv-warning-soft)] p-3.5"
-                >
-                  <p className="text-[12px] font-semibold leading-relaxed text-[var(--nv-warning)]">
-                    Unencrypted Plaintext Warning: this JSON file is NOT encrypted and exposes all Vault notes, expenses, and Friend splits in readable text. Prefer Encrypted Backup (.nisvault) for sharing or cloud storage.
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowPlainExportWarnBox(false)}
-                      className="nv-btn-secondary flex-1 text-[12px]"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setShowPlainExportWarnBox(false);
-                        await exportBackup();
-                      }}
-                      className="nv-btn-secondary flex-1 bg-[#8F5200] text-[12px] text-white"
-                    >
-                      Export Unencrypted JSON Anyway
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {showPlainExportPinBox && snapshot.settings.lockEnabled && (
-                <div className="space-y-2.5 rounded-[18px] bg-[var(--nv-surface-2)] p-3.5">
-                  <p className="text-[12px] font-semibold text-[var(--nv-ink)]">
-                    Verify Vault PIN before unencrypted JSON export:
-                  </p>
-                  <div className="flex gap-2">
-                    <input
-                      type="password"
-                      aria-label="Current PIN for unencrypted export"
-                      inputMode="numeric"
-                      maxLength={8}
-                      value={plainExportPin}
-                      onChange={(e) => setPlainExportPin(e.target.value)}
-                      placeholder="Current PIN"
-                      className="nv-input font-mono-num min-w-0 flex-1 bg-[var(--nv-surface-1)] px-3 py-2 text-[13px]"
-                    />
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const ok = await exportBackup(plainExportPin.trim());
-                        if (ok) {
-                          setPlainExportPin("");
-                          setShowPlainExportPinBox(false);
-                        }
-                      }}
-                      className="nv-btn-secondary px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
-                    >
-                      Verify &amp; Export
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                aria-label="Import .nisvault or .json backup file"
-                accept=".json,.nisvault,application/json"
-                onChange={(e) => void handleImportFile(e)}
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="nv-btn-secondary w-full text-[13px]"
-              >
-                <Upload className="h-4 w-4" />
-                Import .nisvault / .json Backup
-              </button>
-
-              {pendingEncryptedRaw && (
-                <div className="space-y-2.5 rounded-[18px] bg-[var(--nv-surface-2)] p-3.5">
-                  <p className="text-[12px] font-semibold text-[var(--nv-ink)]">
-                    Enter passphrase to decrypt backup:
-                  </p>
-                  <div className="flex gap-2">
-                    <input
-                      type="password"
-                      aria-label="Backup decryption passphrase"
-                      value={importPassphrase}
-                      onChange={(e) => setImportPassphrase(e.target.value)}
-                      placeholder="Passphrase"
-                      className="nv-input min-w-0 flex-1 bg-[var(--nv-surface-1)] px-3 py-2 text-[13px]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleDecryptAndImport()}
-                      className="nv-btn-secondary bg-[var(--nv-accent-soft)] px-4 text-[12px] text-[var(--nv-accent-ink)]"
-                    >
-                      Unlock
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {importError && (
+              {backupError && (
                 <p
                   role="alert"
                   className="text-[12px] font-medium text-[var(--nv-danger)]"
                 >
-                  {importError}
+                  {backupError}
                 </p>
               )}
             </FlatListGroup>

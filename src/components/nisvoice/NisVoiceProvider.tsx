@@ -1048,6 +1048,13 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
+      await store.updateSettings({
+        lockEnabled: false,
+        biometricLockEnabled: false,
+        pinSalt: "",
+        pinHash: "",
+      });
+
       if (isNativeApp()) {
         const { clearBiometricVaultKey } = await import("@/lib/nisvoice/native/security-bridge");
         await clearBiometricVaultKey();
@@ -1056,13 +1063,6 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       await driver.saveLockGuard({ failedAttempts: 0, cooldownUntil: null });
       setFailedLockAttempts(0);
       setLockCooldownUntil(null);
-
-      await store.updateSettings({
-        lockEnabled: false,
-        biometricLockEnabled: false,
-        pinSalt: "",
-        pinHash: "",
-      });
       writeLockHint(false);
       setIsLocked(false);
       void hapticMedium(store.getSnapshot().settings.hapticsEnabled);

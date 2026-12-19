@@ -55,6 +55,8 @@ test.describe("NisVoice pre-release E2E suite", () => {
     page,
   }) => {
     await page.goto("/");
+    await page.getByLabel("Capture note or transaction").fill("Paid 240 coffee");
+    await page.getByTestId("save-drop-btn").click();
     await page.getByTestId("nav-tab-vault").click();
     await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
 
@@ -93,6 +95,22 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByTestId("vault-screen")).toBeVisible();
     await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
     await expect(page.getByText("App Lock Active")).toBeVisible();
+
+    // Disabling PIN must unseal IndexedDB without clearing active workspace data
+    await page.getByRole("button", { name: /^Disable$/i }).click();
+    await page.getByLabel("Current PIN to disable lock").fill("4291");
+    await page.getByRole("button", { name: /^Confirm Disable$/i }).click();
+    await expect(page.getByText("App Lock Active")).toHaveCount(0);
+    await expect(page.getByLabel("Set 4 to 8 digit Vault PIN")).toBeVisible();
+
+    await page.getByTestId("nav-tab-capture").click();
+    await expect(page.getByText("Recent Captures (1)")).toBeVisible();
+    await expect(page.getByText("Paid 240 coffee")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId("lock-overlay")).toHaveCount(0);
+    await expect(page.getByText("Recent Captures (1)")).toBeVisible();
+    await expect(page.getByText("Paid 240 coffee")).toBeVisible();
   });
 
   test("Edit modal opens, saves sub-1 decimal amounts, and closes via Escape at 667x375", async ({

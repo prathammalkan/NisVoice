@@ -11,9 +11,7 @@ import { ToggleSwitch } from "@/components/nisvoice/SettingsControls";
 import { FlatListRow, SegmentedControl } from "@/components/nisvoice/shared";
 import {
   CURRENCY_META,
-  SPEECH_LOCALE_OPTIONS,
   type SupportedCurrency,
-  type SupportedSpeechLocale,
 } from "@/lib/nisvoice/types";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 
@@ -92,7 +90,7 @@ function SettingsMainDialog({
               Settings
             </h2>
             <p className="nv-meta-quiet">
-              Appearance, currency, voice language &amp; alerts
+              Appearance, currency &amp; alerts
             </p>
           </div>
           <button
@@ -124,10 +122,11 @@ function SettingsMainDialog({
             />
           </section>
 
-          {/* 2. Currency & Language */}
+          {/* 2. Currency */}
           <section className="space-y-1">
-            <p className="nv-label-quiet px-1 pb-1">Currency &amp; Language</p>
+            <p className="nv-label-quiet px-1 pb-1">Currency</p>
             <FlatListRow
+              divider={false}
               className="px-1"
               title={
                 <label htmlFor="nv-settings-currency" className="cursor-pointer">
@@ -155,54 +154,11 @@ function SettingsMainDialog({
                 </select>
               }
             />
-
-            <FlatListRow
-              divider={false}
-              className="px-1"
-              title={
-                <label htmlFor="nv-settings-speech" className="cursor-pointer">
-                  Voice Language
-                </label>
-              }
-              subtitle="Speech recognition accent & locale"
-              trailing={
-                <select
-                  id="nv-settings-speech"
-                  aria-label="Voice Recognition Language"
-                  value={snapshot.settings.speechLocale ?? "en-IN"}
-                  onChange={(e) =>
-                    void updateSettings({
-                      speechLocale: e.target.value as SupportedSpeechLocale,
-                    })
-                  }
-                  className="nv-input min-h-[44px] px-3 py-2 text-[13px] font-semibold max-w-[160px]"
-                >
-                  {SPEECH_LOCALE_OPTIONS.map((loc) => (
-                    <option key={loc.code} value={loc.code}>
-                      {loc.label}
-                    </option>
-                  ))}
-                </select>
-              }
-            />
           </section>
 
           {/* 3. Alerts */}
           <section className="space-y-1">
             <p className="nv-label-quiet px-1 pb-1">Alerts</p>
-            <FlatListRow
-              className="px-1"
-              title="Haptics"
-              subtitle="Subtle touch feedback on save & settle"
-              trailing={
-                <ToggleSwitch
-                  checked={snapshot.settings.hapticsEnabled}
-                  label="Toggle Haptic Feedback"
-                  onToggle={(next) => void updateSettings({ hapticsEnabled: next })}
-                />
-              }
-            />
-
             <FlatListRow
               divider={false}
               className="px-1"
@@ -234,7 +190,7 @@ function SettingsMainDialog({
           </section>
 
           <p className="px-1 text-[12px] text-[var(--nv-muted)]">
-            App Lock, biometrics, Cloud Sync, AI key, and backups live under Vault → Lock &amp; Backups.
+            App Lock, biometrics, Cloud Sync, and encrypted backups live under Vault → Lock &amp; Backups.
           </p>
         </div>
 

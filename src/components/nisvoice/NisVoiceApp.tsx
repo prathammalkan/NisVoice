@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { RotateCcw, Shield, X } from "lucide-react";
+import { Shield, X } from "lucide-react";
 import { BottomNav } from "@/components/nisvoice/BottomNav";
 import { CaptureTab } from "@/components/nisvoice/CaptureTab";
 import { NisVoiceErrorBoundary } from "@/components/nisvoice/NisVoiceErrorBoundary";
@@ -14,10 +14,12 @@ import {
 import { aggregatePeopleBalances, bucketReminders } from "@/lib/nisvoice/ledger-math";
 import type { ParsedActionDraft } from "@/lib/nisvoice/types";
 
+import { UndoToast } from "@/components/nisvoice/shared";
+
 const TabFallback = () => (
   <div
     aria-busy="true"
-    className="h-44 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] animate-pulse"
+    className="h-44 rounded-[22px] bg-[var(--nv-surface-1)] animate-pulse"
   />
 );
 
@@ -88,7 +90,7 @@ function NisVoiceShell() {
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
-  const radarBadge = useMemo(() => {
+  const scheduleBadge = useMemo(() => {
     const buckets = bucketReminders(snapshot.reminders);
     return buckets.overdue.length + buckets.today.length;
   }, [snapshot.reminders]);
@@ -100,14 +102,14 @@ function NisVoiceShell() {
 
   if (!hydrated) {
     return (
-      <div className="flex h-dvh flex-col items-center justify-center bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6] px-6">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 text-[#1648F5] dark:text-[#4D78FF]">
+      <div className="flex h-dvh flex-col items-center justify-center bg-[var(--nv-canvas)] text-[var(--nv-ink)] px-6">
+        <div className="flex h-14 w-14 items-center justify-center rounded-[20px] bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]">
           <Shield className="h-6 w-6" />
         </div>
-        <p className="font-display mt-3 text-[18px] font-bold tracking-[-0.02em]">
+        <p className="font-display mt-3.5 text-[18px] font-bold tracking-[-0.02em]">
           NisVoice
         </p>
-        <p className="mt-1 text-[12px] text-[#575F6B] dark:text-slate-400">
+        <p className="mt-1 text-[12px] text-[var(--nv-muted)]">
           Opening private on-device vault...
         </p>
       </div>
@@ -119,7 +121,7 @@ function NisVoiceShell() {
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6]">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--nv-canvas)] text-[var(--nv-ink)]">
       <main className="flex-1 overflow-y-auto nis-scroll safe-top">
         <div className="mx-auto w-full max-w-md px-4 pt-1 pb-24">
           {hasDemoData && !demoBannerDismissed && (
@@ -127,30 +129,27 @@ function NisVoiceShell() {
               role="region"
               aria-label="Demo mode controls"
               data-testid="demo-mode-banner"
-              className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/35 bg-amber-500/12 px-3.5 py-2.5 chassis-shadow"
+              className="nv-fade-enter mb-3.5 flex items-center justify-between gap-2 rounded-[22px] bg-[var(--nv-warning-soft)] px-4 py-2.5"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-[12px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-                  Exit Demo &amp; Clear Sample Data
-                </p>
-                <p className="text-[11px] text-[#575F6B] dark:text-slate-300">
-                  Sample records are active alongside your entries.
+                <p className="text-[12px] font-semibold text-[var(--nv-warning)]">
+                  Sample demo data active
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   data-testid="clear-demo-data-btn"
                   onClick={() => void clearDemoData()}
-                  className="min-h-[44px] rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-3 py-1.5 text-[11px] font-semibold text-white"
+                  className="nv-press min-h-[44px] rounded-full bg-[var(--nv-surface-1)] px-3.5 py-2 text-[11px] font-semibold text-[var(--nv-ink)]"
                 >
-                  Clear Demo Data
+                  Exit Demo &amp; Clear Sample Data
                 </button>
                 <button
                   type="button"
                   aria-label="Dismiss demo banner"
                   onClick={dismissDemoBanner}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
+                  className="nv-press inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[var(--nv-warning)] hover:bg-black/5 dark:hover:bg-white/10"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -163,16 +162,16 @@ function NisVoiceShell() {
               role="region"
               aria-label="Reminder permission prompt"
               data-testid="notif-rationale-banner"
-              className="mb-3 rounded-2xl border border-[#1648F5]/25 dark:border-[#4D78FF]/30 bg-[#1648F5]/[0.07] dark:bg-[#4D78FF]/10 p-3.5 chassis-shadow space-y-2.5"
+              className="nv-fade-enter mb-3.5 rounded-[22px] bg-[var(--nv-accent-soft)] p-4 space-y-3"
             >
-              <p className="text-[12px] leading-relaxed text-[#111315] dark:text-[#F3F4F6] font-medium">
+              <p className="text-[13px] leading-relaxed text-[var(--nv-ink)] font-medium">
                 Allow alerts so NisVoice can warn you before trials and bills are due.
               </p>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={dismissNotificationRationale}
-                  className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-1.5 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
+                  className="nv-btn-tertiary px-3.5 text-[12px]"
                 >
                   Not Now
                 </button>
@@ -180,7 +179,7 @@ function NisVoiceShell() {
                   type="button"
                   data-testid="confirm-notif-rationale-btn"
                   onClick={() => void confirmNotificationPermission()}
-                  className="min-h-[44px] rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-1.5 text-[11px] font-semibold text-white"
+                  className="nv-btn-primary px-4 text-[12px]"
                 >
                   Allow Alerts
                 </button>
@@ -231,42 +230,18 @@ function NisVoiceShell() {
 
       {/* Floating Feedback Toast above BottomNav */}
       {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-[88px] left-1/2 z-40 w-[calc(100%-32px)] max-w-[416px] -translate-x-1/2 pointer-events-auto"
-        >
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111315] dark:bg-[#1E222B] px-3.5 py-2.5 text-white shadow-xl">
-            <span className="text-[12px] font-medium truncate">{toast.message}</span>
-            <div className="flex items-center gap-2 shrink-0">
-              {(toast.undoDropId || toast.undoAction) && (
-                <button
-                  type="button"
-                  data-testid="toast-undo-btn"
-                  onClick={() => void triggerToastUndo()}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-transparent bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white active:scale-95"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  Undo
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={dismissToast}
-                aria-label="Dismiss toast"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/80 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <UndoToast
+          message={toast.message}
+          canUndo={Boolean(toast.undoDropId || toast.undoAction)}
+          onUndo={() => void triggerToastUndo()}
+          onDismiss={dismissToast}
+        />
       )}
 
       <BottomNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        radarBadge={radarBadge}
+        radarBadge={scheduleBadge}
         splitsBadge={splitsBadge}
       />
 

@@ -46,9 +46,9 @@ export function SettingsTriggerButton({ onClick }: { onClick?: () => void }) {
       onClick={onClick}
       aria-label="Open Settings"
       data-testid="open-settings-btn"
-      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5 active:scale-95"
+      className="nv-icon-btn"
     >
-      <Settings className="h-4 w-4" />
+      <Settings className="h-4 w-4" strokeWidth={2} />
     </button>
   );
 }

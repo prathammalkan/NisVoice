@@ -9,23 +9,33 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import {
+  BellRing,
   Check,
   Edit3,
   Lock,
   Mic,
   MicOff,
+  PenLine,
   RotateCcw,
   Sparkles,
+  StickyNote,
+  Users,
+  Wallet,
   X,
 } from "lucide-react";
 import { SettingsTriggerButton } from "@/components/nisvoice/SettingsControls";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
+import {
+  AnimatedAmount,
+  AnimatedMultiCurrency,
+  FlatListGroup,
+  FlatListRow,
+  TonalCard,
+} from "@/components/nisvoice/shared";
 import { formatDueLabel, formatShortTimestamp } from "@/lib/nisvoice/format";
 import {
   aggregatePeopleBalances,
   bucketReminders,
-  formatMoney,
-  formatMultiCurrencyMap,
   summarizeSpends,
 } from "@/lib/nisvoice/ledger-math";
 import {
@@ -43,6 +53,7 @@ interface CaptureTabProps {
     onSave: (idx: number, nextDraft: ParsedActionDraft) => void
   ) => void;
   onOpenSettings?: () => void;
+  onOpenQuickAmount?: () => void;
 }
 
 const QUICK_STARTERS = [
@@ -60,7 +71,7 @@ const QUICK_STARTERS = [
   },
   {
     icon: "🎬",
-    title: "Trial Guard",
+    title: "Trial Alert",
     sub: "Netflix 7 day trial ends Sunday",
     text: "Netflix 7 day trial ends Sunday",
   },
@@ -89,51 +100,69 @@ function hasSeenMicRationale(): boolean {
   }
 }
 
-function draftBadgeMeta(
-  draft: ParsedActionDraft,
-  currency: SupportedCurrency = "INR"
-) {
+function getDraftVisual(draft: ParsedActionDraft) {
   if (draft.kind === "spend") {
     return {
-      label: "SPEND",
-      badgeClass:
-        "bg-[#15803D]/12 text-[#116932] dark:bg-emerald-500/15 dark:text-emerald-300",
+      icon: Wallet,
+      iconTone:
+        "bg-[var(--nv-success-soft)] text-[var(--nv-success)]",
       title: draft.title,
-      detail: `${draft.direction === "income" ? "+" : ""}${formatMoney(draft.amount, draft.currency ?? currency)} · ${draft.category} · ${draft.paymentMode.toUpperCase()}`,
+      detail: `${draft.category} · ${draft.paymentMode.toUpperCase()}`,
+      amount: draft.amount,
+      currency: draft.currency,
+      amountPrefix: draft.direction === "income" ? "+" : "",
+      amountTone:
+        draft.direction === "income"
+          ? "text-[var(--nv-success)]"
+          : "text-[var(--nv-ink)]",
     };
   }
   if (draft.kind === "iou") {
     return {
-      label: "SPLIT",
-      badgeClass:
-        "bg-[#1648F5]/12 text-[#1648F5] dark:bg-[#4D78FF]/15 dark:text-[#7FA2FF]",
-      title: `${draft.person} (${draft.direction === "owed_to_me" ? "owes you" : "you owe"})`,
-      detail: `${formatMoney(draft.amount, draft.currency ?? currency)}${draft.note ? ` · ${draft.note}` : ""}`,
+      icon: Users,
+      iconTone:
+        "bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]",
+      title: `${draft.person} · ${draft.direction === "owed_to_me" ? "owes you" : "you owe"}`,
+      detail: draft.note || "Friend split",
+      amount: draft.amount,
+      currency: draft.currency,
+      amountPrefix: "",
+      amountTone: "text-[var(--nv-accent-ink)]",
     };
   }
   if (draft.kind === "reminder") {
     const due = formatDueLabel(draft.dueAt);
     return {
-      label: draft.reminderKind === "trial_exit" ? "TRIAL" : "RADAR",
-      badgeClass:
-        "bg-amber-500/15 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300",
+      icon: BellRing,
+      iconTone:
+        "bg-[var(--nv-warning-soft)] text-[var(--nv-warning)]",
       title: draft.title,
-      detail: due.label,
+      detail: `${draft.reminderKind === "trial_exit" ? "Trial Alert" : "Schedule"} · ${due.label}`,
+      amount: null as number | null,
+      currency: undefined,
+      amountPrefix: "",
+      amountTone: "",
     };
   }
   return {
-    label: "NOTE",
-    badgeClass:
-      "bg-slate-500/15 text-slate-700 dark:bg-white/10 dark:text-slate-300",
+    icon: StickyNote,
+    iconTone: "bg-[var(--nv-surface-2)] text-[var(--nv-muted)]",
     title: draft.content,
     detail:
       draft.tags.length > 0
         ? draft.tags.map((t) => `#${t}`).join(" ")
-        : "Private vault note",
+        : "Private note",
+    amount: null as number | null,
+    currency: undefined,
+    amountPrefix: "",
+    amountTone: "",
   };
 }
 
-export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
+export function CaptureTab({
+  onEditDraft,
+  onOpenSettings,
+}: CaptureTabProps) {
   const {
     snapshot,
     composerText,
@@ -159,6 +188,7 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
   }>({ text: "", map: {} });
   const [aiLoading, setAiLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [showExamples, setShowExamples] = useState(false);
   const [aiOverride, setAiOverride] = useState<{
     text: string;
     drafts: ParsedActionDraft[];
@@ -189,6 +219,7 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
   }, []);
 
   const deferredText = useDeferredValue(composerText);
+  const activeCurrency = snapshot.settings.currency ?? "INR";
 
   const excludedIndices = useMemo(
     () => (excludedState.text === deferredText ? excludedState.indices : []),
@@ -215,8 +246,8 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
   );
 
   const spendSummary = useMemo(
-    () => summarizeSpends(snapshot.spends, undefined, snapshot.settings.currency ?? "INR"),
-    [snapshot.spends, snapshot.settings.currency]
+    () => summarizeSpends(snapshot.spends, undefined, activeCurrency),
+    [snapshot.spends, activeCurrency]
   );
   const todayTotalsMap = useMemo(() => {
     const out: Partial<Record<SupportedCurrency, number>> = {};
@@ -230,16 +261,16 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
     () => aggregatePeopleBalances(snapshot.ious),
     [snapshot.ious]
   );
-  const radarBuckets = useMemo(
+  const scheduleBuckets = useMemo(
     () => bucketReminders(snapshot.reminders),
     [snapshot.reminders]
   );
 
-  const openRadarCount =
-    radarBuckets.overdue.length +
-    radarBuckets.today.length +
-    radarBuckets.next7Days.length +
-    radarBuckets.later.length;
+  const openScheduleCount =
+    scheduleBuckets.overdue.length +
+    scheduleBuckets.today.length +
+    scheduleBuckets.next7Days.length +
+    scheduleBuckets.later.length;
 
   const hasAnyData =
     snapshot.drops.length > 0 ||
@@ -249,6 +280,15 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
     snapshot.notes.length > 0;
 
   const hasAiKey = Boolean(snapshot.settings.geminiApiKey.trim());
+
+  const spendById = useMemo(
+    () => new Map(snapshot.spends.map((s) => [s.id, s])),
+    [snapshot.spends]
+  );
+  const iouById = useMemo(
+    () => new Map(snapshot.ious.map((i) => [i.id, i])),
+    [snapshot.ious]
+  );
 
   const beginVoiceCapture = async (options?: { keepComposerFocus?: boolean }) => {
     try {
@@ -365,7 +405,7 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
     const clean = composerText.trim();
     if (!clean) return;
     if (!hasAiKey) {
-      setVoiceError("Add your Gemini API key in Vault > Security & Backup for AI Split.");
+      setVoiceError("Add your Gemini API key in Vault > Lock & Backups for AI Split.");
       return;
     }
     setAiLoading(true);
@@ -375,7 +415,7 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
       clean,
       snapshot.settings.geminiApiKey,
       new Date(),
-      { currency: snapshot.settings.currency ?? "INR" }
+      { currency: activeCurrency }
     );
     setAiLoading(false);
     if (res.usedAi) {
@@ -397,7 +437,7 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
         sessionRef.current = null;
       }
       const savedCount = activeDrafts.length;
-      const nextDropNumber = snapshot.drops.length + 1;
+      const nextCaptureNumber = snapshot.drops.length + 1;
       await saveDrop(composerText, activeDrafts, captureSource);
       setComposerText("");
       setExcludedState({ text: "", indices: [] });
@@ -409,11 +449,11 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
       if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
       setCelebration({
         count: savedCount,
-        dropNumber: nextDropNumber,
+        dropNumber: nextCaptureNumber,
         headline:
           savedCount > 1
-            ? `Auto-split into ${savedCount} organized channels`
-            : "Captured & filed cleanly on device",
+            ? `Split into ${savedCount} organized items`
+            : "Saved privately on device",
       });
       celebrationTimerRef.current = setTimeout(() => setCelebration(null), 4500);
     } finally {
@@ -432,156 +472,37 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
     });
   };
 
+  const showQuickExamples = snapshot.drops.length < 3 || showExamples;
+
   return (
-    <div className="space-y-4 pb-4" data-testid="capture-screen">
-      {/* Compact Header with inline On-Device & Lock pill */}
-      <header className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
-            NisVoice
-          </h1>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D]/10 dark:bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#116932] dark:text-emerald-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#116932] dark:bg-emerald-400" />
-            On-Device
-          </span>
-        </div>
+    <div className="space-y-5 pb-4" data-testid="capture-screen">
+      {/* Quiet Header */}
+      <header className="flex items-center justify-between gap-2 pt-1">
+        <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--nv-ink)]">
+          NisVoice
+        </h1>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {snapshot.settings.lockEnabled ? (
+          {snapshot.settings.lockEnabled && (
             <button
               type="button"
               onClick={lockAppNow}
               aria-label="Lock NisVoice"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
+              className="nv-btn-secondary px-3.5 text-[12px]"
             >
-              <Lock className="h-3 w-3 text-[#1648F5] dark:text-[#4D78FF]" />
+              <Lock className="h-3.5 w-3.5 text-[var(--nv-accent-ink)]" />
               Lock
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setActiveTab("vault")}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
-            >
-              <Lock className="h-3 w-3" />
-              Set PIN
             </button>
           )}
           <SettingsTriggerButton onClick={onOpenSettings} />
         </div>
       </header>
 
-      {/* 3-Column Daily Summary Strip */}
-      <section className="grid grid-cols-3 divide-x divide-[#E4E6EB] dark:divide-white/[0.08] rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] chassis-shadow">
-        <button
-          type="button"
-          onClick={() => setActiveTab("money")}
-          className="px-3 py-3 text-left transition hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
-        >
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            Today
-          </p>
-          <p className="font-mono-num mt-0.5 text-[15px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-            {formatMultiCurrencyMap(todayTotalsMap, snapshot.settings.currency ?? "INR")}
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("money")}
-          className="px-3 py-3 text-left transition hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
-        >
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            Splits
-          </p>
-          <p className="font-mono-num mt-0.5 text-[15px] font-bold text-[#1648F5] dark:text-[#4D78FF]">
-            {peopleAgg.people.length} open
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("today")}
-          className="px-3 py-3 text-left transition hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
-        >
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            Radar
-          </p>
-          <p className="font-mono-num mt-0.5 text-[15px] font-bold text-amber-700 dark:text-amber-300">
-            {openRadarCount} due
-          </p>
-        </button>
-      </section>
-
-      {/* Post-save dark/cobalt celebration banner */}
-      {celebration && (
-        <div
-          data-testid="save-celebration"
-          className="flex items-center justify-between gap-2 rounded-2xl bg-[#111315] dark:bg-[#19233D] border border-[#1648F5]/30 px-4 py-3 text-white shadow-sm"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1648F5] dark:bg-[#2554EB] text-white">
-              <Check className="h-3.5 w-3.5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[12px] font-bold">Drop #{celebration.dropNumber} filed</p>
-              <p className="truncate text-[11px] text-white/80">{celebration.headline}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setCelebration(null)}
-            aria-label="Close celebration"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-white/80 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {/* First-run Hero Card */}
-      {!hasAnyData && !composerText.trim() && (
-        <section className="rounded-2xl border border-[#1648F5]/20 dark:border-[#4D78FF]/25 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1648F5] dark:text-[#4D78FF]">
-            Private &amp; Offline First
-          </p>
-          <h2 className="font-display mt-1 text-[17px] font-bold tracking-[-0.01em]">
-            One messy line. Four calm workspaces.
-          </h2>
-          <p className="mt-1 text-[12px] leading-relaxed text-[#575F6B] dark:text-slate-400">
-            Speak or type expenses, split IOUs, free-trial exits, and private vault codes in one drop. Everything stays privately on your device.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                textareaRef.current?.focus();
-                if (speechMode !== "none" && !isListening) {
-                  void handleToggleMic();
-                }
-              }}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
-            >
-              <Mic className="h-3.5 w-3.5" />
-              Tap &amp; Speak Your First Drop
-            </button>
-            <button
-              type="button"
-              onClick={() => void loadSampleDay()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[12px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-[#1648F5] dark:text-[#4D78FF]" />
-              Experience Demo Day
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* Voice + Text Composer */}
-      <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow space-y-3">
+      {/* Borderless Tonal Composer */}
+      <TonalCard surface="base" radius="lg" padding="md" className="space-y-3">
         {isListening && (
-          <div className="flex items-center justify-between rounded-xl bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 px-3 py-2">
-            <span className="text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]">
+          <div className="nv-fade-enter flex items-center justify-between rounded-[18px] bg-[var(--nv-accent-soft)] px-3.5 py-2.5">
+            <span className="text-[12px] font-semibold text-[var(--nv-accent-ink)]">
               Listening... speak naturally
             </span>
             <span className="flex items-end gap-1 h-4" aria-hidden="true">
@@ -589,7 +510,7 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
                 <span
                   key={i}
                   style={{ animationDelay: `${delay}ms` }}
-                  className="w-1 h-4 rounded-full bg-[#1648F5] dark:bg-[#4D78FF] animate-voice-bar"
+                  className="w-1 h-4 rounded-full bg-[var(--nv-accent)] animate-voice-bar"
                 />
               ))}
             </span>
@@ -599,7 +520,7 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
         <textarea
           ref={textareaRef}
           aria-label="Capture note or transaction"
-          rows={3}
+          rows={4}
           maxLength={3000}
           value={composerText}
           onChange={(e) => {
@@ -612,14 +533,14 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
               void handleSave();
             }
           }}
-          placeholder="Paid 240 petrol via UPI, Aman owes me 800 dinner, Netflix trial ends Sunday 6pm, gate code 4491 #home"
-          className="w-full resize-none rounded-lg bg-transparent text-[14px] leading-relaxed text-[#111315] dark:text-[#F3F4F6] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1648F5] dark:focus-visible:ring-[#7FA2FF]"
+          placeholder="Paid 240 coffee via UPI, Aman owes 600 dinner, Netflix trial ends Sun, gate code 4491"
+          className="w-full resize-none rounded-[14px] bg-transparent text-[15px] leading-relaxed text-[var(--nv-ink)] placeholder:text-[var(--nv-muted)]/85 focus:outline-none"
         />
 
         {voiceError && (
           <p
             role="alert"
-            className="rounded-lg bg-[#C81E1E]/10 px-2.5 py-1.5 text-[11px] font-medium text-[#C81E1E] dark:text-red-400"
+            className="rounded-[14px] bg-[var(--nv-danger-soft)] px-3 py-2 text-[12px] font-medium text-[var(--nv-danger)]"
           >
             {voiceError}
           </p>
@@ -628,7 +549,7 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
         {localParsed.warnings && localParsed.warnings.length > 0 && (
           <div
             role="alert"
-            className="rounded-lg bg-amber-500/12 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-300 space-y-0.5"
+            className="rounded-[14px] bg-[var(--nv-warning-soft)] px-3 py-2 text-[12px] font-medium text-[var(--nv-warning)] space-y-0.5"
           >
             {localParsed.warnings.map((warn, i) => (
               <p key={i}>{warn}</p>
@@ -641,16 +562,16 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
             role="region"
             aria-label="Microphone permission explanation"
             data-testid="mic-rationale-banner"
-            className="rounded-xl border border-[#1648F5]/25 dark:border-[#4D78FF]/30 bg-[#1648F5]/[0.06] dark:bg-[#4D78FF]/10 p-3 space-y-2"
+            className="nv-fade-enter rounded-[20px] bg-[var(--nv-accent-soft)] p-3.5 space-y-2.5"
           >
-            <p className="text-[12px] leading-relaxed text-[#111315] dark:text-[#F3F4F6] font-medium">
+            <p className="text-[12px] leading-relaxed text-[var(--nv-ink)] font-medium">
               NisVoice uses your device&apos;s speech recognizer to turn voice into expenses &amp; notes — audio is never recorded or stored.
             </p>
             <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowMicRationale(false)}
-                className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-1.5 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
+                className="nv-btn-tertiary px-3.5 text-[12px]"
               >
                 Cancel
               </button>
@@ -658,7 +579,7 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
                 type="button"
                 data-testid="confirm-mic-rationale-btn"
                 onClick={() => void handleConfirmMicRationale()}
-                className="min-h-[44px] rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-1.5 text-[11px] font-semibold text-white"
+                className="nv-btn-primary px-4 text-[12px]"
               >
                 Continue to Mic
               </button>
@@ -666,133 +587,150 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E4E6EB] dark:border-white/[0.08]">
-          <div className="flex flex-wrap items-center gap-2">
-            {speechMode === "none" && !isListening ? (
+        {/* Composer Bottom Row: quiet AI link/button left + circular tonal Mic docked bottom-right */}
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {speechMode === "none" && !isListening && (
               <span
                 data-testid="voice-unavailable-pill"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-dashed border-[#E4E6EB] dark:border-white/15 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[11px] font-medium text-[#575F6B] dark:text-slate-400"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--nv-surface-2)] px-3.5 py-2 text-[11px] font-medium text-[var(--nv-muted)]"
               >
                 <MicOff className="h-3.5 w-3.5 shrink-0" />
                 Voice unavailable in this browser — type below
               </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handleToggleMic()}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-[12px] font-semibold transition active:scale-95 ${
-                  isListening
-                    ? "border border-transparent bg-[#C81E1E] text-white"
-                    : "border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6]"
-                }`}
-                title="Voice Input"
-              >
-                {isListening ? (
-                  <>
-                    <MicOff className="h-3.5 w-3.5" />
-                    Stop
-                  </>
-                ) : (
-                  <>
-                    <Mic className="h-3.5 w-3.5 text-[#1648F5] dark:text-[#4D78FF]" />
-                    Speak
-                  </>
-                )}
-              </button>
             )}
 
-            {hasAiKey && (
+            {hasAiKey ? (
               <button
                 type="button"
                 disabled={!composerText.trim() || aiLoading}
                 onClick={() => void handleAiSplit()}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300 disabled:opacity-65 disabled:cursor-not-allowed active:scale-95"
+                className="nv-btn-secondary px-3.5 text-[12px]"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#1648F5] dark:text-[#4D78FF]" />
+                <Sparkles className="h-3.5 w-3.5 text-[var(--nv-accent-ink)]" />
                 {aiLoading ? "Splitting..." : "AI Split"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setActiveTab("vault")}
+                className="nv-btn-tertiary px-2 text-[12px]"
+              >
+                Advanced: Add AI key
               </button>
             )}
           </div>
 
-          <button
-            type="button"
-            data-testid="save-drop-btn"
-            disabled={isSaving || !composerText.trim() || activeDrafts.length === 0}
-            onClick={() => void handleSave()}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white shadow-xs active:scale-95 disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:shadow-none disabled:cursor-not-allowed transition"
-          >
-            <Check className="h-3.5 w-3.5" />
-            {isSaving ? "Saving..." : `Save (${activeDrafts.length})`}
-          </button>
-        </div>
-
-        {!hasAiKey && (
-          <div className="flex justify-start">
+          {speechMode !== "none" || isListening ? (
             <button
               type="button"
-              onClick={() => setActiveTab("vault")}
-              className="inline-flex min-h-[44px] items-center text-[11px] font-medium text-[#575F6B] dark:text-slate-400 underline-offset-2 hover:underline"
+              onClick={() => void handleToggleMic()}
+              aria-label={isListening ? "Stop" : "Speak"}
+              title={isListening ? "Stop listening" : "Voice Capture"}
+              className={`nv-press inline-flex h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-full ${
+                isListening
+                  ? "bg-[var(--nv-danger)] text-white"
+                  : "bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)] hover:bg-[var(--nv-accent-soft-2)]"
+              }`}
             >
-              Advanced: Add your own AI key in Vault
+              {isListening ? (
+                <MicOff className="h-5 w-5" />
+              ) : (
+                <Mic className="h-5 w-5" />
+              )}
             </button>
-          </div>
-        )}
-      </section>
+          ) : null}
+        </div>
+      </TonalCard>
 
-      {/* Unified Divided Live Auto-Split Preview */}
-      {previewDrafts.length > 0 && (
-        <section
-          data-testid="live-preview-card"
-          className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] chassis-shadow overflow-hidden"
+      {/* Post-save celebration banner */}
+      {celebration && (
+        <div
+          data-testid="save-celebration"
+          className="nv-fade-enter flex items-center justify-between gap-2 rounded-[22px] bg-[#181C24] dark:bg-[var(--nv-surface-2)] px-4 py-3 text-white"
         >
-          <div className="flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/[0.08] px-4 py-2.5 bg-[#F4F5F6]/50 dark:bg-[#0D0E11]/40">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-              Live Auto-Split Preview
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--nv-accent)] text-white">
+              <Check className="h-4 w-4" />
             </span>
-            <span className="font-mono-num text-[11px] font-semibold text-[#1648F5] dark:text-[#4D78FF]">
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold">
+                Capture #{celebration.dropNumber} saved
+              </p>
+              <p className="truncate text-[11px] text-white/75">{celebration.headline}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCelebration(null)}
+            aria-label="Close celebration"
+            className="nv-press inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-white/80 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Live Auto-Split Preview (stacked TonalCards + full-width Primary Save pill) */}
+      {previewDrafts.length > 0 ? (
+        <section data-testid="live-preview-card" className="nv-fade-enter space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <span className="nv-label-quiet">Live Auto-Split Preview</span>
+            <span className="font-mono-num text-[12px] font-semibold text-[var(--nv-accent-ink)]">
               {activeDrafts.length} / {previewDrafts.length} active
             </span>
           </div>
 
-          <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08]">
+          <div className="space-y-2.5">
             {previewDrafts.map((draft, idx) => {
               const skipped = excludedIndices.includes(idx);
-              const meta = draftBadgeMeta(draft, snapshot.settings.currency ?? "INR");
-              const editable = Boolean(onEditDraft);
+              const vis = getDraftVisual(draft);
+              const Icon = vis.icon;
               return (
-                <div
+                <TonalCard
                   key={`${draft.kind}-${idx}`}
-                  className={`flex items-center justify-between gap-2.5 px-4 py-3 transition ${
-                    skipped ? "opacity-45 bg-[#F4F5F6]/60 dark:bg-white/[0.02]" : ""
+                  surface="base"
+                  radius="md"
+                  padding="sm"
+                  className={`flex items-center justify-between gap-2.5 transition-opacity ${
+                    skipped ? "opacity-45" : ""
                   }`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold tracking-wider ${meta.badgeClass}`}
-                      >
-                        {meta.label}
-                      </span>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <span
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] ${vis.iconTone}`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
                       <p
-                        className={`truncate text-[13px] font-semibold ${
+                        className={`truncate text-[14px] font-semibold text-[var(--nv-ink)] ${
                           skipped ? "line-through" : ""
                         }`}
                       >
-                        {meta.title}
+                        {vis.title}
+                      </p>
+                      <p className="truncate text-[12px] text-[var(--nv-muted)]">
+                        {vis.detail}
                       </p>
                     </div>
-                    <p className="font-mono-num mt-0.5 truncate text-[11px] text-[#575F6B] dark:text-slate-400">
-                      {meta.detail}
-                    </p>
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
-                    {editable && !skipped && (
+                    {vis.amount !== null && (
+                      <AnimatedAmount
+                        value={vis.amount}
+                        currency={vis.currency ?? activeCurrency}
+                        prefix={vis.amountPrefix}
+                        className={`mr-1 text-[16px] font-bold ${vis.amountTone}`}
+                      />
+                    )}
+                    {onEditDraft && !skipped && (
                       <button
                         type="button"
-                        aria-label={`Edit draft ${meta.title}`}
+                        aria-label={`Edit draft ${vis.title}`}
                         onClick={() =>
-                          onEditDraft?.(idx, draft, (targetIdx, nextDraft) => {
+                          onEditDraft(idx, draft, (targetIdx, nextDraft) => {
                             setDraftOverrides((prev) => ({
                               text: deferredText,
                               map: {
@@ -802,148 +740,290 @@ export function CaptureTab({ onEditDraft, onOpenSettings }: CaptureTabProps) {
                             }));
                           })
                         }
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
+                        className="nv-icon-btn"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
                     )}
-
                     <button
                       type="button"
                       onClick={() => toggleExcludeDraft(idx)}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#E4E6EB] dark:border-white/10 px-3 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                      className="nv-btn-tertiary px-2.5 text-[12px]"
                     >
                       {skipped ? "Restore" : "Skip"}
                     </button>
                   </div>
-                </div>
+                </TonalCard>
               );
             })}
+          </div>
+
+          <button
+            type="button"
+            data-testid="save-drop-btn"
+            disabled={isSaving || !composerText.trim() || activeDrafts.length === 0}
+            onClick={() => void handleSave()}
+            className="nv-btn-primary w-full px-5 text-[14px]"
+          >
+            <Check className="h-4 w-4" />
+            {isSaving
+              ? "Saving..."
+              : activeDrafts.length > 1
+              ? `Save (${activeDrafts.length})`
+              : "Save"}
+          </button>
+        </section>
+      ) : (
+        /* Quiet KPI Strip (zero card chrome, whitespace-separated) */
+        <section
+          aria-label="Daily pulse"
+          className="grid grid-cols-3 gap-3 px-1 py-1"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab("money")}
+            className="nv-press min-h-[56px] text-left rounded-[14px] px-1 py-1"
+          >
+            <p className="nv-num-hero text-[22px] font-bold text-[var(--nv-ink)] truncate">
+              <AnimatedMultiCurrency
+                amounts={todayTotalsMap}
+                fallbackCurrency={activeCurrency}
+              />
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-[var(--nv-muted)]">
+              Today
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("money")}
+            className="nv-press min-h-[56px] text-left rounded-[14px] px-1 py-1"
+          >
+            <p className="nv-num-hero text-[22px] font-bold text-[var(--nv-accent-ink)]">
+              <AnimatedAmount value={peopleAgg.people.length} />
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-[var(--nv-muted)]">
+              Friends
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("today")}
+            className="nv-press min-h-[56px] text-left rounded-[14px] px-1 py-1"
+          >
+            <p className="nv-num-hero text-[22px] font-bold text-[var(--nv-warning)]">
+              <AnimatedAmount value={openScheduleCount} />
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-[var(--nv-muted)]">
+              Schedule
+            </p>
+          </button>
+        </section>
+      )}
+
+      {/* First-run Hero Card (Single Primary CTA + Tertiary Demo link beneath) */}
+      {!hasAnyData && !composerText.trim() && (
+        <TonalCard surface="base" radius="lg" padding="lg" className="space-y-3">
+          <p className="nv-label-quiet text-[var(--nv-accent-ink)]">
+            Private &amp; Offline First
+          </p>
+          <div className="space-y-1">
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--nv-ink)]">
+              One messy line. Four calm workspaces.
+            </h2>
+            <p className="text-[13px] leading-relaxed text-[var(--nv-muted)]">
+              Speak or type expenses, friend splits, trial alerts, and private codes in one capture. Everything stays privately on your device.
+            </p>
+          </div>
+          <div className="pt-1 space-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                textareaRef.current?.focus();
+                if (speechMode !== "none" && !isListening) {
+                  void handleToggleMic();
+                }
+              }}
+              className="nv-btn-primary w-full px-5 text-[13px]"
+            >
+              <Mic className="h-4 w-4" />
+              Tap &amp; Speak Your First Capture
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadSampleDay()}
+              className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-accent-ink)]"
+            >
+              Try a Demo Instead
+            </button>
+          </div>
+        </TonalCard>
+      )}
+
+      {/* Examples: visible initially, collapsed behind Tertiary "Examples" link after 3+ captures */}
+      {snapshot.drops.length >= 3 && (
+        <div className="flex justify-start px-1">
+          <button
+            type="button"
+            aria-expanded={showExamples}
+            onClick={() => setShowExamples((v) => !v)}
+            className="nv-btn-tertiary px-2 text-[12px]"
+          >
+            {showExamples ? "Hide Examples" : "Examples"}
+          </button>
+        </div>
+      )}
+
+      {showQuickExamples && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <p className="nv-label-quiet">Quick Starters</p>
+            <span className="nv-meta-quiet">Tap to try</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {QUICK_STARTERS.map((q) => (
+              <TonalCard
+                key={q.title}
+                surface="base"
+                radius="md"
+                padding="sm"
+                onClick={() => {
+                  setComposerText(q.text);
+                  textareaRef.current?.focus();
+                }}
+                className="flex items-start gap-2.5"
+              >
+                <span className="text-[16px] leading-none pt-0.5 shrink-0">{q.icon}</span>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[var(--nv-ink)]">
+                    {q.title}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-[var(--nv-muted)] break-words">
+                    {q.sub}
+                  </p>
+                </div>
+              </TonalCard>
+            ))}
+          </div>
+
+          <div
+            aria-label="Multi-clause combo examples"
+            className="flex gap-2 overflow-x-auto no-scrollbar pt-0.5"
+          >
+            {COMBO_SAMPLES.map((sample, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setComposerText(sample)}
+                className="nv-press shrink-0 whitespace-nowrap min-h-[44px] rounded-full bg-[var(--nv-surface-1)] px-4 py-2 text-[12px] font-medium text-[var(--nv-muted)] hover:text-[var(--nv-ink)]"
+              >
+                {sample}
+              </button>
+            ))}
           </div>
         </section>
       )}
 
-      {/* 2x2 Quick Starters Grid */}
-      <section className="space-y-2">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            Quick Starters
-          </p>
-          <span className="text-[10px] font-medium text-[#575F6B] dark:text-slate-400">
-            Swipe combos →
-          </span>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {QUICK_STARTERS.map((q) => (
-            <button
-              key={q.title}
-              type="button"
-              onClick={() => {
-                setComposerText(q.text);
-                textareaRef.current?.focus();
-              }}
-              className="flex items-start gap-2 rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3 text-left chassis-shadow active:scale-[0.98] transition"
-            >
-              <span className="text-[16px] leading-none pt-0.5 shrink-0">{q.icon}</span>
-              <div className="min-w-0">
-                <p className="text-[12px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-                  {q.title}
-                </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-[#575F6B] dark:text-slate-400 break-words">
-                  {q.sub}
-                </p>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        {/* Multi-Clause Combo Samples */}
-        <div
-          aria-label="Multi-clause combo examples"
-          className="flex gap-2 overflow-x-auto no-scrollbar pt-0.5"
-        >
-          {COMBO_SAMPLES.map((sample, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => setComposerText(sample)}
-              className="shrink-0 whitespace-nowrap min-h-[44px] rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2.5 text-[11px] font-medium text-[#575F6B] dark:text-slate-300 hover:border-[#1648F5]"
-            >
-              {sample}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Recent Drops Feed */}
+      {/* Recent Captures Feed (FlatListRow) */}
       {snapshot.drops.length > 0 && (
-        <section className="space-y-2">
-          <p className="px-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-            Recent Drops ({snapshot.drops.length})
+        <section className="space-y-2.5">
+          <p className="nv-label-quiet px-1">
+            Recent Captures ({snapshot.drops.length})
           </p>
-          <div className="space-y-2">
-            {snapshot.drops.slice(0, 10).map((drop) => (
-              <div
-                key={drop.id}
-                className={`rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow ${
-                  drop.undone ? "opacity-55" : ""
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono-num rounded-md bg-[#F4F5F6] dark:bg-[#0D0E11] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#575F6B] dark:text-slate-400">
-                      {drop.source}
-                    </span>
-                    <span className="font-mono-num text-[11px] text-[#575F6B] dark:text-slate-400">
-                      {formatShortTimestamp(drop.createdAt)}
-                    </span>
-                  </div>
+          <FlatListGroup>
+            {snapshot.drops.slice(0, 10).map((drop) => {
+              const SourceIcon =
+                drop.source === "voice"
+                  ? Mic
+                  : drop.source === "ai"
+                  ? Sparkles
+                  : PenLine;
+              let primarySum = 0;
+              let primaryCur: SupportedCurrency = activeCurrency;
+              for (const sid of drop.spendIds) {
+                const sp = spendById.get(sid);
+                if (sp) {
+                  if (primarySum === 0) primaryCur = sp.currency ?? activeCurrency;
+                  if ((sp.currency ?? activeCurrency) === primaryCur) {
+                    primarySum += sp.amount;
+                  }
+                }
+              }
+              if (primarySum === 0) {
+                for (const iid of drop.iouIds) {
+                  const iou = iouById.get(iid);
+                  if (iou) {
+                    if (primarySum === 0) primaryCur = iou.currency ?? activeCurrency;
+                    if ((iou.currency ?? activeCurrency) === primaryCur) {
+                      primarySum += iou.amount;
+                    }
+                  }
+                }
+              }
 
-                  {!drop.undone ? (
-                    <button
-                      type="button"
-                      onClick={() => void undoDrop(drop.id)}
-                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      Undo
-                    </button>
-                  ) : (
-                    <span className="text-[10px] font-semibold uppercase text-[#575F6B] dark:text-slate-400">
-                      Undone
-                    </span>
-                  )}
-                </div>
+              const tagParts: string[] = [];
+              if (drop.spendIds.length > 0) tagParts.push(`${drop.spendIds.length} spend`);
+              if (drop.iouIds.length > 0) tagParts.push(`${drop.iouIds.length} friend`);
+              if (drop.reminderIds.length > 0) tagParts.push(`${drop.reminderIds.length} alert`);
+              if (drop.noteIds.length > 0) tagParts.push(`${drop.noteIds.length} note`);
 
-                <p className="mt-1.5 text-[13px] leading-snug text-[#111315] dark:text-[#F3F4F6]">
-                  {drop.rawText}
-                </p>
-
-                <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
-                  {drop.spendIds.length > 0 && (
-                    <span className="rounded-full bg-[#15803D]/10 text-[#116932] dark:bg-emerald-500/15 dark:text-emerald-300 px-2 py-0.5">
-                      {drop.spendIds.length} spend
+              return (
+                <FlatListRow
+                  key={drop.id}
+                  muted={Boolean(drop.undone)}
+                  leading={
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--nv-surface-2)] text-[var(--nv-muted)]">
+                      <SourceIcon className="h-4 w-4" />
                     </span>
-                  )}
-                  {drop.iouIds.length > 0 && (
-                    <span className="rounded-full bg-[#1648F5]/10 text-[#1648F5] dark:bg-[#4D78FF]/15 dark:text-[#7FA2FF] px-2 py-0.5">
-                      {drop.iouIds.length} split
+                  }
+                  title={
+                    <span className="block truncate">{drop.rawText}</span>
+                  }
+                  subtitle={
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-[var(--nv-surface-2)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--nv-muted)]">
+                        {drop.source}
+                      </span>
+                      <span className="font-mono-num">
+                        {formatShortTimestamp(drop.createdAt)}
+                      </span>
+                      {tagParts.length > 0 && (
+                        <span>· {tagParts.join(" · ")}</span>
+                      )}
                     </span>
-                  )}
-                  {drop.reminderIds.length > 0 && (
-                    <span className="rounded-full bg-amber-500/12 text-amber-800 dark:text-amber-300 px-2 py-0.5">
-                      {drop.reminderIds.length} radar
-                    </span>
-                  )}
-                  {drop.noteIds.length > 0 && (
-                    <span className="rounded-full bg-slate-500/12 text-slate-700 dark:text-slate-300 px-2 py-0.5">
-                      {drop.noteIds.length} note
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+                  }
+                  trailing={
+                    <div className="flex items-center gap-1">
+                      {primarySum > 0 && (
+                        <AnimatedAmount
+                          value={primarySum}
+                          currency={primaryCur}
+                          className="text-[14px] font-bold text-[var(--nv-ink)]"
+                        />
+                      )}
+                      {!drop.undone ? (
+                        <button
+                          type="button"
+                          onClick={() => void undoDrop(drop.id)}
+                          aria-label={`Undo capture ${drop.rawText}`}
+                          className="nv-btn-tertiary px-2.5 text-[11px]"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Undo
+                        </button>
+                      ) : (
+                        <span className="px-2 text-[10px] font-semibold uppercase text-[var(--nv-muted)]">
+                          Undone
+                        </span>
+                      )}
+                    </div>
+                  }
+                />
+              );
+            })}
+          </FlatListGroup>
         </section>
       )}
     </div>

@@ -15,11 +15,11 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(preview).toContainText("3 / 3 active");
 
     await page.getByTestId("save-drop-btn").click();
-    await expect(page.getByTestId("save-celebration")).toBeVisible();
-    await expect(page.getByText("Recent Drops (1)")).toBeVisible();
+    await expect(page.getByTestId("save-celebration")).toContainText("Capture #1 saved");
+    await expect(page.getByText("Recent Captures (1)")).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText("Recent Drops (1)")).toBeVisible();
+    await expect(page.getByText("Recent Captures (1)")).toBeVisible();
     await expect(
       page.getByText("Paid 240 petrol via UPI, Aman owes me 800 dinner, gate code 4491 #home")
     ).toBeVisible();
@@ -29,7 +29,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /Experience Demo Day/i }).click();
+    await page.getByRole("button", { name: /Try a Demo Instead/i }).click();
     await expect(page.getByTestId("nav-tab-money")).toBeVisible();
 
     await page.getByTestId("nav-tab-money").click();
@@ -332,7 +332,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await sheet.getByRole("button", { name: "Spend" }).click();
     await page.getByLabel(/Amount/i).fill("180");
     await page.getByRole("button", { name: "Save Changes" }).click();
-    await expect(page.getByText("SPEND", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("live-preview-card")).toContainText("UPI");
     await expect(page.getByText("₹180").first()).toBeVisible();
 
     // 2. Save a Vault note, then edit its content & tags in Vault
@@ -417,7 +417,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.goto("/");
 
     await expect(page.getByRole("button", { name: /AI Split/i })).toHaveCount(0);
-    await expect(page.getByText("Advanced: Add your own AI key in Vault")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Advanced: Add AI key" })).toBeVisible();
     await expect(page.getByTestId("voice-unavailable-pill")).toHaveText(
       /Voice unavailable in this browser/
     );
@@ -489,16 +489,25 @@ test.describe("NisVoice pre-release E2E suite", () => {
   }) => {
     await page.goto("/");
 
-    // Voice-first hero CTA sits alongside secondary Experience Demo Day
+    // Voice-first hero CTA sits above tertiary Try a Demo Instead link; Set PIN is absent in header
     await expect(
-      page.getByRole("button", { name: /Tap & Speak Your First Drop/i })
+      page.getByRole("button", { name: /Tap & Speak Your First Capture/i })
     ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Try a Demo Instead/i })
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /Set PIN/i })).toHaveCount(0);
 
-    // Log two real expenses first
+    // Log three real captures so Examples collapses cleanly behind tertiary toggle
     const input = page.getByLabel("Capture note or transaction");
-    await input.fill("Paid 150 tea, Paid 250 bagel");
+    await input.fill("Paid 150 tea");
     await page.getByTestId("save-drop-btn").click();
-    await expect(page.getByTestId("save-celebration")).toBeVisible();
+    await input.fill("Paid 250 bagel");
+    await page.getByTestId("save-drop-btn").click();
+    await input.fill("Gate code 4488 #home");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("save-celebration")).toContainText("Capture #3 saved");
+    await expect(page.getByRole("button", { name: /^Examples$/i })).toBeVisible();
 
     // Seed Demo Day from Vault and confirm demo data mixes with real data
     await page.getByTestId("nav-tab-vault").click();

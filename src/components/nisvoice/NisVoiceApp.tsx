@@ -58,6 +58,13 @@ const SettingsSheet = dynamic(
     ),
   { ssr: false }
 );
+const QuickAmountSheet = dynamic(
+  () =>
+    import("@/components/nisvoice/QuickAmountSheet").then(
+      (m) => m.QuickAmountSheet
+    ),
+  { ssr: false }
+);
 
 function NisVoiceShell() {
   const {
@@ -89,6 +96,7 @@ function NisVoiceShell() {
   } | null>(null);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showQuickAmountModal, setShowQuickAmountModal] = useState(false);
 
   const scheduleBadge = useMemo(() => {
     const buckets = bucketReminders(snapshot.reminders);
@@ -195,6 +203,7 @@ function NisVoiceShell() {
                 })
               }
               onOpenSettings={() => setShowSettingsModal(true)}
+              onOpenQuickAmount={() => setShowQuickAmountModal(true)}
             />
           )}
           {activeTab === "today" && (
@@ -276,6 +285,11 @@ function NisVoiceShell() {
       <SettingsSheet
         open={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
+      />
+
+      <QuickAmountSheet
+        open={showQuickAmountModal}
+        onClose={() => setShowQuickAmountModal(false)}
       />
     </div>
   );

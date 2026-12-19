@@ -695,4 +695,32 @@ test.describe("NisVoice pre-release E2E suite", () => {
       page.getByRole("switch", { name: "Toggle Pre-Alarms" })
     ).toHaveAttribute("aria-checked", "false");
   });
+
+  test("Quick Amount mode enters plain numerals via NumericKeypad and saves into Capture/Money flow (DESIGN-09)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByLabel("Capture note or transaction").fill("Unsaved draft stays untouched");
+    await page.getByTestId("open-quick-amount-btn").click();
+
+    const quickSheet = page.getByTestId("quick-amount-sheet");
+    await expect(quickSheet).toBeVisible();
+    await expect(quickSheet.getByTestId("quick-amount-keypad")).toBeVisible();
+
+    for (const digit of ["3", "4", "5"]) {
+      await quickSheet.getByRole("button", { name: digit, exact: true }).click();
+    }
+    await quickSheet.getByLabel("Optional spend note").fill("Cold Brew");
+    await quickSheet.getByTestId("quick-amount-save-btn").click();
+
+    await expect(quickSheet).toHaveCount(0);
+    await expect(page.getByLabel("Capture note or transaction")).toHaveValue(
+      "Unsaved draft stays untouched"
+    );
+    await expect(page.getByText("Recent Captures (1)")).toBeVisible();
+
+    await page.getByTestId("nav-tab-money").click();
+    await expect(page.getByTestId("money-month-total")).toContainText("345");
+    await expect(page.getByText("Cold Brew")).toBeVisible();
+  });
 });

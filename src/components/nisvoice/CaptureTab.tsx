@@ -12,6 +12,7 @@ import {
   BellRing,
   Check,
   Edit3,
+  Hash,
   Lock,
   Mic,
   MicOff,
@@ -162,6 +163,7 @@ function getDraftVisual(draft: ParsedActionDraft) {
 export function CaptureTab({
   onEditDraft,
   onOpenSettings,
+  onOpenQuickAmount,
 }: CaptureTabProps) {
   const {
     snapshot,
@@ -617,6 +619,18 @@ export function CaptureTab({
                 className="nv-btn-tertiary px-2 text-[12px]"
               >
                 Advanced: Add AI key
+              </button>
+            )}
+
+            {onOpenQuickAmount && (
+              <button
+                type="button"
+                data-testid="open-quick-amount-btn"
+                onClick={onOpenQuickAmount}
+                className="nv-btn-tertiary px-2.5 text-[12px] text-[var(--nv-muted)]"
+              >
+                <Hash className="h-3.5 w-3.5" />
+                Quick Amount
               </button>
             )}
           </div>

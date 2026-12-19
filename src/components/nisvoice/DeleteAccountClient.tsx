@@ -11,6 +11,7 @@ import {
   Mail,
   Trash2,
 } from "lucide-react";
+import { TonalCard } from "@/components/nisvoice/shared";
 import {
   deleteCloudAccountAndData,
   getCloudSyncStatus,
@@ -30,7 +31,10 @@ export function DeleteAccountClient() {
   const [status, setStatus] = useState<CloudSyncStatus>(INITIAL_STATUS);
   const [confirmSelfDelete, setConfirmSelfDelete] = useState(false);
   const [working, setWorking] = useState(false);
-  const [cloudResult, setCloudResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [cloudResult, setCloudResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
   const [requestEmail, setRequestEmail] = useState("");
   const [requestReason, setRequestReason] = useState("");
@@ -118,52 +122,51 @@ export function DeleteAccountClient() {
       setCopiedMailText(true);
       window.setTimeout(() => setCopiedMailText(false), 3000);
     } catch {
-      setRequestError("Clipboard unavailable — please email prathammalkan04@gmail.com directly.");
+      setRequestError(
+        "Clipboard unavailable — please email prathammalkan04@gmail.com directly."
+      );
     }
   };
 
   return (
-    <div className="space-y-4">
-      <Link
-        href="/"
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-4 py-2 text-[12px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95 transition"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
+    <div className="space-y-8">
+      <Link href="/" className="nv-btn-secondary px-4 text-[13px]">
+        <ArrowLeft className="h-4 w-4" />
         Back to NisVoice
       </Link>
 
-      <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-5 chassis-shadow space-y-3">
-        <div className="flex items-center gap-2.5 border-b border-[#E4E6EB] dark:border-white/10 pb-4">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#C81E1E]/10 text-[#C81E1E] dark:text-red-400">
+      <header className="space-y-3">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-[var(--nv-danger-soft)] text-[var(--nv-danger)]">
             <Trash2 className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="font-display text-[19px] font-bold tracking-[-0.02em]">
-              Delete NisVoice Account &amp; Data
+            <h1 className="font-display text-[24px] font-bold tracking-[-0.02em] text-[var(--nv-ink)]">
+              Delete Cloud Account &amp; Data
             </h1>
-            <p className="text-[12px] text-[#575F6B] dark:text-slate-400">
+            <p className="nv-meta-quiet mt-1">
               No app install required · Self-service or DPDP request
             </p>
           </div>
         </div>
 
-        <p className="text-[12px] leading-relaxed text-[#575F6B] dark:text-slate-400">
-          By default, NisVoice stores all expenses, IOUs, reminders, and notes strictly inside your browser or phone storage. Uninstalling the app or clearing browser site data permanently erases local-only data. Use either option below if you previously enabled optional Google Cloud Sync and want your cloud records removed.
+        <p className="text-[14px] leading-relaxed text-[var(--nv-muted)]">
+          By default, NisVoice stores all expenses, Friend splits, Schedule alerts, and Vault notes strictly inside your browser or phone storage. Uninstalling the app or clearing browser site data permanently erases local-only data. Use either option below if you previously enabled optional Google Cloud Sync and want your cloud records removed.
         </p>
-      </section>
+      </header>
 
       {/* Option 1: Instant Authenticated Cloud Deletion */}
-      <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-5 chassis-shadow space-y-3">
-        <h2 className="text-[14px] font-bold">
+      <section className="space-y-3">
+        <h2 className="text-[16px] font-semibold text-[var(--nv-ink)]">
           Option 1: Instant Self-Service Cloud Deletion
         </h2>
-        <p className="text-[12px] leading-relaxed text-[#575F6B] dark:text-slate-400">
+        <p className="text-[14px] leading-relaxed text-[var(--nv-muted)]">
           Sign in with the Google account used for NisVoice Cloud Sync to run the authenticated deletion RPC immediately. This permanently erases your synced encrypted ledger items, profile salt, and cloud auth user record.
         </p>
 
         {status.email ? (
-          <div className="space-y-2.5 rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-3.5">
-            <p className="text-[12px] font-semibold">
+          <TonalCard surface="base" padding="md" className="space-y-3">
+            <p className="text-[13px] font-semibold text-[var(--nv-ink)]">
               Signed in as <span className="font-mono-num">{status.email}</span>
             </p>
             {confirmSelfDelete ? (
@@ -172,16 +175,16 @@ export function DeleteAccountClient() {
                   type="button"
                   disabled={working}
                   onClick={() => void handleSelfDelete()}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#C81E1E] px-4 py-2 text-[12px] font-semibold text-white disabled:opacity-65 disabled:cursor-not-allowed"
+                  className="nv-btn-secondary bg-[#B91C1C] px-4 text-[13px] text-white"
                 >
-                  <AlertTriangle className="h-3.5 w-3.5" />
+                  <AlertTriangle className="h-4 w-4" />
                   {working ? "Deleting..." : "Confirm Permanent Cloud Deletion"}
                 </button>
                 <button
                   type="button"
                   disabled={working}
                   onClick={() => setConfirmSelfDelete(false)}
-                  className="inline-flex min-h-[44px] items-center rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3.5 py-2 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300"
+                  className="nv-btn-tertiary px-3.5 text-[13px]"
                 >
                   Cancel
                 </button>
@@ -190,36 +193,38 @@ export function DeleteAccountClient() {
               <button
                 type="button"
                 onClick={() => setConfirmSelfDelete(true)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#C81E1E] px-4 py-2 text-[12px] font-semibold text-white"
+                className="nv-btn-secondary bg-[#B91C1C] px-4 text-[13px] text-white"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-4 w-4" />
                 Delete Cloud Account Now
               </button>
             )}
-          </div>
+          </TonalCard>
         ) : status.configured ? (
           <button
             type="button"
             disabled={working}
             onClick={() => void handleGoogleSignIn()}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[13px] font-semibold text-white disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:cursor-not-allowed"
+            className="nv-btn-primary w-full px-5 text-[13px]"
           >
             <LogIn className="h-4 w-4" />
             Sign in with Google to Delete Cloud Account
           </button>
         ) : (
-          <p className="rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[12px] text-[#575F6B] dark:text-slate-400">
-            This deployment runs in local-only mode without live cloud credentials. Use Option 2 below if you synced via another NisVoice distribution.
-          </p>
+          <TonalCard surface="base" padding="md">
+            <p className="text-[13px] leading-relaxed text-[var(--nv-muted)]">
+              This deployment runs in Private &amp; Offline First mode without live cloud credentials. Use Option 2 below if you synced via another NisVoice distribution.
+            </p>
+          </TonalCard>
         )}
 
         {cloudResult && (
           <p
             role="status"
-            className={`text-[12px] font-medium ${
+            className={`text-[13px] font-medium ${
               cloudResult.ok
-                ? "text-[#116932] dark:text-emerald-300"
-                : "text-[#C81E1E] dark:text-red-400"
+                ? "text-[var(--nv-success)]"
+                : "text-[var(--nv-danger)]"
             }`}
           >
             {cloudResult.message}
@@ -227,24 +232,24 @@ export function DeleteAccountClient() {
         )}
       </section>
 
-      {/* Option 2: Unauthenticated Deletion Request (No Sign-In Needed) */}
-      <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-5 chassis-shadow space-y-3">
-        <h2 className="text-[14px] font-bold">
+      {/* Option 2: Unauthenticated Deletion Request */}
+      <section className="space-y-3">
+        <h2 className="text-[16px] font-semibold text-[var(--nv-ink)]">
           Option 2: Request Deletion Without Signing In
         </h2>
-        <p className="text-[12px] leading-relaxed text-[#575F6B] dark:text-slate-400">
+        <p className="text-[14px] leading-relaxed text-[var(--nv-muted)]">
           If you uninstalled NisVoice or cannot complete Google Sign-In on this device, enter your Google-linked email below to generate a verified DPDP erasure request to{" "}
-          <span className="font-semibold text-[#111315] dark:text-[#F3F4F6]">
+          <span className="font-semibold text-[var(--nv-ink)]">
             Pratham Malkan (prathammalkan04@gmail.com)
           </span>
           .
         </p>
 
-        <form onSubmit={handleRequestSubmit} className="space-y-2.5">
+        <form onSubmit={handleRequestSubmit} className="space-y-3">
           <div>
             <label
               htmlFor="nv-delete-email"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1"
+              className="nv-label-quiet block mb-1.5"
             >
               Google Account Email
             </label>
@@ -258,14 +263,14 @@ export function DeleteAccountClient() {
                 setRequestSubmitted(false);
               }}
               placeholder="name@example.com"
-              className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+              className="nv-input w-full px-3.5 py-2.5 text-[14px]"
             />
           </div>
 
           <div>
             <label
               htmlFor="nv-delete-note"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1"
+              className="nv-label-quiet block mb-1.5"
             >
               Optional Details
             </label>
@@ -275,12 +280,12 @@ export function DeleteAccountClient() {
               value={requestReason}
               onChange={(e) => setRequestReason(e.target.value)}
               placeholder="Optional platform (Android / Web) or verification notes"
-              className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+              className="nv-input w-full px-3.5 py-2.5 text-[14px]"
             />
           </div>
 
           {requestError && (
-            <p role="alert" className="text-[12px] font-medium text-[#C81E1E] dark:text-red-400">
+            <p role="alert" className="text-[13px] font-medium text-[var(--nv-danger)]">
               {requestError}
             </p>
           )}
@@ -288,18 +293,18 @@ export function DeleteAccountClient() {
           <div className="flex flex-wrap gap-2 pt-1">
             <button
               type="submit"
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-4 py-2 text-[12px] font-semibold text-white"
+              className="nv-btn-primary flex-1 px-4 text-[13px]"
             >
-              <Mail className="h-3.5 w-3.5" />
+              <Mail className="h-4 w-4" />
               Prepare Deletion Request
             </button>
 
             <button
               type="button"
               onClick={() => void handleCopyDetails()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 px-3.5 py-2 text-[12px] font-semibold text-[#575F6B] dark:text-slate-300"
+              className="nv-btn-secondary px-4 text-[13px]"
             >
-              <Copy className="h-3.5 w-3.5" />
+              <Copy className="h-4 w-4" />
               {copiedMailText ? "Copied" : "Copy Details"}
             </button>
           </div>
@@ -308,21 +313,18 @@ export function DeleteAccountClient() {
         {requestSubmitted && emailValid && (
           <div
             role="status"
-            className="rounded-xl border border-[#15803D]/30 bg-[#15803D]/10 p-3.5 space-y-2"
+            className="rounded-[20px] bg-[var(--nv-success-soft)] p-4 space-y-2.5"
           >
-            <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#116932] dark:text-emerald-300">
+            <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--nv-success)]">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               Request prepared for {cleanEmail}
             </p>
-            <p className="text-[12px] text-[#575F6B] dark:text-slate-300">
+            <p className="text-[13px] leading-relaxed text-[var(--nv-ink)]">
               Send the pre-filled email below from your inbox (for ownership verification), or copy the details and mail{" "}
               <span className="font-mono-num">prathammalkan04@gmail.com</span> directly.
             </p>
-            <a
-              href={mailtoHref}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2 text-[12px] font-semibold text-white"
-            >
-              <Mail className="h-3.5 w-3.5" />
+            <a href={mailtoHref} className="nv-btn-primary px-5 text-[13px]">
+              <Mail className="h-4 w-4" />
               Open Email App to Send Request
             </a>
           </div>
@@ -331,17 +333,17 @@ export function DeleteAccountClient() {
 
       <nav
         aria-label="Legal and privacy links"
-        className="flex flex-wrap items-center justify-center gap-4 pt-1"
+        className="flex flex-wrap items-center gap-4 pt-2"
       >
         <Link
           href="/privacy/"
-          className="inline-flex min-h-[44px] items-center px-2 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+          className="nv-btn-tertiary px-2 text-[13px] text-[var(--nv-accent-ink)]"
         >
           Privacy Policy
         </Link>
         <Link
           href="/terms/"
-          className="inline-flex min-h-[44px] items-center px-2 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+          className="nv-btn-tertiary px-2 text-[13px] text-[var(--nv-accent-ink)]"
         >
           Terms of Service
         </Link>

@@ -14,7 +14,7 @@ Everyday tools split your life into painful silos and lock core features behind 
 3. **Subscription/trial trackers** (Rocket Money) charge monthly fees just to warn you before free trials auto-debit.
 4. **Personal finance apps** force **8 taps and accounting forms** just to log `₹240 petrol`.
 
-**NisVoice** combines all four into **one zero-paywall, zero-login, offline-first daily companion**: speak or type **one messy sentence in 2 seconds**, and the engine automatically splits it into structured **Money**, **People IOUs**, **Reminders / Trial Guards**, and **Vault Notes**.
+**NisVoice** combines all four into **one zero-paywall, zero-login, offline-first daily companion**: speak or type **one messy sentence in 2 seconds**, and the engine automatically splits it into structured **Money**, **Friends**, **Schedule / Trial Alerts**, and **Vault Notes**.
 
 ---
 
@@ -28,9 +28,9 @@ routes offline in `< 5 ms` into four clean structures:
 | Pillar | What It Captures | Daily Value |
 | :--- | :--- | :--- |
 | **1. Quick Money Flow** | Instant spends (`₹240 · Fuel · UPI`) & income/refunds | Zero accounting forms; instant daily & monthly pulse |
-| **2. People & Split IOUs** | Net lent/borrowed balances + multi-way splits (`split 1200 dinner with Aman, Riya`) | Unlimited splits, zero cooldowns, 1-tap WhatsApp/UPI settle message |
-| **3. Trial, Bill & Task Radar** | Tasks, free-trial exit alarms (`trial_exit`), bill dues (`bill_due`), warranties (`warranty_expiry`) | Native local alarms (`48h`, `12h`, `due`) so auto-debits & deadlines never surprise you |
-| **4. Private Quick Vault** | PINs, gate codes, Wi-Fi passwords, gift ideas, health/work notes with `#tags` | Instant offline search without digging through WhatsApp |
+| **2. Friends & Groups** | Net lent/borrowed balances + multi-way splits (`split 1200 dinner with Aman, Riya`) | Unlimited splits, Who Pays Whom (Fewest Transfers), 1-tap share message |
+| **3. Schedule & Trial Alerts** | Tasks, Trial Alerts (`trial_exit`), bill dues (`bill_due`), warranties (`warranty_expiry`) | Native local alarms (`48h`, `12h`, `due`) so auto-debits & deadlines never surprise you |
+| **4. Private Quick Vault** | PINs, gate codes, Wi-Fi passwords, gift ideas, health/work notes with `#tags` | Fast Notes search + Lock & Backups without digging through WhatsApp |
 
 ---
 
@@ -38,10 +38,10 @@ routes offline in `< 5 ms` into four clean structures:
 
 No 28-page sidebar maze. Every screen serves one job in under 2 taps:
 
-1. **Capture (Home):** Thumb-first voice mic button (`Hold or Tap to Speak`), smart quick chips, live split-preview cards (`Spend / IOU / Reminder / Vault`) with 1-tap **Undo Entire Drop**, and recent drops feed.
-2. **Today:** Overdue & Today reminders, expiring free trials / warranties / bills, today's spends, and 1-tap completion.
-3. **Money & People:** Daily vs. Monthly spend snapshot, clean category distribution, and consolidated **Who Owes Whom** net balances with 1-tap settle + WhatsApp share.
-4. **Vault:** Instant offline full-text search across notes, tags, spends, and history + local JSON backup export/restore + optional free-tier Gemini AI key (off by default; 100% client-only).
+1. **Capture:** Thumb-first circular tonal mic button, optional Quick Amount mode, live auto-split preview cards (`Spend / Split / Alert / Note`) with full-width **Save** and **Recent Captures** list.
+2. **Schedule:** **Timeline** donut breakdown (Overdue / Today / Next 7 Days / Later), local search, `+ New` create sheet, and **Calendar** recurring ledger.
+3. **Money:** **Spending** hero monthly total + local filter + 7-day & category bars, **Friends** balances with collapsible Settled History, and **Groups** multi-person **Who Pays Whom (Fewest Transfers)**.
+4. **Vault:** **Notes** search & minimal card sheet + **Lock & Backups** (`Hide Screen in App Switcher`, App PIN, Cloud Sync, Custom AI Key (Gemini), Encrypted Backup `.nisvault`).
 
 ---
 

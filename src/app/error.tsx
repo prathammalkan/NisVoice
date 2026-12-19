@@ -32,37 +32,37 @@ export default function ErrorPage({
   };
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-[#F4F5F6] dark:bg-[#0D0E11] px-6 text-[#111315] dark:text-[#F3F4F6]">
-      <div
-        role="alert"
-        className="w-full max-w-sm rounded-3xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-6 text-center chassis-shadow space-y-4"
-      >
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#C81E1E]/10 text-[#C81E1E] dark:text-red-400">
+    <main
+      role="alert"
+      className="flex min-h-dvh flex-col items-center justify-center bg-[var(--nv-canvas)] px-6 text-[var(--nv-ink)]"
+    >
+      <div className="w-full max-w-sm text-center space-y-5">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[20px] bg-[var(--nv-danger-soft)] text-[var(--nv-danger)]">
           <AlertTriangle className="h-6 w-6" />
         </div>
-        <div className="space-y-1.5">
-          <h1 className="font-display text-[19px] font-bold tracking-[-0.02em]">
+
+        <div className="space-y-2">
+          <h1 className="font-display text-[22px] font-bold tracking-[-0.02em]">
             Unable to load this view
           </h1>
-          <p className="text-[13px] leading-relaxed text-[#575F6B] dark:text-slate-300">
-            An unexpected interruption occurred. Your locally saved financial data is unaffected.
+          <p className="text-[14px] leading-relaxed text-[var(--nv-muted)]">
+            Something unexpected interrupted this view. Your locally saved data is unaffected.
           </p>
         </div>
-        <div className="flex flex-col gap-2 pt-1">
+
+        <div className="space-y-2 pt-2">
+          <Link href="/" className="nv-btn-primary w-full text-[14px]">
+            Return to Capture
+          </Link>
+
           <button
             type="button"
             onClick={handleRecover}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[13px] font-semibold text-white active:scale-[0.98]"
+            className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-muted)]"
           >
-            <RotateCcw className="h-4 w-4" />
+            <RotateCcw className="h-3.5 w-3.5" />
             Try again
           </button>
-          <Link
-            href="/"
-            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#E4E6EB] dark:border-white/10 px-4 py-2.5 text-[13px] font-semibold text-[#111315] dark:text-[#F3F4F6]"
-          >
-            Return to NisVoice
-          </Link>
         </div>
       </div>
     </main>

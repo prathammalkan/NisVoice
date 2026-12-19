@@ -12,7 +12,7 @@ const TERMS_SECTIONS = [
   {
     num: "01",
     title: "Operator & Scope",
-    body: "NisVoice (com.nisvoice.app) is a personal expense, split IOU, reminder, and local vault utility operated by NisFlow (Contact: Pratham Malkan, prathammalkan04@gmail.com). By installing or using the web, Android, or iOS application, you agree to these Terms.",
+    body: "NisVoice (com.nisvoice.app) is a personal expense, Friend split, Schedule alert, and local Vault utility operated by NisFlow (Contact: Pratham Malkan, prathammalkan04@gmail.com). By installing or using the web, Android, or iOS application, you agree to these Terms.",
   },
   {
     num: "02",
@@ -22,12 +22,12 @@ const TERMS_SECTIONS = [
   {
     num: "03",
     title: "On-Device Storage & Passphrase Responsibility",
-    body: "By default, all data remains in local storage on your device. Device PINs, .nisvault backup passphrases, and Cloud Sync E2EE passphrases are never uploaded or stored in plaintext by NisFlow. We cannot reset or recover lost passphrases or decrypt sealed cloud or .nisvault backups without them.",
+    body: "By default, all data remains in local storage on your device. App Lock PINs, .nisvault backup passphrases, and Cloud Sync E2EE passphrases are never uploaded or stored in plaintext by NisFlow. We cannot reset or recover lost passphrases or decrypt sealed cloud or .nisvault backups without them.",
   },
   {
     num: "04",
     title: "Optional Third-Party Integrations",
-    body: "Tapping Speak uses your browser or operating system speech recognizer, which is governed by that platform vendor's terms. Adding a Gemini API key enables optional AI Split calls directly from your device to Google's Gemini API under your own key and quota. Optional Google Cloud Sync authenticates with Google and stores client-encrypted payloads on Supabase.",
+    body: "Tapping Speak uses your browser or operating system speech recognizer, which is governed by that platform vendor's terms. Adding a Custom AI Key (Gemini) enables optional AI Split calls directly from your device to Google's Gemini API under your own key and quota. Optional Google Cloud Sync authenticates with Google and stores client-encrypted payloads on Supabase.",
   },
   {
     num: "05",
@@ -37,69 +37,69 @@ const TERMS_SECTIONS = [
   {
     num: "06",
     title: "Termination, Data Deletion & Contact",
-    body: "You may stop using NisVoice and wipe local data at any time inside Vault -> Security & Backup. To erase optional cloud sync data—even after uninstalling the app—use the /delete-account page or contact Data Controller & DPDP Grievance Officer Pratham Malkan at prathammalkan04@gmail.com.",
+    body: "You may stop using NisVoice and wipe local data at any time inside Vault -> Lock & Backups. To erase optional cloud sync data—even after uninstalling the app—use the /delete-account page or contact Data Controller & DPDP Grievance Officer Pratham Malkan at prathammalkan04@gmail.com.",
   },
 ];
 
 export default function TermsPage() {
   return (
-    <div className="min-h-dvh bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6] px-4 safe-top safe-bottom">
-      <main className="mx-auto max-w-md space-y-4 py-5 pb-16">
+    <div className="min-h-dvh bg-[var(--nv-canvas)] text-[var(--nv-ink)] px-5 safe-top safe-bottom">
+      <main className="mx-auto max-w-lg space-y-8 py-8 pb-20">
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-4 py-2 text-[12px] font-semibold text-[#111315] dark:text-[#F3F4F6] active:scale-95 transition"
+          className="nv-btn-secondary px-4 text-[13px]"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-4 w-4" />
           Back to NisVoice
         </Link>
 
-        <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-5 chassis-shadow">
-          <div className="flex items-center gap-2.5 border-b border-[#E4E6EB] dark:border-white/10 pb-4">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 text-[#1648F5] dark:text-[#7FA2FF]">
+        <article className="space-y-8">
+          <header className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]">
               <FileText className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-display text-[19px] font-bold tracking-[-0.02em]">
+              <h1 className="font-display text-[24px] font-bold tracking-[-0.02em] text-[var(--nv-ink)]">
                 NisVoice Terms of Service
               </h1>
-              <p className="text-[12px] text-[#575F6B] dark:text-slate-400">
+              <p className="nv-meta-quiet mt-1">
                 Operated by NisFlow · Effective December 2026
               </p>
             </div>
-          </div>
+          </header>
 
-          <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08]">
+          <div className="space-y-6">
             {TERMS_SECTIONS.map((sec) => (
-              <section key={sec.num} className="py-3.5 flex gap-3.5">
-                <span className="font-mono-num shrink-0 pt-0.5 text-[11px] font-semibold text-[#1648F5] dark:text-[#4D78FF]">
-                  {sec.num}
-                </span>
-                <div>
-                  <h2 className="text-[13px] font-bold text-[#111315] dark:text-[#F3F4F6]">
+              <section key={sec.num} className="space-y-1.5">
+                <div className="flex items-baseline gap-2.5">
+                  <span className="font-mono-num text-[12px] font-semibold text-[var(--nv-accent-ink)]">
+                    {sec.num}
+                  </span>
+                  <h2 className="text-[15px] font-semibold text-[var(--nv-ink)]">
                     {sec.title}
                   </h2>
-                  <p className="mt-1 text-[12px] leading-relaxed text-[#575F6B] dark:text-slate-400">
-                    {sec.body}
-                  </p>
                 </div>
+                <p className="text-[14px] leading-relaxed text-[var(--nv-muted)]">
+                  {sec.body}
+                </p>
               </section>
             ))}
           </div>
-        </div>
+        </article>
 
         <nav
           aria-label="Legal and deletion links"
-          className="flex flex-wrap items-center justify-center gap-4"
+          className="flex flex-wrap items-center gap-4 pt-2"
         >
           <Link
             href="/privacy/"
-            className="inline-flex min-h-[44px] items-center px-2 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+            className="nv-btn-tertiary px-2 text-[13px] text-[var(--nv-accent-ink)]"
           >
             Privacy Policy
           </Link>
           <Link
             href="/delete-account/"
-            className="inline-flex min-h-[44px] items-center px-2 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+            className="nv-btn-tertiary px-2 text-[13px] text-[var(--nv-accent-ink)]"
           >
             Delete Account &amp; Data
           </Link>

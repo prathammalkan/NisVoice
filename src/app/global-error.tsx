@@ -39,8 +39,8 @@ export default function GlobalError({
           alignItems: "center",
           justifyContent: "center",
           padding: "24px",
-          backgroundColor: "#F4F5F6",
-          color: "#111315",
+          backgroundColor: "#F2F4F8",
+          color: "#111318",
           fontFamily: "system-ui, -apple-system, sans-serif",
         }}
       >
@@ -49,18 +49,39 @@ export default function GlobalError({
           role="alert"
           style={{
             width: "100%",
-            maxWidth: "380px",
-            backgroundColor: "#FFFFFF",
-            border: "1px solid #E4E6EB",
-            borderRadius: "24px",
-            padding: "24px",
+            maxWidth: "360px",
             textAlign: "center",
           }}
         >
-          <h1 style={{ fontSize: "20px", fontWeight: 700, margin: "0 0 8px" }}>
+          <div
+            aria-hidden="true"
+            style={{
+              width: "56px",
+              height: "56px",
+              margin: "0 auto 18px",
+              borderRadius: "20px",
+              backgroundColor: "rgba(200, 30, 30, 0.1)",
+              color: "#C81E1E",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: "24px",
+              fontWeight: 700,
+            }}
+          >
+            !
+          </div>
+          <h1 style={{ fontSize: "22px", fontWeight: 700, margin: "0 0 10px" }}>
             Something went wrong
           </h1>
-          <p style={{ fontSize: "14px", color: "#575F6B", margin: "0 0 20px", lineHeight: 1.5 }}>
+          <p
+            style={{
+              fontSize: "14px",
+              color: "#525A66",
+              margin: "0 0 24px",
+              lineHeight: 1.55,
+            }}
+          >
             NisVoice ran into an unexpected problem. Your encrypted local data was not modified.
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -68,30 +89,30 @@ export default function GlobalError({
               type="button"
               onClick={handleRecover}
               style={{
-                minHeight: "44px",
-                border: "1px solid transparent",
-                borderRadius: "12px",
+                minHeight: "46px",
+                border: 0,
+                borderRadius: "9999px",
                 backgroundColor: "#1648F5",
                 color: "#FFFFFF",
                 fontSize: "14px",
                 fontWeight: 600,
                 cursor: "pointer",
-                padding: "10px 16px",
+                padding: "12px 20px",
               }}
             >
-              Try again
+              Return to Capture
             </button>
             <button
               type="button"
               onClick={() => window.location.reload()}
               style={{
                 minHeight: "44px",
-                border: "1px solid #E4E6EB",
-                borderRadius: "12px",
-                backgroundColor: "#FFFFFF",
-                color: "#111315",
-                fontSize: "14px",
-                fontWeight: 600,
+                border: 0,
+                borderRadius: "9999px",
+                backgroundColor: "transparent",
+                color: "#525A66",
+                fontSize: "13px",
+                fontWeight: 500,
                 cursor: "pointer",
                 padding: "10px 16px",
               }}

@@ -2,18 +2,18 @@
 
 **App Name:** `NisVoice`  
 **Bundle / Package ID:** `com.nisvoice.app`  
-**Architecture:** Zero-Server Offline-First (`out/` bundled locally) · Next.js 16 Static Export · Capacitor 9 (Android + iOS) · Web Crypto (`PBKDF2-SHA256` + `AES-256-GCM`)
+**Architecture:** Private & Offline First (`out/` bundled locally) · Next.js 16 Static Export · Capacitor 9 (Android + iOS) · Web Crypto (`PBKDF2-SHA256` + `AES-256-GCM`)
 
 ---
 
 ## 1. Security Architecture (Built-In By Default)
 
-- **Zero Server Load / Offline-First:** All NLP parsing, spends, split IOUs, reminder scheduling, search, and UI run 100% on-device via `IndexedDB` (`NisVoiceStore`).
-- **Screen & App-Switcher Protection (`PrivacyScreen`):** Enabled by default in `capacitor.config.ts` and synced live in Vault (`FLAG_SECURE` on Android, app-switcher veil on iOS) to stop screenshots and background preview leaks.
-- **Vault PIN + Hardware Biometrics (`LockOverlay`):**
+- **Private & Offline First:** All NLP parsing, spends, Friends/Groups splits, reminder scheduling, search, and UI run 100% on-device via `IndexedDB` (`NisVoiceStore`).
+- **Hide Screen in App Switcher (`PrivacyScreen`):** Enabled by default in `capacitor.config.ts` and synced live in Vault → Lock & Backups (`FLAG_SECURE` on Android, app-switcher veil on iOS) to stop screenshots and background preview leaks.
+- **App Lock PIN + Hardware Biometrics (`LockOverlay`):**
   - PINs (`4–8` digits) are hashed with **PBKDF2-SHA256** (`120,000` iterations, unique 16-byte CSPRNG salt, constant-time byte comparison).
   - Unlocks seamlessly via Fingerprint / Face ID (`@capgo/capacitor-native-biometric`) and automatically re-locks when the native app returns from background.
-- **AES-256-GCM Encrypted Backups (`.nisvoice.json`):** Portable exports strip local credentials (`pinHash`, `pinSalt`, `geminiApiKey`), and encrypted backups use PBKDF2-SHA256 + AES-256-GCM (`nisvoice-e2e-v1`) validated via strict **Zod** schemas + prototype-pollution key sanitization (`__proto__`, `constructor`, `prototype` stripped).
+- **Encrypted Backup (`.nisvault`):** Portable exports strip local credentials (`pinHash`, `pinSalt`, `geminiApiKey`), and `.nisvault` backups use PBKDF2-SHA256 + AES-256-GCM (`nisvoice-e2e-v1`) validated via strict **Zod** schemas + prototype-pollution key sanitization (`__proto__`, `constructor`, `prototype` stripped).
 - **Prompt-Injection Defense:** Optional client Gemini (`gemini-3.5-flash-lite`, `store: false`) isolates voice input inside `<user_capture>` boundaries and validates structured JSON through Zod before entering the preview queue.
 
 ---

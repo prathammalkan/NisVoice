@@ -283,7 +283,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByText("safe pin 9911 #home")).toBeVisible();
   });
 
-  test("Parser extracts explicit $20 USD under INR default and Trip Groups keep creation currency (FINAL-03)", async ({
+  test("Parser extracts explicit $20 USD under INR default and Groups keep creation currency (FINAL-03)", async ({
     page,
   }) => {
     await page.goto("/");

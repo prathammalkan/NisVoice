@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 
 export default function DeleteAccountPage() {
   return (
-    <div className="min-h-dvh bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#111315] dark:text-[#F3F4F6] px-4 safe-top safe-bottom">
-      <main className="mx-auto max-w-md py-5 pb-16">
+    <div className="min-h-dvh bg-[var(--nv-canvas)] text-[var(--nv-ink)] px-5 safe-top safe-bottom">
+      <main className="mx-auto max-w-lg py-8 pb-20">
         <DeleteAccountClient />
       </main>
     </div>

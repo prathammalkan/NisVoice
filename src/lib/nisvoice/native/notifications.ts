@@ -33,9 +33,9 @@ export function deriveNotificationId(reminderId: string, offsetIndex: number): n
 function getHeadingForKind(kind: ReminderKind): string {
   switch (kind) {
     case 'trial_exit':
-      return 'Free Trial Guard';
+      return 'Free Trial Alert';
     case 'warranty_expiry':
-      return 'Warranty & Return Radar';
+      return 'Warranty & Return Alert';
     case 'bill_due':
       return 'Bill Due Reminder';
     default:
@@ -62,7 +62,7 @@ const capacitorNotificationDriver: NotificationDriver = {
     try {
       await LocalNotifications.createChannel({
         id: NISVOICE_CHANNEL_ID,
-        name: 'NisVoice Reminders & Trial Guards',
+        name: 'NisVoice Reminders & Trial Alerts',
         description: 'On-device alerts for tasks, free-trial exits, bills, and warranties',
         importance: 4,
         visibility: 0,

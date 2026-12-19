@@ -42,34 +42,34 @@ export class NisVoiceErrorBoundary extends Component<Props, State> {
         <div
           role="alert"
           data-testid="app-error-fallback"
-          className="flex min-h-dvh flex-col items-center justify-center bg-[#F4F5F6] dark:bg-[#0D0E11] px-6 text-[#111315] dark:text-[#F3F4F6]"
+          className="flex min-h-dvh flex-col items-center justify-center bg-[var(--nv-canvas)] px-6 text-[var(--nv-ink)]"
         >
-          <div className="w-full max-w-sm rounded-3xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-6 text-center chassis-shadow space-y-4">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#C81E1E]/10 text-[#C81E1E] dark:text-red-400">
+          <div className="w-full max-w-sm text-center space-y-5">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[20px] bg-[var(--nv-danger-soft)] text-[var(--nv-danger)]">
               <AlertTriangle className="h-6 w-6" />
             </div>
-            <div className="space-y-1.5">
-              <h1 className="font-display text-[19px] font-bold tracking-[-0.02em]">
+            <div className="space-y-2">
+              <h1 className="font-display text-[22px] font-bold tracking-[-0.02em]">
                 Something went wrong
               </h1>
-              <p className="text-[13px] leading-relaxed text-[#575F6B] dark:text-slate-300">
-                Your on-device vault remains intact in local storage. Retry rendering this view or reload NisVoice.
+              <p className="text-[14px] leading-relaxed text-[var(--nv-muted)]">
+                Your on-device Vault remains intact in local storage. Retry rendering or reload NisVoice.
               </p>
             </div>
-            <div className="flex flex-col gap-2 pt-1">
+            <div className="space-y-2 pt-2">
               <button
                 type="button"
                 data-testid="error-boundary-retry"
                 onClick={this.handleRetry}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[13px] font-semibold text-white active:scale-[0.98]"
+                className="nv-btn-primary w-full text-[14px]"
               >
                 <RotateCcw className="h-4 w-4" />
-                Try again
+                Return to Capture
               </button>
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#E4E6EB] dark:border-white/10 px-4 py-2.5 text-[13px] font-semibold text-[#111315] dark:text-[#F3F4F6]"
+                className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-muted)]"
               >
                 Reload Vault
               </button>

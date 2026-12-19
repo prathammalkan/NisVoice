@@ -6,12 +6,12 @@ Every calculation, voice parse, vault backup, and cryptographic lock runs on-dev
 
 ## Core Capabilities
 
-- **4-Pillar Flow:** `Radar` (due bills, IOUs, reminders, and recurring calendar), `Capture` (one-tap voice-to-action batch parser), `Money` (multi-currency spend ledger, analytics, and Trip/Group expense splits), and `Vault` (encrypted backups, lock controls, preferences, and optional cloud sync).
-- **On-Device Voice & Natural Language Parser:** Splits multi-clause speech/text into structured spends, IOUs/splits, reminders, and private notes locally, with optional Gemini (`gemini-3.5-flash-lite`) structured parsing using a user-supplied local key.
+- **4-Pillar Flow:** `Capture` (one-tap voice-to-action batch parser + Quick Amount), `Schedule` (Timeline, Calendar, Trial Alerts, and due bills), `Money` (Spending analytics, Friends splits, and Groups), and `Vault` (Notes and Lock & Backups).
+- **On-Device Voice & Natural Language Parser:** Splits multi-clause speech/text into structured spends, Friends/Group splits, reminders, and private notes locally, with optional Gemini (`gemini-3.5-flash-lite`) structured parsing using a Custom AI Key (Gemini).
 - **Privacy & Hardware Security:**
-  - PBKDF2-SHA256 device PIN lock + native Face Recognition / Fingerprint biometric unlock (`@capgo/capacitor-native-biometric`) and configurable inactivity auto-lock.
-  - Android `FLAG_SECURE` screen protection, hardware/OS sensitive clipboard tagging (`EXTRA_IS_SENSITIVE`), and automatic 30-second clipboard clear (`SensitiveClipboardPlugin` on Android & iOS).
-  - Portable encrypted `.nisvoice.json` backups (PBKDF2-SHA256 + AES-256-GCM) with prototype-pollution and strict Zod validation, stripping local credentials from exports.
+  - PBKDF2-SHA256 App Lock PIN + native Face Recognition / Fingerprint biometric unlock (`@capgo/capacitor-native-biometric`) and configurable inactivity auto-lock.
+  - Hide Screen in App Switcher protection (`FLAG_SECURE` on Android, task-switcher blur on iOS), OS sensitive clipboard tagging (`EXTRA_IS_SENSITIVE`), and automatic 30-second clipboard clear (`SensitiveClipboardPlugin` on Android & iOS).
+  - Portable Encrypted Backup (`.nisvault`) (PBKDF2-SHA256 + AES-256-GCM) with prototype-pollution and strict Zod validation, stripping local credentials from exports.
 - **Optional Zero-Knowledge Cloud Sync:** Client-side AES-256-GCM encrypted payload sync with Supabase (`FORCE ROW LEVEL SECURITY`) plus in-app account and cloud data deletion via `nisvoice_delete_my_account()`.
 
 ## Tech Stack

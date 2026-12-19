@@ -973,7 +973,7 @@ export function VaultTab({
                 <div className="flex items-center gap-2">
                   <KeyRound className="h-4 w-4 text-[var(--nv-accent-ink)]" />
                   <span className="text-[13px] font-semibold text-[var(--nv-ink)]">
-                    Optional Gemini API Key
+                    Gemini API Key (Optional)
                   </span>
                 </div>
                 <div className="flex gap-2">

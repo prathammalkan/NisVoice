@@ -70,7 +70,7 @@ test('NV-B02: schedules 48h/12h/due notifications via driver and skips disabled 
   const scheduledIds = await scheduleReminderAlarms(trialReminder, true, NOW, mockDriver);
   assert.equal(scheduledIds.length, 3);
   assert.equal(scheduledBatches.length, 3);
-  assert.equal(scheduledBatches[0].title, 'Free Trial Guard');
+  assert.equal(scheduledBatches[0].title, 'Free Trial Alert');
   assert.match(scheduledBatches[0].body, /2d left — Cancel Netflix trial/);
 
   await cancelReminderAlarms(scheduledIds, mockDriver);

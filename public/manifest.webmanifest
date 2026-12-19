@@ -4,13 +4,13 @@
   "description": "Say it once. Offline-first voice capture for daily spends, split IOUs, trial reminders & vault notes.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F4F5F6",
+  "background_color": "#F2F4F8",
   "theme_color": "#1648F5",
   "orientation": "portrait",
   "shortcuts": [
     {
       "name": "Voice Capture",
-      "short_name": "Voice Drop",
+      "short_name": "Voice Capture",
       "description": "Open NisVoice ready to listen for a new expense, split, alert, or note.",
       "url": "/?listen=1",
       "icons": [

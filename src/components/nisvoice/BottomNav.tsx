@@ -86,6 +86,7 @@ export function BottomNav({
                   />
                   {tab.badge !== undefined && (
                     <span
+                      data-testid={`nav-badge-${tab.id}`}
                       className={`font-mono-num absolute -top-1.5 left-4 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-semibold leading-none inline-flex items-center justify-center ring-2 ring-[var(--nv-surface-1)] ${
                         tab.badgeTone === "warning"
                           ? "bg-[#8F5200] text-white dark:bg-amber-400 dark:text-[#0B0D11]"

@@ -19,7 +19,10 @@ import {
 } from "lucide-react";
 import { SettingsTriggerButton } from "@/components/nisvoice/SettingsControls";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
-import { RadarCalendarView } from "@/components/nisvoice/RadarCalendarView";
+import {
+  RadarCalendarView,
+  RecurringCalendarSheet,
+} from "@/components/nisvoice/RadarCalendarView";
 import {
   AnimatedAmount,
   FlatListGroup,
@@ -28,8 +31,11 @@ import {
 } from "@/components/nisvoice/shared";
 import { prefersReducedMotion } from "@/components/nisvoice/shared/motion-utils";
 import { formatDueLabel } from "@/lib/nisvoice/format";
-import { bucketReminders } from "@/lib/nisvoice/ledger-math";
-import type { ReminderEntry } from "@/lib/nisvoice/types";
+import {
+  bucketScheduleItems,
+  type ScheduleTimelineItem,
+} from "@/lib/nisvoice/ledger-math";
+import type { RecurringEvent, ReminderEntry } from "@/lib/nisvoice/types";
 
 interface TodayTabProps {
   onEditReminder: (rem: ReminderEntry) => void;
@@ -72,14 +78,21 @@ export function TodayTab({ onEditReminder, onOpenSettings, onOpenNew }: TodayTab
   const {
     snapshot,
     toggleReminder,
+    addRecurringEvent,
+    updateRecurringEvent,
+    deleteRecurringEvent,
     lockAppNow,
   } = useNisVoice();
 
+  const activeCurrency = snapshot.settings.currency ?? "INR";
   const [viewMode, setViewMode] = useState<ScheduleMode>("timeline");
   const [query, setQuery] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
   const [visibleCompletedCount, setVisibleCompletedCount] = useState(25);
   const [sectionLimits, setSectionLimits] = useState<Record<string, number>>({});
+  const [editingRecurring, setEditingRecurring] = useState<RecurringEvent | null>(
+    null
+  );
 
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -100,9 +113,21 @@ export function TodayTab({ onEditReminder, onOpenSettings, onOpenNew }: TodayTab
     );
   }, [query, snapshot.reminders]);
 
+  const filteredRecurring = useMemo(() => {
+    const list = snapshot.recurringEvents ?? [];
+    const q = query.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (ev) =>
+        ev.title.toLowerCase().includes(q) ||
+        ev.type.toLowerCase().includes(q) ||
+        (ev.autopayMode ?? "").toLowerCase().includes(q)
+    );
+  }, [query, snapshot.recurringEvents]);
+
   const buckets = useMemo(
-    () => bucketReminders(filteredReminders),
-    [filteredReminders]
+    () => bucketScheduleItems(filteredReminders, filteredRecurring),
+    [filteredReminders, filteredRecurring]
   );
 
   const totalPending =
@@ -141,7 +166,7 @@ export function TodayTab({ onEditReminder, onOpenSettings, onOpenNew }: TodayTab
     key: string;
     title: string;
     dotColor: string;
-    items: ReminderEntry[];
+    items: ScheduleTimelineItem[];
   }> = [
     { key: "overdue", title: "Overdue", dotColor: "bg-[#C81E1E]", items: buckets.overdue },
     { key: "today", title: "Today", dotColor: "bg-amber-500", items: buckets.today },
@@ -213,6 +238,45 @@ export function TodayTab({ onEditReminder, onOpenSettings, onOpenNew }: TodayTab
       />
     );
   };
+
+  const renderRecurringTimelineRow = (ev: RecurringEvent, dueAt: string) => {
+    const due = formatDueLabel(dueAt);
+    return (
+      <FlatListRow
+        key={`rec-${ev.id}`}
+        leading={
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--nv-warning-soft)] text-[var(--nv-warning)]">
+            <ShieldAlert className="h-4 w-4" />
+          </span>
+        }
+        title={ev.title}
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[var(--nv-warning-soft)] text-[var(--nv-warning)]">
+              <ShieldAlert className="h-3 w-3" />
+              Recurring · {ev.type}
+            </span>
+            <span className="font-mono-num">{due.label}</span>
+          </span>
+        }
+        trailing={
+          <button
+            type="button"
+            aria-label={`Edit recurring ${ev.title}`}
+            onClick={() => setEditingRecurring(ev)}
+            className="nv-icon-btn"
+          >
+            <Edit3 className="h-3.5 w-3.5" />
+          </button>
+        }
+      />
+    );
+  };
+
+  const renderTimelineItem = (item: ScheduleTimelineItem) =>
+    item.source === "reminder"
+      ? renderReminderRow(item.reminder)
+      : renderRecurringTimelineRow(item.recurring, item.dueAt);
 
   return (
     <div className="space-y-5 pb-4" data-testid="schedule-screen">
@@ -397,7 +461,7 @@ export function TodayTab({ onEditReminder, onOpenSettings, onOpenNew }: TodayTab
                       <FlatListGroup>
                         {sec.items
                           .slice(0, sectionLimits[sec.key] ?? 30)
-                          .map(renderReminderRow)}
+                          .map(renderTimelineItem)}
                         {sec.items.length > (sectionLimits[sec.key] ?? 30) && (
                           <div className="p-2">
                             <button
@@ -457,6 +521,18 @@ export function TodayTab({ onEditReminder, onOpenSettings, onOpenNew }: TodayTab
             </section>
           )}
         </div>
+      )}
+
+      {editingRecurring && (
+        <RecurringCalendarSheet
+          key={`timeline-rec-${editingRecurring.id}`}
+          editingRecurring={editingRecurring}
+          activeCurrency={activeCurrency}
+          onClose={() => setEditingRecurring(null)}
+          onCreate={addRecurringEvent}
+          onUpdate={updateRecurringEvent}
+          onDelete={deleteRecurringEvent}
+        />
       )}
     </div>
   );

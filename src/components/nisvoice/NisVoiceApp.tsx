@@ -12,7 +12,7 @@ import {
   NisVoiceProvider,
   useNisVoice,
 } from "@/components/nisvoice/NisVoiceProvider";
-import { aggregatePeopleBalances, bucketReminders } from "@/lib/nisvoice/ledger-math";
+import { aggregatePeopleBalances, bucketScheduleItems } from "@/lib/nisvoice/ledger-math";
 import type { ParsedActionDraft } from "@/lib/nisvoice/types";
 
 import { UndoToast } from "@/components/nisvoice/shared";
@@ -107,9 +107,12 @@ function NisVoiceShell() {
   }>({ open: false, initialKind: "spend" });
 
   const scheduleBadge = useMemo(() => {
-    const buckets = bucketReminders(snapshot.reminders);
+    const buckets = bucketScheduleItems(
+      snapshot.reminders,
+      snapshot.recurringEvents ?? []
+    );
     return buckets.overdue.length + buckets.today.length;
-  }, [snapshot.reminders]);
+  }, [snapshot.reminders, snapshot.recurringEvents]);
 
   const splitsBadge = useMemo(
     () => aggregatePeopleBalances(snapshot.ious).people.length,

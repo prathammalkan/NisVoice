@@ -384,7 +384,7 @@ export function RadarCalendarView({
   );
 }
 
-function RecurringCalendarSheet({
+export function RecurringCalendarSheet({
   initialDayOfMonth,
   editingRecurring,
   activeCurrency,

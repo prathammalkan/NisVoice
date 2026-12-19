@@ -667,9 +667,20 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByRole("button", { name: "Save Changes" }).click();
     await expect(page.getByText("Netflix Pro updated — alerts rescheduled")).toBeVisible();
 
-    // Unsaved Capture composer text was NOT overwritten by + New
+    // RECUR-03: Recurring event due Today appears in Timeline Today bucket, donut total, BottomNav badge, and Capture KPI
+    await page.getByRole("button", { name: "Timeline", exact: true }).click();
+    await expect(page.getByTestId("schedule-total-pending")).toHaveText("2");
+    await expect(page.getByTestId("schedule-count-today")).toHaveText("1");
+    await expect(page.getByText("Netflix Pro")).toBeVisible();
+    await expect(page.getByText(/Recurring · Trial Exit/)).toBeVisible();
+    await expect(page.getByTestId("nav-badge-today")).toHaveText("1");
+
+    // Unsaved Capture composer text was NOT overwritten by + New, and Capture KPI includes Recurring Event
     await page.getByTestId("nav-tab-capture").click();
     await expect(page.getByLabel("Capture note or transaction")).toHaveValue("Draft stays intact");
+    await page.getByLabel("Capture note or transaction").fill("");
+    await expect(page.getByTestId("capture-kpi-schedule")).toHaveText("2");
+    await page.getByLabel("Capture note or transaction").fill("Draft stays intact");
 
     // Vault Lock & Backups simplified: keeps security/cloud/encrypted backup, excludes moved items
     await page.getByTestId("nav-tab-vault").click();

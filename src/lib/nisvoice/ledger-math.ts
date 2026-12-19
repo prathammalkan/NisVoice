@@ -336,6 +336,122 @@ export function bucketReminders(
   };
 }
 
+export type ScheduleTimelineItem =
+  | {
+      source: 'reminder';
+      id: string;
+      title: string;
+      dueAt: string;
+      reminder: ReminderEntry;
+    }
+  | {
+      source: 'recurring';
+      id: string;
+      title: string;
+      dueAt: string;
+      recurring: RecurringEvent;
+    };
+
+export interface ScheduleTimelineBuckets {
+  overdue: ScheduleTimelineItem[];
+  today: ScheduleTimelineItem[];
+  next7Days: ScheduleTimelineItem[];
+  later: ScheduleTimelineItem[];
+  completed: ReminderEntry[];
+  activeTrialsCount: number;
+  activeWarrantiesCount: number;
+}
+
+export function bucketScheduleItems(
+  reminders: ReminderEntry[],
+  recurringEvents: RecurringEvent[] = [],
+  now: Date = new Date()
+): ScheduleTimelineBuckets {
+  const nowMs = now.getTime();
+  const todayStart = startOfLocalDay(now).getTime();
+  const tomorrowStart = todayStart + MS_PER_DAY;
+  const sevenDaysEnd = todayStart + 7 * MS_PER_DAY;
+
+  const overdue: ScheduleTimelineItem[] = [];
+  const today: ScheduleTimelineItem[] = [];
+  const next7Days: ScheduleTimelineItem[] = [];
+  const later: ScheduleTimelineItem[] = [];
+  const completed: ReminderEntry[] = [];
+
+  let activeTrialsCount = 0;
+  let activeWarrantiesCount = 0;
+
+  const placeItem = (item: ScheduleTimelineItem) => {
+    const dueMs = new Date(item.dueAt).getTime();
+    if (!Number.isFinite(dueMs)) {
+      later.push(item);
+      return;
+    }
+    if (dueMs < nowMs) {
+      overdue.push(item);
+    } else if (dueMs < tomorrowStart) {
+      today.push(item);
+    } else if (dueMs < sevenDaysEnd) {
+      next7Days.push(item);
+    } else {
+      later.push(item);
+    }
+  };
+
+  for (const rem of reminders) {
+    if (rem.completed) {
+      completed.push(rem);
+      continue;
+    }
+    if (rem.kind === 'trial_exit') activeTrialsCount += 1;
+    if (rem.kind === 'warranty_expiry') activeWarrantiesCount += 1;
+    placeItem({
+      source: 'reminder',
+      id: rem.id,
+      title: rem.title,
+      dueAt: rem.dueAt,
+      reminder: rem,
+    });
+  }
+
+  for (const ev of recurringEvents) {
+    const spec = getRecurringAlertSpec(ev.type);
+    if (spec.kind === 'trial_exit') activeTrialsCount += 1;
+    if (spec.kind === 'warranty_expiry') activeWarrantiesCount += 1;
+    const dueIso = getNextOccurrence(ev, now).toISOString();
+    placeItem({
+      source: 'recurring',
+      id: ev.id,
+      title: ev.title,
+      dueAt: dueIso,
+      recurring: ev,
+    });
+  }
+
+  const byDueAsc = (a: ScheduleTimelineItem, b: ScheduleTimelineItem) =>
+    new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime();
+
+  overdue.sort(byDueAsc);
+  today.sort(byDueAsc);
+  next7Days.sort(byDueAsc);
+  later.sort(byDueAsc);
+  completed.sort(
+    (a, b) =>
+      new Date(b.completedAt ?? b.dueAt).getTime() -
+      new Date(a.completedAt ?? a.dueAt).getTime()
+  );
+
+  return {
+    overdue,
+    today,
+    next7Days,
+    later,
+    completed,
+    activeTrialsCount,
+    activeWarrantiesCount,
+  };
+}
+
 export function computeAlertSchedule(
   dueAtIso: string,
   offsetsHours: number[],

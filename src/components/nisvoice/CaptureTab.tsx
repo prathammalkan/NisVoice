@@ -36,7 +36,7 @@ import {
 import { formatDueLabel, formatShortTimestamp } from "@/lib/nisvoice/format";
 import {
   aggregatePeopleBalances,
-  bucketReminders,
+  bucketScheduleItems,
   summarizeSpends,
 } from "@/lib/nisvoice/ledger-math";
 import {
@@ -267,8 +267,12 @@ export function CaptureTab({
     [snapshot.ious]
   );
   const scheduleBuckets = useMemo(
-    () => bucketReminders(snapshot.reminders),
-    [snapshot.reminders]
+    () =>
+      bucketScheduleItems(
+        snapshot.reminders,
+        snapshot.recurringEvents ?? []
+      ),
+    [snapshot.reminders, snapshot.recurringEvents]
   );
 
   const openScheduleCount =
@@ -282,7 +286,8 @@ export function CaptureTab({
     snapshot.spends.length > 0 ||
     snapshot.ious.length > 0 ||
     snapshot.reminders.length > 0 ||
-    snapshot.notes.length > 0;
+    snapshot.notes.length > 0 ||
+    (snapshot.recurringEvents?.length ?? 0) > 0;
 
   const hasRealData = useMemo(() => snapshotHasRealData(snapshot), [snapshot]);
   const showFirstRunDemoOffer =
@@ -835,7 +840,10 @@ export function CaptureTab({
             className="nv-press min-h-[56px] text-left rounded-[14px] px-1 py-1"
           >
             <p className="nv-num-hero text-[22px] font-bold text-[var(--nv-warning)]">
-              <AnimatedAmount value={openScheduleCount} />
+              <AnimatedAmount
+                value={openScheduleCount}
+                testId="capture-kpi-schedule"
+              />
             </p>
             <p className="mt-1 text-[11px] font-medium text-[var(--nv-muted)]">
               Schedule

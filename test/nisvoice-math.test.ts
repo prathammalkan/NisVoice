@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   aggregatePeopleBalances,
   bucketReminders,
+  bucketScheduleItems,
   buildSevenDayMetrics,
   computeAlertSchedule,
   formatInr,
@@ -17,6 +18,7 @@ import { getNextOccurrence as getNextOccurrenceFromStore } from '../src/lib/nisv
 import type {
   GroupExpenseEntry,
   IouEntry,
+  RecurringEvent,
   ReminderEntry,
   SpendEntry,
 } from '../src/lib/nisvoice/types.ts';
@@ -457,4 +459,62 @@ test('NV-M09: RECUR-01 getNextOccurrence computes upcoming dates for earlier, la
   assert.equal(yearlyPassed.getFullYear(), 2027);
   assert.equal(yearlyPassed.getMonth(), 11);
   assert.equal(yearlyPassed.getDate(), 10);
+});
+
+test('NV-M10: RECUR-03 bucketScheduleItems places RecurringEvent next occurrences alongside ReminderEntry items', () => {
+  const localMorning = new Date(2026, 11, 16, 10, 0, 0, 0);
+  const reminders: ReminderEntry[] = [
+    {
+      id: 'rem_today',
+      dropId: 'd1',
+      title: 'Pay electricity',
+      kind: 'bill_due',
+      dueAt: new Date(2026, 11, 16, 18, 0, 0, 0).toISOString(),
+      duePrecision: 'exact_time',
+      alertOffsetsHours: [0],
+      completed: false,
+      createdAt: localMorning.toISOString(),
+      notificationIds: [],
+      rawClause: 'Pay electricity',
+    },
+  ];
+  const recurring: RecurringEvent[] = [
+    {
+      id: 'rec_today',
+      dayOfMonth: 16,
+      title: 'Spotify Duo',
+      type: 'Subscription',
+      createdAt: localMorning.toISOString(),
+    },
+    {
+      id: 'rec_next7',
+      dayOfMonth: 20,
+      title: 'iCloud+',
+      type: 'Trial Exit',
+      createdAt: localMorning.toISOString(),
+    },
+    {
+      id: 'rec_later',
+      dayOfMonth: 5,
+      title: 'Rent',
+      type: 'EMI / Bill',
+      createdAt: localMorning.toISOString(),
+    },
+  ];
+
+  // Original bucketReminders remains strictly ReminderEntry-only
+  const plain = bucketReminders(reminders, localMorning);
+  assert.equal(plain.today.length, 1);
+  assert.equal(plain.next7Days.length, 0);
+
+  // Unified bucketScheduleItems surfaces both
+  const unified = bucketScheduleItems(reminders, recurring, localMorning);
+  assert.equal(unified.today.length, 2);
+  assert.equal(unified.today[1].source, 'recurring');
+  assert.equal(unified.today[1].title, 'Spotify Duo');
+  assert.equal(unified.next7Days.length, 1);
+  assert.equal(unified.next7Days[0].title, 'iCloud+');
+  assert.equal(unified.later.length, 1);
+  assert.equal(unified.later[0].title, 'Rent');
+  assert.equal(unified.activeTrialsCount, 2);
 });

@@ -901,4 +901,77 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(quickSheet).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Riya" })).toBeVisible();
   });
+
+  test("Passed RecurringEvent occurrence automatically rolls over to next valid future occurrence on app open (RECUR-05)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByTestId("nav-tab-today").click();
+    await page.getByRole("button", { name: "Calendar", exact: true }).click();
+    await page.getByRole("button", { name: /Add Recurring/i }).click();
+    await page.getByLabel("Recurring alert title").fill("Spotify Rollover");
+    await page.getByLabel("Day of month").fill("15");
+    await page.getByRole("button", { name: "Save Monthly Alert" }).click();
+    await expect(
+      page.getByText("Spotify Rollover — alerts set for 48h & 12h before")
+    ).toBeVisible();
+    await page.getByTestId("confirm-notif-rationale-btn").click();
+
+    // Simulate the stored occurrence having passed in the past
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = window.indexedDB.open("nisvoice-local-db", 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const snap = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const tx = db.transaction("workspace", "readonly");
+        const req = tx.objectStore("workspace").get("primary");
+        req.onsuccess = () => resolve(req.result as Record<string, unknown>);
+        req.onerror = () => reject(req.error);
+      });
+      const recList = snap.recurringEvents as Array<Record<string, unknown>>;
+      recList[0].scheduledForOccurrenceAt = "2020-01-15T23:30:00.000Z";
+      recList[0].notificationIds = [9991, 9992];
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("workspace", "readwrite");
+        tx.objectStore("workspace").put(snap, "primary");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    });
+
+    // Reload app -> normal app-open hydration automatically reconciles rollover
+    await page.reload();
+    await page.getByTestId("nav-tab-today").click();
+    await expect(
+      page.getByTestId("schedule-screen").getByText("Spotify Rollover", { exact: true })
+    ).toBeVisible();
+
+    const rolledState = await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = window.indexedDB.open("nisvoice-local-db", 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const snap = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const tx = db.transaction("workspace", "readonly");
+        const req = tx.objectStore("workspace").get("primary");
+        req.onsuccess = () => resolve(req.result as Record<string, unknown>);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      const recList = snap.recurringEvents as Array<{
+        scheduledForOccurrenceAt?: string;
+        notificationIds?: number[];
+      }>;
+      return recList[0];
+    });
+
+    expect(Date.parse(rolledState.scheduledForOccurrenceAt ?? "")).toBeGreaterThan(
+      Date.now()
+    );
+    expect(rolledState.notificationIds).toEqual([]);
+  });
 });

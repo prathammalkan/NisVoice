@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDropInput } from '../src/lib/nisvoice/parser.ts';
 import { MemoryStorageDriver } from '../src/lib/nisvoice/storage.ts';
-import { NisVoiceStore, snapshotHasDemoData, snapshotHasRealData } from '../src/lib/nisvoice/store.ts';
+import { NisVoiceStore, getNextOccurrence, snapshotHasDemoData, snapshotHasRealData } from '../src/lib/nisvoice/store.ts';
+import { scheduleRecurringAlarms, type NotificationDriver } from '../src/lib/nisvoice/native/notifications.ts';
 
 const NOW = new Date('2026-12-16T10:00:00.000Z');
 
@@ -534,4 +535,67 @@ test('NV-S18: RECUR-02 updateRecurringEvent and deleteRecurringEvent return stal
   const cancelledOnDelete = await store.deleteRecurringEvent(updated.id);
   assert.deepEqual(cancelledOnDelete, [2001, 2002]);
   assert.equal(store.getSnapshot().recurringEvents.length, 0);
+});
+
+test('NV-S19: RECUR-05 reconcileRecurringEvents rolls past occurrences to next month and reschedules OS notifications', async () => {
+  const driver = new MemoryStorageDriver();
+  const storeA = new NisVoiceStore(driver);
+  await storeA.hydrate();
+
+  // Created on Dec 10, 2026 for day 15 -> Dec 15, 2026 23:30
+  const dec10 = new Date(2026, 11, 10, 10, 0, 0, 0);
+  const ev = await storeA.addRecurringEvent(
+    { title: 'Netflix', type: 'Subscription', dayOfMonth: 15, autopayMode: 'card' },
+    dec10
+  );
+  await storeA.attachRecurringNotificationState(ev.id, [501, 502, 503], ev.scheduledForOccurrenceAt!);
+
+  // Reopen app on Dec 19, 2026 (after Dec 15 occurrence passed)
+  const storeB = new NisVoiceStore(driver);
+  await storeB.hydrate();
+
+  const dec19 = new Date(2026, 11, 19, 10, 0, 0, 0);
+  const cancelledBatches: number[][] = [];
+  const scheduledBatches: Array<{ id: number; at: Date; body: string }> = [];
+  const mockNotifDriver: NotificationDriver = {
+    ensureChannelAndPermission: async () => true,
+    schedule: async (items) => {
+      scheduledBatches.push(...items.map((i) => ({ id: i.id, at: i.at, body: i.body })));
+    },
+    cancel: async (ids) => {
+      cancelledBatches.push(ids);
+    },
+  };
+
+  const results = await storeB.reconcileRecurringEvents(dec19, {
+    cancelAlarms: async (ids) => {
+      await mockNotifDriver.cancel(ids);
+    },
+    scheduleAlarms: (item, currentNow) =>
+      scheduleRecurringAlarms(item, true, currentNow, mockNotifDriver),
+  });
+
+  assert.equal(results.length, 1);
+  assert.deepEqual(cancelledBatches[0], [501, 502, 503]);
+  assert.equal(scheduledBatches.length, 3); // 48h, 12h, 0h for Jan 15, 2027
+
+  const expectedNext = getNextOccurrence(ev, dec19);
+  assert.equal(expectedNext.getFullYear(), 2027);
+  assert.equal(expectedNext.getMonth(), 0);
+  assert.equal(expectedNext.getDate(), 15);
+  assert.equal(
+    storeB.getSnapshot().recurringEvents[0].scheduledForOccurrenceAt,
+    expectedNext.toISOString()
+  );
+  assert.equal(storeB.getSnapshot().recurringEvents[0].notificationIds?.length, 3);
+
+  // Subsequent check on the same day does NOT churn/reschedule again
+  const secondRun = await storeB.reconcileRecurringEvents(dec19, {
+    cancelAlarms: async (ids) => {
+      await mockNotifDriver.cancel(ids);
+    },
+    scheduleAlarms: (item, currentNow) =>
+      scheduleRecurringAlarms(item, true, currentNow, mockNotifDriver),
+  });
+  assert.equal(secondRun.length, 0);
 });

@@ -346,6 +346,38 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     [store]
   );
 
+  const reconcileRecurringAlarms = useCallback(
+    async (now: Date = new Date()) => {
+      const enabled = store.getSnapshot().settings.notificationsEnabled;
+      let needsRationale = false;
+      await store.reconcileRecurringEvents(now, {
+        cancelAlarms: (ids) => cancelReminderAlarms(ids),
+        scheduleAlarms: async (ev, currentNow) => {
+          if (!enabled) return [];
+          const asReminder = recurringEventToReminderEntry(ev, currentNow);
+          if (!hasSeenNotifRationale()) {
+            if (
+              computeAlertSchedule(
+                asReminder.dueAt,
+                asReminder.alertOffsetsHours,
+                currentNow,
+                asReminder.kind
+              ).length > 0
+            ) {
+              needsRationale = true;
+            }
+            return [];
+          }
+          return scheduleRecurringAlarms(ev, true, currentNow);
+        },
+      });
+      if (needsRationale) {
+        setPendingNotificationPrompt(true);
+      }
+    },
+    [store]
+  );
+
   const confirmNotificationPermission = useCallback(async () => {
     setNotifRationaleSeen(true);
     setPendingNotificationPrompt(false);
@@ -392,6 +424,9 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         );
         writeLockHint(lockActive);
         setIsLocked(lockActive);
+        if (!lockActive) {
+          void reconcileRecurringAlarms();
+        }
         const sec = sealed ? sealed.publicSettings : loaded.settings;
         if (isNativeApp()) {
           void import("@/lib/nisvoice/native/security-bridge")
@@ -455,7 +490,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       broadcastChannel?.close();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [driver, store]);
+  }, [driver, reconcileRecurringAlarms, store]);
 
   // Listen for mobile OAuth PKCE deep link redirect (nisvoice://auth-callback?code=...)
   useEffect(() => {
@@ -522,12 +557,16 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       }
       const bgAt = backgroundedAtRef.current;
       backgroundedAtRef.current = null;
-      if (bgAt === null) return;
       const s = store.getSnapshot().settings;
-      if (!s.lockEnabled || !s.pinHash) return;
-      const graceMs = (s.autoLockGraceSeconds ?? 0) * 1000;
-      if (Date.now() - bgAt >= graceMs) {
-        engageBackgroundLock();
+      if (bgAt !== null && s.lockEnabled && s.pinHash) {
+        const graceMs = (s.autoLockGraceSeconds ?? 0) * 1000;
+        if (Date.now() - bgAt >= graceMs) {
+          engageBackgroundLock();
+          return;
+        }
+      }
+      if (!s.lockEnabled || !s.pinHash || driver.getSealContext()) {
+        void reconcileRecurringAlarms();
       }
     };
 
@@ -569,7 +608,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       clearGraceTimer();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [driver, store]);
+  }, [driver, reconcileRecurringAlarms, store]);
 
   // Keep PrivacyScreen synchronized with setting
   useEffect(() => {
@@ -1241,10 +1280,11 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
       setIsManualLock(false);
       setIsLocked(false);
+      void reconcileRecurringAlarms();
       void hapticSuccess(s.hapticsEnabled);
       return true;
     },
-    [driver, store]
+    [driver, reconcileRecurringAlarms, store]
   );
 
   const unlockWithBiometrics = useCallback(async () => {
@@ -1280,9 +1320,10 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     setLockCooldownUntil(null);
     setIsManualLock(false);
     setIsLocked(false);
+    void reconcileRecurringAlarms();
     void hapticSuccess(s.hapticsEnabled);
     return true;
-  }, [biometryCapability.label, driver, store]);
+  }, [biometryCapability.label, driver, reconcileRecurringAlarms, store]);
 
   const lockAppNow = useCallback(() => {
     const s = store.getSnapshot().settings;
@@ -1358,6 +1399,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     async (rawJson: string, mode: "replace" | "merge", passphrase?: string) => {
       const res = await store.importBackupJson(rawJson, mode, passphrase);
       if (res.ok) {
+        await reconcileRecurringAlarms();
         void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
         showToast(`Imported ${res.importedCount} items`);
         return { ok: true };
@@ -1366,7 +1408,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       if (!needsPassphrase) showToast(res.error);
       return { ok: false, needsPassphrase, error: res.error };
     },
-    [showToast, store]
+    [reconcileRecurringAlarms, showToast, store]
   );
 
   const syncCloudTwoWay = useCallback(async () => {
@@ -1402,6 +1444,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     }
 
     await store.mergeCloudItems(pullRes.items);
+    await reconcileRecurringAlarms();
     const mergedSnap = store.getSnapshot();
 
     for (const rem of mergedSnap.reminders) {
@@ -1430,7 +1473,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     const msg = `Synced ${pushRes.syncedCount} items across cloud & device`;
     showToast(msg);
     return { ok: true, message: msg };
-  }, [scheduleRecurringWithRationale, scheduleReminderWithRationale, showToast, store]);
+  }, [reconcileRecurringAlarms, scheduleRecurringWithRationale, scheduleReminderWithRationale, showToast, store]);
 
   const signOutCloud = useCallback(async () => {
     const { signOutCloudSync } = await import("@/lib/nisvoice/sync/supabase-sync");

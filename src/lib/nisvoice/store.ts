@@ -801,6 +801,103 @@ export class NisVoiceStore {
     if (changed) await this.emitAndPersist();
   }
 
+  getRecurringRolloverCandidates(now: Date = new Date()): Array<{
+    event: RecurringEvent;
+    nextOccurrenceIso: string;
+    staleNotificationIds: number[];
+  }> {
+    const nowMs = now.getTime();
+    const candidates: Array<{
+      event: RecurringEvent;
+      nextOccurrenceIso: string;
+      staleNotificationIds: number[];
+    }> = [];
+    for (const ev of this.snapshot.recurringEvents ?? []) {
+      const nextIso = getNextOccurrence(ev, now).toISOString();
+      const scheduledMs = ev.scheduledForOccurrenceAt
+        ? Date.parse(ev.scheduledForOccurrenceAt)
+        : Number.NaN;
+      const passedOrMissing =
+        !Number.isFinite(scheduledMs) || scheduledMs <= nowMs;
+      if (passedOrMissing || ev.scheduledForOccurrenceAt !== nextIso) {
+        candidates.push({
+          event: { ...ev },
+          nextOccurrenceIso: nextIso,
+          staleNotificationIds: [...(ev.notificationIds ?? [])],
+        });
+      }
+    }
+    return candidates;
+  }
+
+  async reconcileRecurringEvents(
+    now: Date = new Date(),
+    hooks?: {
+      cancelAlarms?: (ids: number[]) => Promise<void>;
+      scheduleAlarms?: (event: RecurringEvent, now: Date) => Promise<number[]>;
+    }
+  ): Promise<
+    Array<{
+      id: string;
+      nextOccurrenceIso: string;
+      cancelledIds: number[];
+      scheduledIds: number[];
+    }>
+  > {
+    const candidates = this.getRecurringRolloverCandidates(now);
+    if (candidates.length === 0) return [];
+
+    const results: Array<{
+      id: string;
+      nextOccurrenceIso: string;
+      cancelledIds: number[];
+      scheduledIds: number[];
+    }> = [];
+    const nextById = new Map<
+      string,
+      { notificationIds: number[]; scheduledForOccurrenceAt: string }
+    >();
+
+    for (const c of candidates) {
+      if (c.staleNotificationIds.length > 0 && hooks?.cancelAlarms) {
+        await hooks.cancelAlarms(c.staleNotificationIds);
+      }
+      const rolledEvent: RecurringEvent = {
+        ...c.event,
+        notificationIds: [],
+        scheduledForOccurrenceAt: c.nextOccurrenceIso,
+      };
+      const scheduledIds = hooks?.scheduleAlarms
+        ? await hooks.scheduleAlarms(rolledEvent, now)
+        : [];
+      nextById.set(c.event.id, {
+        notificationIds: scheduledIds,
+        scheduledForOccurrenceAt: c.nextOccurrenceIso,
+      });
+      results.push({
+        id: c.event.id,
+        nextOccurrenceIso: c.nextOccurrenceIso,
+        cancelledIds: c.staleNotificationIds,
+        scheduledIds,
+      });
+    }
+
+    this.snapshot = {
+      ...this.snapshot,
+      recurringEvents: (this.snapshot.recurringEvents ?? []).map((ev) => {
+        const patch = nextById.get(ev.id);
+        if (!patch) return ev;
+        return {
+          ...ev,
+          notificationIds: patch.notificationIds,
+          scheduledForOccurrenceAt: patch.scheduledForOccurrenceAt,
+        };
+      }),
+    };
+    await this.emitAndPersist();
+    return results;
+  }
+
   async deleteRecurringEvent(id: string): Promise<number[]> {
     const target = (this.snapshot.recurringEvents ?? []).find((r) => r.id === id);
     const cancelledNotificationIds = [...(target?.notificationIds ?? [])];

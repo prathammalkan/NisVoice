@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertCircle, Check, Trash2, X } from "lucide-react";
+import { AlertCircle, Check, X } from "lucide-react";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 import type {
   IouDirection,
@@ -16,6 +16,11 @@ import type {
   VaultNote,
 } from "@/lib/nisvoice/types";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
+import {
+  NumericKeypad,
+  SegmentedControl,
+  formatKeypadAmount,
+} from "@/components/nisvoice/shared";
 import { CURRENCY_META, SPEND_CATEGORIES } from "@/lib/nisvoice/types";
 
 export type EditSheetTarget =
@@ -219,6 +224,7 @@ function EditEntrySheetInner({
   const [activeTab, setActiveTab] = useState<EditorTab>(init.initialTab);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [amountKeypadActive, setAmountKeypadActive] = useState(false);
 
   const [spendTitle, setSpendTitle] = useState(init.spendTitle);
   const [spendAmount, setSpendAmount] = useState(init.spendAmount);
@@ -242,6 +248,18 @@ function EditEntrySheetInner({
 
   const isDraftMode = target.mode === "draft";
   const dialogRef = useModalA11y<HTMLDivElement>(true, onClose);
+
+  const showAmountKeypad =
+    amountKeypadActive && (activeTab === "spend" || activeTab === "iou");
+
+  const handleKeypadInput = (input: string) => {
+    setError(null);
+    if (activeTab === "spend") {
+      setSpendAmount((prev) => formatKeypadAmount(prev, input));
+    } else if (activeTab === "iou") {
+      setIouAmount((prev) => formatKeypadAmount(prev, input));
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -387,7 +405,7 @@ function EditEntrySheetInner({
 
     const cleanRemTitle = remTitle.trim();
     if (!cleanRemTitle) {
-      setError("Reminder title cannot be empty.");
+      setError("Alert title cannot be empty.");
       return;
     }
     const parsedDue = remDueAt ? new Date(remDueAt) : new Date(Date.now() + 86_400_000);
@@ -438,353 +456,384 @@ function EditEntrySheetInner({
     }
   };
 
+  const segmentOptions = [
+    { id: "spend" as const, label: "Spend", disabled: !isDraftMode && activeTab !== "spend" },
+    { id: "iou" as const, label: "Split/IOU", disabled: !isDraftMode && activeTab !== "iou" },
+    { id: "reminder" as const, label: "Alert", disabled: !isDraftMode && activeTab !== "reminder" },
+    { id: "note" as const, label: "Note", disabled: !isDraftMode && activeTab !== "note" },
+  ];
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Edit entry"
       data-testid="edit-entry-sheet"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-3xl sm:rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-2xl overflow-hidden safe-bottom"
+        className="nv-sheet-enter flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
       >
-        <div className="shrink-0 flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/10 px-5 py-4">
+        {/* Top Sheet Handle + Title */}
+        <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-2">
           <div>
-            <h2 className="font-display text-[17px] font-bold tracking-[-0.01em]">
-              {isDraftMode ? "Edit Draft Entry" : "Edit Entry"}
+            <h2 className="font-display text-[18px] font-bold tracking-[-0.02em]">
+              {isDraftMode ? "Edit Draft" : "Edit Entry"}
             </h2>
-            <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
-              Updates stay saved privately on your device
-            </p>
+            <p className="nv-meta-quiet">Saved privately on device</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close editor"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+            className="nv-icon-btn"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={(e) => void handleSave(e)} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          <div className="grid grid-cols-2 min-[380px]:grid-cols-4 gap-1 rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-1">
-            {(
-              [
-                { id: "spend", label: "Spend" },
-                { id: "iou", label: "Split / IOU" },
-                { id: "reminder", label: "Radar Alert" },
-                { id: "note", label: "Note" },
-              ] as const
-            ).map((tab) => {
-              const disabled = !isDraftMode && activeTab !== tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`min-h-[44px] rounded-lg py-2 text-[12px] font-semibold transition ${
-                    activeTab === tab.id
-                      ? "bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-xs"
-                      : "text-[#575F6B] dark:text-slate-400 disabled:opacity-65 disabled:cursor-not-allowed"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3 space-y-4">
+            {isDraftMode && (
+              <SegmentedControl
+                ariaLabel="Entry type"
+                surface="sheet"
+                size="sm"
+                value={activeTab}
+                onChange={(next) => {
+                  setActiveTab(next);
+                  setAmountKeypadActive(false);
+                }}
+                options={segmentOptions}
+              />
+            )}
 
-          {activeTab === "spend" && (
-            <div className="space-y-3">
-              <div>
-                <label htmlFor="nv-edit-spend-title" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Title
-                </label>
-                <input
-                  id="nv-edit-spend-title"
-                  type="text"
-                  value={spendTitle}
-                  onChange={(e) => setSpendTitle(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  placeholder="Coffee, Fuel, Groceries..."
-                />
-              </div>
-
-              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+            {activeTab === "spend" && (
+              <div className="space-y-3.5">
                 <div>
-                  <label htmlFor="nv-edit-spend-amount" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
+                  <label htmlFor="nv-edit-spend-amount" className="nv-label-quiet block mb-1.5">
                     Amount ({curSymbol})
                   </label>
-                  <input
-                    id="nv-edit-spend-amount"
-                    type="number"
-                    min="0.01"
-                    step="any"
-                    value={spendAmount}
-                    onChange={(e) => setSpendAmount(e.target.value)}
-                    className="font-mono-num min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  />
+                  <div className="flex items-center gap-2 rounded-[18px] bg-[var(--nv-surface-2)] px-4 py-2">
+                    <span className="font-mono-num text-[22px] font-semibold text-[var(--nv-muted)]">
+                      {curSymbol}
+                    </span>
+                    <input
+                      id="nv-edit-spend-amount"
+                      type="text"
+                      inputMode="none"
+                      value={spendAmount}
+                      onFocus={() => setAmountKeypadActive(true)}
+                      onClick={() => setAmountKeypadActive(true)}
+                      onChange={(e) => setSpendAmount(e.target.value)}
+                      className="font-mono-num min-h-[44px] w-full bg-transparent text-[28px] font-bold tracking-[-0.02em] text-[var(--nv-ink)] focus:outline-none"
+                      placeholder="0"
+                    />
+                    {showAmountKeypad && (
+                      <button
+                        type="button"
+                        onClick={() => setAmountKeypadActive(false)}
+                        className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-accent-ink)] shrink-0"
+                      >
+                        Done
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="nv-edit-spend-type" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                    Type
-                  </label>
-                  <select
-                    id="nv-edit-spend-type"
-                    value={spendDirection}
-                    onChange={(e) => setSpendDirection(e.target.value as SpendDirection)}
-                    className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  >
-                    <option value="expense">Expense</option>
-                    <option value="income">Income / Refund</option>
-                  </select>
-                </div>
-              </div>
 
-              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="nv-edit-spend-cat" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                    Category
-                  </label>
-                  <select
-                    id="nv-edit-spend-cat"
-                    value={spendCategory}
-                    onChange={(e) => setSpendCategory(e.target.value as SpendCategory)}
-                    className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  >
-                    {SPEND_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="nv-edit-spend-mode" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                    Payment Mode
-                  </label>
-                  <select
-                    id="nv-edit-spend-mode"
-                    value={spendMode}
-                    onChange={(e) => setSpendMode(e.target.value as PaymentMode)}
-                    className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  >
-                    <option value="upi">UPI</option>
-                    <option value="card">Card</option>
-                    <option value="cash">Cash</option>
-                    <option value="bank">Bank Transfer</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-              </div>
+                {!showAmountKeypad && (
+                  <>
+                    <div>
+                      <label htmlFor="nv-edit-spend-title" className="nv-label-quiet block mb-1.5">
+                        Title
+                      </label>
+                      <input
+                        id="nv-edit-spend-title"
+                        type="text"
+                        value={spendTitle}
+                        onChange={(e) => setSpendTitle(e.target.value)}
+                        className="nv-input w-full px-3.5 py-2.5 text-[14px]"
+                        placeholder="Coffee, Fuel, Groceries..."
+                      />
+                    </div>
 
-              <div>
-                <label htmlFor="nv-edit-spend-date" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Date
-                </label>
-                <input
-                  id="nv-edit-spend-date"
-                  type="date"
-                  value={spendDate}
-                  onChange={(e) => setSpendDate(e.target.value)}
-                  className="font-mono-num min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                />
-              </div>
-            </div>
-          )}
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="nv-edit-spend-type" className="nv-label-quiet block mb-1.5">
+                          Type
+                        </label>
+                        <select
+                          id="nv-edit-spend-type"
+                          value={spendDirection}
+                          onChange={(e) => setSpendDirection(e.target.value as SpendDirection)}
+                          className="nv-input w-full px-3 py-2.5 text-[13px]"
+                        >
+                          <option value="expense">Expense</option>
+                          <option value="income">Income / Refund</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="nv-edit-spend-cat" className="nv-label-quiet block mb-1.5">
+                          Category
+                        </label>
+                        <select
+                          id="nv-edit-spend-cat"
+                          value={spendCategory}
+                          onChange={(e) => setSpendCategory(e.target.value as SpendCategory)}
+                          className="nv-input w-full px-3 py-2.5 text-[13px]"
+                        >
+                          {SPEND_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
 
-          {activeTab === "iou" && (
-            <div className="space-y-3">
-              <div>
-                <label htmlFor="nv-edit-iou-person" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Person
-                </label>
-                <input
-                  id="nv-edit-iou-person"
-                  type="text"
-                  value={iouPerson}
-                  onChange={(e) => setIouPerson(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  placeholder="Aman"
-                />
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="nv-edit-spend-mode" className="nv-label-quiet block mb-1.5">
+                          Payment Mode
+                        </label>
+                        <select
+                          id="nv-edit-spend-mode"
+                          value={spendMode}
+                          onChange={(e) => setSpendMode(e.target.value as PaymentMode)}
+                          className="nv-input w-full px-3 py-2.5 text-[13px]"
+                        >
+                          <option value="upi">UPI</option>
+                          <option value="card">Card</option>
+                          <option value="cash">Cash</option>
+                          <option value="bank">Bank Transfer</option>
+                          <option value="other">Other</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="nv-edit-spend-date" className="nv-label-quiet block mb-1.5">
+                          Date
+                        </label>
+                        <input
+                          id="nv-edit-spend-date"
+                          type="date"
+                          value={spendDate}
+                          onChange={(e) => setSpendDate(e.target.value)}
+                          className="nv-input font-mono-num w-full px-3 py-2.5 text-[13px]"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
+            )}
 
-              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+            {activeTab === "iou" && (
+              <div className="space-y-3.5">
                 <div>
-                  <label htmlFor="nv-edit-iou-amount" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
+                  <label htmlFor="nv-edit-iou-amount" className="nv-label-quiet block mb-1.5">
                     Amount ({curSymbol})
                   </label>
+                  <div className="flex items-center gap-2 rounded-[18px] bg-[var(--nv-surface-2)] px-4 py-2">
+                    <span className="font-mono-num text-[22px] font-semibold text-[var(--nv-muted)]">
+                      {curSymbol}
+                    </span>
+                    <input
+                      id="nv-edit-iou-amount"
+                      type="text"
+                      inputMode="none"
+                      value={iouAmount}
+                      onFocus={() => setAmountKeypadActive(true)}
+                      onClick={() => setAmountKeypadActive(true)}
+                      onChange={(e) => setIouAmount(e.target.value)}
+                      className="font-mono-num min-h-[44px] w-full bg-transparent text-[28px] font-bold tracking-[-0.02em] text-[var(--nv-ink)] focus:outline-none"
+                      placeholder="0"
+                    />
+                    {showAmountKeypad && (
+                      <button
+                        type="button"
+                        onClick={() => setAmountKeypadActive(false)}
+                        className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-accent-ink)] shrink-0"
+                      >
+                        Done
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {!showAmountKeypad && (
+                  <>
+                    <div>
+                      <label htmlFor="nv-edit-iou-person" className="nv-label-quiet block mb-1.5">
+                        Person
+                      </label>
+                      <input
+                        id="nv-edit-iou-person"
+                        type="text"
+                        value={iouPerson}
+                        onChange={(e) => setIouPerson(e.target.value)}
+                        className="nv-input w-full px-3.5 py-2.5 text-[14px]"
+                        placeholder="Aman"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="nv-edit-iou-dir" className="nv-label-quiet block mb-1.5">
+                          Direction
+                        </label>
+                        <select
+                          id="nv-edit-iou-dir"
+                          value={iouDirection}
+                          onChange={(e) => setIouDirection(e.target.value as IouDirection)}
+                          className="nv-input w-full px-3 py-2.5 text-[13px]"
+                        >
+                          <option value="owed_to_me">They owe me</option>
+                          <option value="i_owe">I owe them</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="nv-edit-iou-note" className="nv-label-quiet block mb-1.5">
+                          Note
+                        </label>
+                        <input
+                          id="nv-edit-iou-note"
+                          type="text"
+                          value={iouNote}
+                          onChange={(e) => setIouNote(e.target.value)}
+                          className="nv-input w-full px-3.5 py-2.5 text-[14px]"
+                          placeholder="Dinner split, cab share..."
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {activeTab === "reminder" && (
+              <div className="space-y-3.5">
+                <div>
+                  <label htmlFor="nv-edit-rem-title" className="nv-label-quiet block mb-1.5">
+                    Alert Title
+                  </label>
                   <input
-                    id="nv-edit-iou-amount"
-                    type="number"
-                    min="0.01"
-                    step="any"
-                    value={iouAmount}
-                    onChange={(e) => setIouAmount(e.target.value)}
-                    className="font-mono-num min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
+                    id="nv-edit-rem-title"
+                    type="text"
+                    value={remTitle}
+                    onChange={(e) => setRemTitle(e.target.value)}
+                    className="nv-input w-full px-3.5 py-2.5 text-[14px]"
+                    placeholder="Cancel Netflix Trial"
                   />
                 </div>
-                <div>
-                  <label htmlFor="nv-edit-iou-dir" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                    Direction
-                  </label>
-                  <select
-                    id="nv-edit-iou-dir"
-                    value={iouDirection}
-                    onChange={(e) => setIouDirection(e.target.value as IouDirection)}
-                    className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  >
-                    <option value="owed_to_me">They owe me</option>
-                    <option value="i_owe">I owe them</option>
-                  </select>
+
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="nv-edit-rem-kind" className="nv-label-quiet block mb-1.5">
+                      Alert Kind
+                    </label>
+                    <select
+                      id="nv-edit-rem-kind"
+                      value={remKind}
+                      onChange={(e) => setRemKind(e.target.value as ReminderKind)}
+                      className="nv-input w-full px-3 py-2.5 text-[13px]"
+                    >
+                      <option value="trial_exit">Trial Alert</option>
+                      <option value="bill_due">Bill / EMI Due</option>
+                      <option value="warranty_expiry">Warranty</option>
+                      <option value="task">Task Reminder</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="nv-edit-rem-due" className="nv-label-quiet block mb-1.5">
+                      Due Date &amp; Time
+                    </label>
+                    <input
+                      id="nv-edit-rem-due"
+                      type="datetime-local"
+                      value={remDueAt}
+                      onChange={(e) => setRemDueAt(e.target.value)}
+                      className="nv-input font-mono-num w-full px-2.5 py-2.5 text-[12px]"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label htmlFor="nv-edit-iou-note" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Note
-                </label>
-                <input
-                  id="nv-edit-iou-note"
-                  type="text"
-                  value={iouNote}
-                  onChange={(e) => setIouNote(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  placeholder="Dinner split, cab share..."
-                />
-              </div>
-            </div>
-          )}
-
-          {activeTab === "reminder" && (
-            <div className="space-y-3">
-              <div>
-                <label htmlFor="nv-edit-rem-title" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Alert Title
-                </label>
-                <input
-                  id="nv-edit-rem-title"
-                  type="text"
-                  value={remTitle}
-                  onChange={(e) => setRemTitle(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  placeholder="Cancel Netflix Trial"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="nv-edit-rem-kind" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                    Alert Kind
+                {target.mode === "saved-reminder" && (
+                  <label className="flex min-h-[48px] items-center gap-3 rounded-[16px] bg-[var(--nv-surface-2)] px-4 py-2.5 text-[13px] font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={remCompleted}
+                      onChange={(e) => setRemCompleted(e.target.checked)}
+                      className="h-5 w-5 accent-[var(--nv-accent)]"
+                    />
+                    Mark alert completed
                   </label>
-                  <select
-                    id="nv-edit-rem-kind"
-                    value={remKind}
-                    onChange={(e) => setRemKind(e.target.value as ReminderKind)}
-                    className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  >
-                    <option value="trial_exit">Trial Guard</option>
-                    <option value="bill_due">Bill / EMI Due</option>
-                    <option value="warranty_expiry">Warranty</option>
-                    <option value="task">Task Reminder</option>
-                  </select>
-                </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === "note" && (
+              <div className="space-y-3.5">
                 <div>
-                  <label htmlFor="nv-edit-rem-due" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                    Due Date & Time
+                  <label htmlFor="nv-edit-note-content" className="nv-label-quiet block mb-1.5">
+                    Note Content
+                  </label>
+                  <textarea
+                    id="nv-edit-note-content"
+                    rows={4}
+                    value={noteContent}
+                    onChange={(e) => setNoteContent(e.target.value)}
+                    className="nv-input w-full px-3.5 py-2.5 text-[14px] leading-relaxed"
+                    placeholder="Wi-Fi password, locker PIN, quick note..."
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="nv-edit-note-tags" className="nv-label-quiet block mb-1.5">
+                    Tags
                   </label>
                   <input
-                    id="nv-edit-rem-due"
-                    type="datetime-local"
-                    value={remDueAt}
-                    onChange={(e) => setRemDueAt(e.target.value)}
-                    className="font-mono-num min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2.5 text-[12px] focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
+                    id="nv-edit-note-tags"
+                    type="text"
+                    value={noteTags}
+                    onChange={(e) => setNoteTags(e.target.value)}
+                    className="nv-input w-full px-3.5 py-2.5 text-[13px]"
+                    placeholder="bank, home, wifi"
                   />
                 </div>
               </div>
+            )}
 
-              {target.mode === "saved-reminder" && (
-                <label className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[13px] font-medium cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={remCompleted}
-                    onChange={(e) => setRemCompleted(e.target.checked)}
-                    className="h-5 w-5 accent-[#1648F5]"
-                  />
-                  Mark alert completed
-                </label>
-              )}
-            </div>
-          )}
-
-          {activeTab === "note" && (
-            <div className="space-y-3">
-              <div>
-                <label htmlFor="nv-edit-note-content" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Note Content
-                </label>
-                <textarea
-                  id="nv-edit-note-content"
-                  rows={4}
-                  value={noteContent}
-                  onChange={(e) => setNoteContent(e.target.value)}
-                  className="w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px] leading-relaxed placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  placeholder="Wi-Fi password, locker PIN, quick note..."
+            {/* Shared NumericKeypad replacing lower half when editing amount */}
+            {showAmountKeypad && (
+              <div className="nv-fade-enter pt-1">
+                <NumericKeypad
+                  testId="edit-amount-keypad"
+                  surface="sheet"
+                  allowDecimal
+                  onDigit={(d) => handleKeypadInput(d)}
+                  onDecimal={() => handleKeypadInput(".")}
+                  onBackspace={() => handleKeypadInput("backspace")}
                 />
               </div>
+            )}
 
-              <div>
-                <label htmlFor="nv-edit-note-tags" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Tags
-                </label>
-                <input
-                  id="nv-edit-note-tags"
-                  type="text"
-                  value={noteTags}
-                  onChange={(e) => setNoteTags(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400 focus:border-[#1648F5] dark:focus:border-[#7FA2FF]"
-                  placeholder="bank, home, wifi"
-                />
+            {error && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-[16px] bg-[var(--nv-danger-soft)] px-3.5 py-2.5 text-[12px] font-medium text-[var(--nv-danger)]"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
               </div>
-            </div>
-          )}
-
-          {error && (
-            <div role="alert" className="flex items-center gap-2 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/10 px-3 py-2 text-[12px] font-medium text-[#C81E1E] dark:text-red-400">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
+            )}
           </div>
 
-          <div className="shrink-0 space-y-2 border-t border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-5 py-2.5">
-            <div className="flex gap-2.5">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2.5 text-[13px] font-semibold text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] py-2.5 text-[13px] font-semibold text-white active:scale-[0.98] disabled:bg-[#D8DCE3] disabled:text-[#4A525D] dark:disabled:bg-white/10 dark:disabled:text-slate-300 disabled:cursor-not-allowed"
-              >
-                <Check className="h-4 w-4" />
-                {saving ? "Saving..." : "Save Changes"}
-              </button>
-            </div>
-
+          {/* Footer: Subordinate Delete Tertiary link above Full-Width Primary Save Pill */}
+          <div className="shrink-0 space-y-1.5 px-5 pt-2 pb-3">
             {!isDraftMode && onDeleteEntry && (
               <button
                 type="button"
@@ -799,12 +848,20 @@ function EditEntrySheetInner({
                     setSaving(false);
                   }
                 }}
-                className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/5 py-2 text-[12px] font-semibold text-[#C81E1E] dark:text-red-400 hover:bg-[#C81E1E]/10 disabled:opacity-65 disabled:cursor-not-allowed"
+                className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-danger)]"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete Entry
+                Delete
               </button>
             )}
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="nv-btn-primary w-full px-5 text-[14px]"
+            >
+              <Check className="h-4 w-4" />
+              {saving ? "Saving..." : "Save"}
+            </button>
           </div>
         </form>
       </div>

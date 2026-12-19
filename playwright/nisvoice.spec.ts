@@ -104,8 +104,10 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(sheet).toBeVisible();
 
     const amountInput = page.getByLabel(/Amount/i);
+    await amountInput.click();
+    await expect(page.getByTestId("edit-amount-keypad")).toBeVisible();
     await amountInput.fill("0.50");
-    const saveBtn = page.getByRole("button", { name: "Save Changes" });
+    const saveBtn = page.getByRole("button", { name: /^Save$/i });
     await expect(saveBtn).toBeInViewport();
     await saveBtn.click();
 
@@ -325,13 +327,13 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole("button", { name: "Note" })).toBeVisible();
     await expect(sheet.getByRole("button", { name: "Spend" })).toBeVisible();
-    await expect(sheet.getByRole("button", { name: "Split / IOU" })).toBeVisible();
-    await expect(sheet.getByRole("button", { name: "Radar Alert" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Split/IOU" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Alert" })).toBeVisible();
 
-    // Reclassify plain NOTE draft -> SPEND
+    // Reclassify plain NOTE draft -> SPEND using shared NumericKeypad
     await sheet.getByRole("button", { name: "Spend" }).click();
     await page.getByLabel(/Amount/i).fill("180");
-    await page.getByRole("button", { name: "Save Changes" }).click();
+    await sheet.getByRole("button", { name: /^Save$/i }).click();
     await expect(page.getByTestId("live-preview-card")).toContainText("UPI");
     await expect(page.getByText("₹180").first()).toBeVisible();
 
@@ -345,7 +347,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByTestId("edit-entry-sheet")).toBeVisible();
     await page.getByLabel("Note Content").fill("Locker code 3344 updated");
     await page.getByLabel("Tags").fill("office, finance");
-    await page.getByRole("button", { name: "Save Changes" }).click();
+    await page.getByRole("button", { name: /^Save$/i }).click();
 
     await expect(page.getByText("Locker code 3344 updated")).toBeVisible();
     await expect(page.getByRole("article").getByText("#finance")).toBeVisible();
@@ -629,7 +631,13 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await sheet.getByLabel("Preferred Currency").selectOption("EUR");
     await sheet.getByLabel("Voice Recognition Language").selectOption("en-GB");
     await sheet.getByRole("switch", { name: "Toggle Haptic Feedback" }).click();
+    await expect(
+      sheet.getByRole("switch", { name: "Toggle Haptic Feedback" })
+    ).toHaveAttribute("aria-checked", "false");
     await sheet.getByRole("switch", { name: "Toggle Pre-Alarms" }).click();
+    await expect(
+      sheet.getByRole("switch", { name: "Toggle Pre-Alarms" })
+    ).toHaveAttribute("aria-checked", "false");
 
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);

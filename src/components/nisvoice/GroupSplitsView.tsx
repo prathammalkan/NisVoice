@@ -1,9 +1,26 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AlertCircle, ArrowRight, Check, Edit3, Plus, Trash2, Users, X } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  Edit3,
+  Plus,
+  Settings,
+  Users,
+  X,
+} from "lucide-react";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
-import { formatMoney, simplifyGroupDebts } from "@/lib/nisvoice/ledger-math";
+import {
+  AnimatedAmount,
+  FlatListGroup,
+  FlatListRow,
+  NumericKeypad,
+  TonalCard,
+  formatKeypadAmount,
+} from "@/components/nisvoice/shared";
+import { simplifyGroupDebts } from "@/lib/nisvoice/ledger-math";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 import {
   CURRENCY_META,
@@ -12,6 +29,13 @@ import {
   type SpendCategory,
   type SupportedCurrency,
 } from "@/lib/nisvoice/types";
+
+const AVATAR_TONES = [
+  "bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]",
+  "bg-[var(--nv-success-soft)] text-[var(--nv-success)]",
+  "bg-[var(--nv-warning-soft)] text-[var(--nv-warning)]",
+  "bg-purple-500/15 text-purple-700 dark:text-purple-300",
+];
 
 function EditGroupExpenseModal({
   groupId,
@@ -32,6 +56,7 @@ function EditGroupExpenseModal({
 }) {
   const [title, setTitle] = useState(expense.title);
   const [amount, setAmount] = useState(String(expense.amount));
+  const [showKeypad, setShowKeypad] = useState(false);
   const [paidBy, setPaidBy] = useState(
     members.includes(expense.paidBy) ? expense.paidBy : members[0] ?? expense.paidBy
   );
@@ -77,137 +102,153 @@ function EditGroupExpenseModal({
       aria-modal="true"
       aria-label="Edit group expense"
       data-testid="edit-group-expense-sheet"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-3xl sm:rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#111315] dark:text-[#F3F4F6] shadow-2xl overflow-hidden safe-bottom"
+        className="nv-sheet-enter flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
       >
-        <div className="shrink-0 flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/10 px-5 py-4">
-          <h2 className="font-display text-[17px] font-bold tracking-[-0.01em]">
-            Edit Group Expense
-          </h2>
+        <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-2">
+          <div>
+            <h2 className="font-display text-[18px] font-bold tracking-[-0.02em]">
+              Edit Group Expense
+            </h2>
+            <p className="nv-meta-quiet">Updates group transfers automatically</p>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close group expense editor"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+            className="nv-icon-btn"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={(e) => void handleSave(e)} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-3">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3 space-y-3.5">
             <div>
-              <label htmlFor="nv-ge-title" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                Title
+              <label htmlFor="nv-ge-amount" className="nv-label-quiet block mb-1.5">
+                Amount ({curSymbol})
               </label>
-              <input
-                id="nv-ge-title"
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="nv-ge-amount" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Amount ({curSymbol})
-                </label>
+              <div className="flex items-center gap-2 rounded-[18px] bg-[var(--nv-surface-2)] px-4 py-2">
+                <span className="font-mono-num text-[22px] font-semibold text-[var(--nv-muted)]">
+                  {curSymbol}
+                </span>
                 <input
                   id="nv-ge-amount"
-                  type="number"
-                  min="0.01"
-                  step="any"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="font-mono-num min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[14px]"
-                />
-              </div>
-              <div>
-                <label htmlFor="nv-ge-date" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Date Label
-                </label>
-                <input
-                  id="nv-ge-date"
                   type="text"
-                  value={dateLabel}
-                  onChange={(e) => setDateLabel(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3.5 py-2.5 text-[13px]"
+                  inputMode="none"
+                  value={amount}
+                  onFocus={() => setShowKeypad(true)}
+                  onClick={() => setShowKeypad(true)}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="font-mono-num min-h-[44px] w-full bg-transparent text-[28px] font-bold text-[var(--nv-ink)] focus:outline-none"
                 />
+                {showKeypad && (
+                  <button
+                    type="button"
+                    onClick={() => setShowKeypad(false)}
+                    className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-accent-ink)] shrink-0"
+                  >
+                    Done
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="nv-ge-paidby" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Paid By
-                </label>
-                <select
-                  id="nv-ge-paidby"
-                  value={paidBy}
-                  onChange={(e) => setPaidBy(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px]"
-                >
-                  {members.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="nv-ge-cat" className="block text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400 mb-1">
-                  Category
-                </label>
-                <select
-                  id="nv-ge-cat"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as SpendCategory)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5 text-[13px]"
-                >
-                  {SPEND_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            {!showKeypad ? (
+              <>
+                <div>
+                  <label htmlFor="nv-ge-title" className="nv-label-quiet block mb-1.5">
+                    Title
+                  </label>
+                  <input
+                    id="nv-ge-title"
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="nv-input w-full px-3.5 py-2.5 text-[14px]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="nv-ge-paidby" className="nv-label-quiet block mb-1.5">
+                      Paid By
+                    </label>
+                    <select
+                      id="nv-ge-paidby"
+                      value={paidBy}
+                      onChange={(e) => setPaidBy(e.target.value)}
+                      className="nv-input w-full px-3 py-2.5 text-[13px]"
+                    >
+                      {members.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="nv-ge-cat" className="nv-label-quiet block mb-1.5">
+                      Category
+                    </label>
+                    <select
+                      id="nv-ge-cat"
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value as SpendCategory)}
+                      className="nv-input w-full px-3 py-2.5 text-[13px]"
+                    >
+                      {SPEND_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="nv-ge-date" className="nv-label-quiet block mb-1.5">
+                    Date Label
+                  </label>
+                  <input
+                    id="nv-ge-date"
+                    type="text"
+                    value={dateLabel}
+                    onChange={(e) => setDateLabel(e.target.value)}
+                    className="nv-input w-full px-3.5 py-2.5 text-[13px]"
+                  />
+                </div>
+              </>
+            ) : (
+              <NumericKeypad
+                surface="sheet"
+                allowDecimal
+                onDigit={(d) => setAmount((prev) => formatKeypadAmount(prev, d))}
+                onDecimal={() => setAmount((prev) => formatKeypadAmount(prev, "."))}
+                onBackspace={() =>
+                  setAmount((prev) => formatKeypadAmount(prev, "backspace"))
+                }
+              />
+            )}
 
             {error && (
-              <div role="alert" className="flex items-center gap-2 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/10 px-3 py-2 text-[12px] font-medium text-[#C81E1E] dark:text-red-400">
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-[16px] bg-[var(--nv-danger-soft)] px-3.5 py-2.5 text-[12px] font-medium text-[var(--nv-danger)]"
+              >
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
           </div>
 
-          <div className="shrink-0 space-y-2 border-t border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-5 py-2.5">
-            <div className="flex gap-2.5">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="min-h-[44px] flex-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2.5 text-[13px] font-semibold text-[#575F6B] dark:text-slate-300"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] py-2.5 text-[13px] font-semibold text-white"
-              >
-                <Check className="h-4 w-4" />
-                Save Changes
-              </button>
-            </div>
+          <div className="shrink-0 space-y-1.5 px-5 pt-2 pb-3">
             <button
               type="button"
               data-testid="edit-delete-group-expense-btn"
@@ -221,10 +262,17 @@ function EditGroupExpenseModal({
                   setSaving(false);
                 }
               }}
-              className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/5 py-2 text-[12px] font-semibold text-[#C81E1E] dark:text-red-400 hover:bg-[#C81E1E]/10"
+              className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-danger)]"
             >
-              <Trash2 className="h-3.5 w-3.5" />
               Delete Expense
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="nv-btn-primary w-full px-5 text-[14px]"
+            >
+              <Check className="h-4 w-4" />
+              {saving ? "Saving..." : "Save"}
             </button>
           </div>
         </form>
@@ -328,7 +376,8 @@ export function GroupSplitsView() {
   };
 
   return (
-    <div className="space-y-3" data-testid="group-splits-view">
+    <div className="space-y-5" data-testid="group-splits-view">
+      {/* Horizontal Scroll of Quiet Tonal Group Pills */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
           {groups.map((g) => (
@@ -336,10 +385,10 @@ export function GroupSplitsView() {
               key={g.id}
               type="button"
               onClick={() => setSelectedGroupId(g.id)}
-              className={`min-h-[44px] shrink-0 rounded-full px-3.5 py-2.5 text-[12px] font-semibold transition ${
+              className={`nv-press min-h-[44px] shrink-0 rounded-full px-4 py-2 text-[12px] font-semibold ${
                 activeGroup?.id === g.id
-                  ? "bg-[#111315] dark:bg-[#2554EB] text-white"
-                  : "border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] text-[#575F6B] dark:text-slate-300"
+                  ? "bg-[var(--nv-ink)] text-[var(--nv-canvas)]"
+                  : "bg-[var(--nv-surface-1)] text-[var(--nv-muted)]"
               }`}
             >
               {g.name}
@@ -350,7 +399,7 @@ export function GroupSplitsView() {
         <button
           type="button"
           onClick={() => setShowNewGroupForm((v) => !v)}
-          className="min-h-[44px] shrink-0 inline-flex items-center gap-1 rounded-full border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3.5 py-2.5 text-[11px] font-semibold text-[#1648F5] dark:text-[#4D78FF]"
+          className="nv-btn-secondary shrink-0 px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
         >
           {showNewGroupForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
           <span>{showNewGroupForm ? "Close" : "New Group"}</span>
@@ -358,97 +407,117 @@ export function GroupSplitsView() {
       </div>
 
       {showNewGroupForm && (
-        <form
-          onSubmit={(e) => void handleCreateGroup(e)}
-          className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 space-y-2.5 chassis-shadow"
-        >
-          <p className="text-[12px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-            Create Trip or Flat Group
-          </p>
-          <div className="grid grid-cols-2 gap-2">
+        <TonalCard surface="base" radius="lg" padding="md">
+          <form onSubmit={(e) => void handleCreateGroup(e)} className="space-y-3">
+            <p className="text-[14px] font-bold text-[var(--nv-ink)]">
+              Create Group Ledger
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                aria-label="Group name"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                placeholder="e.g., Goa Road Trip"
+                className="nv-input px-3.5 py-2 text-[13px]"
+                required
+              />
+              <input
+                type="text"
+                aria-label="Date range"
+                value={newGroupDates}
+                onChange={(e) => setNewGroupDates(e.target.value)}
+                placeholder="e.g., Dec 12–15"
+                className="nv-input px-3.5 py-2 text-[13px]"
+              />
+            </div>
             <input
               type="text"
-              aria-label="Group name"
-              value={newGroupName}
-              onChange={(e) => setNewGroupName(e.target.value)}
-              placeholder="e.g., Goa Road Trip"
-              className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+              aria-label="Group members"
+              value={newGroupMembers}
+              onChange={(e) => setNewGroupMembers(e.target.value)}
+              placeholder="Members (comma separated)"
+              className="nv-input w-full px-3.5 py-2 text-[13px]"
               required
             />
-            <input
-              type="text"
-              aria-label="Date range"
-              value={newGroupDates}
-              onChange={(e) => setNewGroupDates(e.target.value)}
-              placeholder="e.g., Dec 12–15"
-              className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
-            />
-          </div>
-          <input
-            type="text"
-            aria-label="Group members"
-            value={newGroupMembers}
-            onChange={(e) => setNewGroupMembers(e.target.value)}
-            placeholder="Members (comma separated)"
-            className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
-            required
-          />
-          <button
-            type="submit"
-            className="min-h-[44px] w-full rounded-xl border border-transparent bg-[#1648F5] dark:bg-[#2554EB] py-2.5 text-[12px] font-semibold text-white"
-          >
-            Create Group Ledger
-          </button>
-        </form>
+            <button type="submit" className="nv-btn-primary w-full text-[13px]">
+              Create Group Ledger
+            </button>
+          </form>
+        </TonalCard>
       )}
 
       {!activeGroup || !debtSummary ? (
-        <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-6 text-center chassis-shadow">
-          <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 text-[#1648F5] dark:text-[#7FA2FF]">
+        <div className="py-8 text-center space-y-3">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]">
             <Users className="h-5 w-5" />
           </div>
-          <p className="font-display text-[15px] font-bold">No trip or group ledgers yet</p>
-          <p className="mt-1 text-[12px] text-[#575F6B] dark:text-slate-400">
-            Track shared trips, flat bills, and auto-simplified settle-up paths offline.
-          </p>
+          <div className="space-y-1">
+            <p className="font-display text-[17px] font-bold">No group ledgers yet</p>
+            <p className="text-[13px] text-[var(--nv-muted)]">
+              Track shared trips, flat bills, and fewest-transfer settlements offline.
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => setShowNewGroupForm(true)}
-            className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
+            className="nv-btn-primary px-6 text-[13px]"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
             Create First Group
           </button>
         </div>
       ) : (
         <>
-          <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <h3 className="font-display text-[16px] font-bold tracking-[-0.01em] text-[#111315] dark:text-[#F3F4F6]">
-                  {activeGroup.name}
-                </h3>
-                <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
-                  {activeGroup.dateRange} · {groupCurrency} · {activeGroup.members.join(", ")}
-                </p>
+          {/* Group Header: Name, Overlapping Initial-Circle Avatars, Currency Badge, Tertiary Settings */}
+          <TonalCard surface="base" radius="lg" padding="md" className="space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-display text-[18px] font-bold tracking-[-0.02em] text-[var(--nv-ink)]">
+                    {activeGroup.name}
+                  </h3>
+                  <span className="font-mono-num rounded-full bg-[var(--nv-surface-2)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--nv-ink)]">
+                    {groupCurrency}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <div className="flex -space-x-2" aria-hidden="true">
+                    {activeGroup.members.slice(0, 6).map((member, idx) => (
+                      <span
+                        key={member}
+                        className={`font-display flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ring-2 ring-[var(--nv-surface-1)] ${
+                          AVATAR_TONES[idx % AVATAR_TONES.length]
+                        }`}
+                      >
+                        {member.slice(0, 1).toUpperCase()}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-[12px] text-[var(--nv-muted)] truncate">
+                    {activeGroup.dateRange} · {groupCurrency} · {activeGroup.members.join(", ")}
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  aria-label={`Delete group ${activeGroup.name}`}
+                  aria-label={`Group settings for ${activeGroup.name}`}
                   onClick={() =>
                     setConfirmDeleteGroupId((prev) =>
                       prev === activeGroup.id ? null : activeGroup.id
                     )
                   }
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#E4E6EB] dark:border-white/10 text-[#575F6B] dark:text-slate-300 hover:text-[#C81E1E]"
+                  className="nv-btn-tertiary min-w-[44px]"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Settings className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAddExpenseForm((v) => !v)}
-                  className="min-h-[44px] shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-3.5 py-2 text-[11px] font-semibold text-white active:scale-95"
+                  className="nv-btn-secondary shrink-0 px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
                 >
                   <Plus className="h-3.5 w-3.5 shrink-0" />
                   Add Expense
@@ -457,15 +526,15 @@ export function GroupSplitsView() {
             </div>
 
             {confirmDeleteGroupId === activeGroup.id && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C81E1E]/35 bg-[#C81E1E]/10 px-3 py-2.5">
-                <p className="text-[12px] font-medium text-[#111315] dark:text-[#F3F4F6]">
+              <div className="nv-fade-enter flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-[var(--nv-danger-soft)] p-3.5">
+                <p className="text-[12px] font-semibold text-[var(--nv-ink)]">
                   Delete &ldquo;{activeGroup.name}&rdquo; ({activeGroup.expenses.length} expenses)?
                 </p>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteGroupId(null)}
-                    className="min-h-[44px] rounded-lg border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] px-3 py-1.5 text-[11px] font-semibold text-[#575F6B] dark:text-slate-300"
+                    className="nv-btn-secondary px-3 text-[11px]"
                   >
                     Cancel
                   </button>
@@ -477,7 +546,7 @@ export function GroupSplitsView() {
                       if (selectedGroupId === targetId) setSelectedGroupId("");
                       await deleteTripGroup(targetId);
                     }}
-                    className="min-h-[44px] rounded-lg border border-transparent bg-[#C81E1E] px-3 py-1.5 text-[11px] font-semibold text-white"
+                    className="nv-press min-h-[44px] rounded-full bg-[var(--nv-danger)] px-3.5 py-2 text-[11px] font-semibold text-white"
                   >
                     Confirm Delete Group
                   </button>
@@ -485,21 +554,23 @@ export function GroupSplitsView() {
               </div>
             )}
 
-            <div className="mt-3.5 grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                  Total Trip Spend
-                </p>
-                <p className="font-mono-num mt-0.5 text-[18px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-                  {formatMoney(debtSummary.totalSpend, groupCurrency)}
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="rounded-[18px] bg-[var(--nv-surface-2)] p-3.5">
+                <p className="nv-label-quiet">Total Spend</p>
+                <p className="nv-num-hero mt-1 text-[22px] font-bold text-[var(--nv-ink)]">
+                  <AnimatedAmount
+                    value={debtSummary.totalSpend}
+                    currency={groupCurrency}
+                  />
                 </p>
               </div>
-              <div className="rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11] p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                  Per Person Share
-                </p>
-                <p className="font-mono-num mt-0.5 text-[18px] font-bold text-[#1648F5] dark:text-[#4D78FF]">
-                  {formatMoney(debtSummary.perHeadAvg, groupCurrency)}
+              <div className="rounded-[18px] bg-[var(--nv-surface-2)] p-3.5">
+                <p className="nv-label-quiet">Per Person</p>
+                <p className="nv-num-hero mt-1 text-[22px] font-bold text-[var(--nv-accent-ink)]">
+                  <AnimatedAmount
+                    value={debtSummary.perHeadAvg}
+                    currency={groupCurrency}
+                  />
                 </p>
               </div>
             </div>
@@ -507,7 +578,7 @@ export function GroupSplitsView() {
             {showAddExpenseForm && (
               <form
                 onSubmit={(e) => void handleAddExpense(e)}
-                className="mt-3.5 space-y-2.5 border-t border-[#E4E6EB] dark:border-white/10 pt-3"
+                className="nv-fade-enter space-y-2.5 pt-2"
               >
                 <div className="grid grid-cols-3 gap-2">
                   <input
@@ -516,7 +587,7 @@ export function GroupSplitsView() {
                     value={expTitle}
                     onChange={(e) => setExpTitle(e.target.value)}
                     placeholder="Expense title"
-                    className="col-span-2 min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                    className="nv-input col-span-2 px-3.5 py-2 text-[13px]"
                     required
                   />
                   <input
@@ -527,7 +598,7 @@ export function GroupSplitsView() {
                     value={expAmount}
                     onChange={(e) => setExpAmount(e.target.value)}
                     placeholder={`${curSymbol} Amt`}
-                    className="font-mono-num min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2 text-[13px] placeholder:text-[#575F6B] dark:placeholder:text-slate-400"
+                    className="nv-input font-mono-num px-3 py-2 text-[13px]"
                     required
                   />
                 </div>
@@ -536,7 +607,7 @@ export function GroupSplitsView() {
                     aria-label="Paid by member"
                     value={effectivePaidBy}
                     onChange={(e) => setExpPaidBy(e.target.value)}
-                    className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2 text-[12px]"
+                    className="nv-input px-3 py-2 text-[12px]"
                   >
                     {activeGroup.members.map((m) => (
                       <option key={m} value={m}>
@@ -548,7 +619,7 @@ export function GroupSplitsView() {
                     aria-label="Expense category"
                     value={expCategory}
                     onChange={(e) => setExpCategory(e.target.value as SpendCategory)}
-                    className="min-h-[44px] rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#F4F5F6] dark:bg-[#0D0E11] px-2.5 py-2 text-[12px]"
+                    className="nv-input px-3 py-2 text-[12px]"
                   >
                     {SPEND_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -557,131 +628,123 @@ export function GroupSplitsView() {
                     ))}
                   </select>
                 </div>
-                <button
-                  type="submit"
-                  className="min-h-[44px] w-full rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[12px] font-semibold text-white"
-                >
+                <button type="submit" className="nv-btn-primary w-full text-[13px]">
                   Save Group Expense
                 </button>
               </form>
             )}
-          </div>
+          </TonalCard>
 
-          <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow">
-            <div className="flex items-center justify-between pb-2.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                Who Pays Whom (Fewest Transfers)
-              </p>
-              <span className="font-mono-num text-[11px] font-semibold text-[#1648F5] dark:text-[#4D78FF]">
+          {/* Who Pays Whom (Fewest Transfers) as FlatListRow */}
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <p className="nv-label-quiet">Who Pays Whom (Fewest Transfers)</p>
+              <span className="font-mono-num text-[12px] font-semibold text-[var(--nv-accent-ink)]">
                 {debtSummary.transfers.length} transfer{debtSummary.transfers.length === 1 ? "" : "s"}
               </span>
             </div>
 
             {debtSummary.transfers.length === 0 ? (
-              <p className="py-2 text-[12px] text-[#575F6B] dark:text-slate-400">
+              <p className="py-3 px-1 text-[13px] text-[var(--nv-muted)]">
                 Everyone in {activeGroup.name} is balanced.
               </p>
             ) : (
-              <div className="space-y-2">
+              <FlatListGroup>
                 {debtSummary.transfers.map((tr) => {
                   const key = `${tr.from}->${tr.to}`;
                   const isPaid = (activeGroup.settledPathKeys ?? []).includes(key);
                   return (
-                    <div
+                    <FlatListRow
                       key={key}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E6EB] dark:border-white/[0.08] bg-[#F4F5F6] dark:bg-[#0D0E11] px-3 py-2.5"
-                    >
-                      <div className="flex items-center gap-1.5 text-[13px] font-semibold">
-                        <span className={isPaid ? "line-through text-[#575F6B]" : ""}>
-                          {tr.from}
+                      muted={isPaid}
+                      title={
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className={isPaid ? "line-through" : ""}>{tr.from}</span>
+                          <ArrowRight className="h-3.5 w-3.5 text-[var(--nv-muted)]" />
+                          <span className={isPaid ? "line-through" : ""}>{tr.to}</span>
                         </span>
-                        <ArrowRight className="h-3.5 w-3.5 text-[#575F6B]" />
-                        <span className={isPaid ? "line-through text-[#575F6B]" : ""}>
-                          {tr.to}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono-num text-[13px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-                          {formatMoney(tr.amount, groupCurrency)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void toggleGroupSettlementPath(activeGroup.id, key)
-                          }
-                          className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-[11px] font-semibold ${
-                            isPaid
-                              ? "border border-[#15803D]/30 bg-[#15803D]/12 text-[#116932] dark:border-emerald-400/30 dark:bg-emerald-500/20 dark:text-emerald-300"
-                              : "border border-transparent bg-[#111315] dark:bg-[#2554EB] text-white"
-                          }`}
-                        >
-                          {isPaid && <Check className="h-3 w-3" />}
-                          {isPaid ? "Paid" : "Settle"}
-                        </button>
-                      </div>
-                    </div>
+                      }
+                      trailing={
+                        <div className="flex items-center gap-2.5">
+                          <AnimatedAmount
+                            value={tr.amount}
+                            currency={groupCurrency}
+                            className="text-[15px] font-bold text-[var(--nv-ink)]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void toggleGroupSettlementPath(activeGroup.id, key)
+                            }
+                            className={`nv-press inline-flex min-h-[44px] items-center gap-1 rounded-full px-4 py-2 text-[12px] font-semibold ${
+                              isPaid
+                                ? "bg-[var(--nv-success-soft)] text-[var(--nv-success)]"
+                                : "bg-[var(--nv-surface-2)] text-[var(--nv-ink)]"
+                            }`}
+                          >
+                            {isPaid && <Check className="h-3.5 w-3.5" />}
+                            {isPaid ? "Paid" : "Settle"}
+                          </button>
+                        </div>
+                      }
+                    />
                   );
                 })}
-              </div>
+              </FlatListGroup>
             )}
-          </div>
+          </section>
 
-          <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow">
-            <p className="pb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
+          {/* Group Expense Log as FlatListRow */}
+          <section className="space-y-2.5">
+            <p className="nv-label-quiet px-1">
               Group Ledger ({activeGroup.expenses.length})
             </p>
             {activeGroup.expenses.length === 0 ? (
-              <p className="text-[12px] text-[#575F6B] dark:text-slate-400">
+              <p className="py-2 px-1 text-[13px] text-[var(--nv-muted)]">
                 No expenses logged in this group yet.
               </p>
             ) : (
-              <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08]">
+              <FlatListGroup>
                 {activeGroup.expenses.slice(0, visibleLedgerCount).map((ex) => (
-                  <div
+                  <FlatListRow
                     key={ex.id}
-                    className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-semibold text-[#111315] dark:text-[#F3F4F6]">
-                        {ex.title}
-                      </p>
-                      <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
-                        Paid by {ex.paidBy} · {ex.participants.length} way · {ex.dateLabel}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="font-mono-num text-[13px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-                        {formatMoney(ex.amount, groupCurrency)}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Edit ${ex.title}`}
-                        onClick={() =>
-                          setEditingExpense({ groupId: activeGroup.id, expense: ex })
-                        }
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
+                    title={ex.title}
+                    subtitle={`Paid by ${ex.paidBy} · ${ex.participants.length} way · ${ex.dateLabel}`}
+                    trailing={
+                      <div className="flex items-center gap-1.5">
+                        <AnimatedAmount
+                          value={ex.amount}
+                          currency={groupCurrency}
+                          className="text-[15px] font-bold text-[var(--nv-ink)]"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Edit ${ex.title}`}
+                          onClick={() =>
+                            setEditingExpense({ groupId: activeGroup.id, expense: ex })
+                          }
+                          className="nv-icon-btn"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    }
+                  />
                 ))}
                 {activeGroup.expenses.length > visibleLedgerCount && (
-                  <div className="pt-2.5">
+                  <div className="p-2">
                     <button
                       type="button"
                       onClick={() => setVisibleLedgerCount((c) => c + 35)}
-                      className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+                      className="nv-btn-tertiary w-full text-[12px] text-[var(--nv-accent-ink)]"
                     >
-                      Show {Math.min(35, activeGroup.expenses.length - visibleLedgerCount)} more (
-                      {activeGroup.expenses.length - visibleLedgerCount} remaining)
+                      Show {Math.min(35, activeGroup.expenses.length - visibleLedgerCount)} more
                     </button>
                   </div>
                 )}
-              </div>
+              </FlatListGroup>
             )}
-          </div>
+          </section>
         </>
       )}
 

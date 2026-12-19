@@ -25,7 +25,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     ).toBeVisible();
   });
 
-  test("Money tab renders spending flow, splits, and trip groups", async ({
+  test("Money tab renders spending, friends, and groups", async ({
     page,
   }) => {
     await page.goto("/");
@@ -35,14 +35,20 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("nav-tab-money").click();
     await expect(page.getByTestId("money-screen")).toBeVisible();
     await expect(page.getByTestId("money-month-total")).not.toHaveText("₹0");
-    await expect(page.getByText("Categories This Month")).toBeVisible();
-    await expect(page.getByText("Recent Activity")).toBeVisible();
+    await expect(page.getByText(/Categories This Month/i)).toBeVisible();
+    await expect(page.getByText(/Recent Activity/i)).toBeVisible();
 
-    await page.getByRole("button", { name: /People Splits/i }).click();
+    // Local Money search filters Recent Activity without leaving Money
+    await page.getByTestId("money-search-toggle").click();
+    await page.getByLabel("Filter Recent Activity").fill("Zepto");
+    await expect(page.getByText("Zepto Fresh Groceries")).toBeVisible();
+    await expect(page.getByText("Petrol (HP Pump)")).toHaveCount(0);
+
+    await page.getByRole("button", { name: /^Friends$/i }).click();
     await expect(page.getByText("They Owe You")).toBeVisible();
 
-    await page.getByRole("button", { name: /Trip Groups/i }).click();
-    await expect(page.getByText(/Who Pays Whom/i)).toBeVisible();
+    await page.getByRole("button", { name: /^Groups$/i }).click();
+    await expect(page.getByText(/Who Pays Whom \(Fewest Transfers\)/i)).toBeVisible();
   });
 
   test("PIN lock and unlock work including at landscape 667x375 viewport", async ({
@@ -256,11 +262,12 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("toast-undo-btn").click();
     await expect(page.getByText("Coffee", { exact: true })).toBeVisible();
 
-    // Mark Settled carries a 5s Undo toast
-    await page.getByRole("button", { name: /People Splits/i }).click();
+    // Settle carries a 5s Undo toast and moves items to collapsible Settled History
+    await page.getByRole("button", { name: /^Friends$/i }).click();
     await expect(page.getByRole("button", { name: /Delete split with Aman/i })).toHaveCount(0);
-    await page.getByRole("button", { name: /Mark Settled/i }).click();
+    await page.getByRole("button", { name: /^Settle$/i }).click();
     await expect(page.getByText("All squared up")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Settled History \(1\)/i })).toBeVisible();
     await page.getByTestId("toast-undo-btn").click();
     await expect(page.getByRole("heading", { name: "Aman" })).toBeVisible();
 
@@ -289,8 +296,8 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByText(/\$20\b/).first()).toBeVisible();
     await expect(page.getByText("₹20")).toHaveCount(0);
 
-    // Create INR Trip Group, add 500 expense, then switch global default to USD
-    await page.getByRole("button", { name: /Trip Groups/i }).click();
+    // Create INR Group, add 500 expense, then switch global default to USD
+    await page.getByRole("button", { name: /^Groups$/i }).click();
     await page.getByRole("button", { name: /New Group/i }).click();
     await page.getByLabel("Group name").fill("Goa");
     await page.getByLabel("Group members").fill("You, Aman");
@@ -357,12 +364,12 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByText("Locker code 3344 updated")).toBeVisible();
   });
 
-  test("Group expenses can be edited/deleted with recomputed debt and trip groups require delete confirmation (FINAL-05)", async ({
+  test("Group expenses can be edited/deleted with recomputed debt and groups require delete confirmation (FINAL-05)", async ({
     page,
   }) => {
     await page.goto("/");
     await page.getByTestId("nav-tab-money").click();
-    await page.getByRole("button", { name: /Trip Groups/i }).click();
+    await page.getByRole("button", { name: /^Groups$/i }).click();
 
     await page.getByRole("button", { name: /New Group/i }).click();
     await page.getByLabel("Group name").fill("Coorg");
@@ -377,9 +384,10 @@ test.describe("NisVoice pre-release E2E suite", () => {
 
     // Edit expense amount and verify debt transfer updates
     await page.getByRole("button", { name: "Edit Villa" }).click();
-    await expect(page.getByTestId("edit-group-expense-sheet")).toBeVisible();
-    await page.getByLabel(/Amount/i).fill("2000");
-    await page.getByRole("button", { name: "Save Changes" }).click();
+    const groupSheet = page.getByTestId("edit-group-expense-sheet");
+    await expect(groupSheet).toBeVisible();
+    await groupSheet.getByLabel(/Amount/i).fill("2000");
+    await groupSheet.getByRole("button", { name: /^Save$/i }).click();
     await expect(page.getByText("₹2,000").first()).toBeVisible();
     await expect(page.getByText("₹1,000").first()).toBeVisible();
 
@@ -390,16 +398,16 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("toast-undo-btn").click();
     await expect(page.getByText("₹1,000").first()).toBeVisible();
 
-    // Delete Trip Group requires confirmation prompt
-    await page.getByRole("button", { name: "Delete group Coorg" }).click();
+    // Delete Group via Tertiary group settings icon requires confirmation prompt
+    await page.getByRole("button", { name: "Group settings for Coorg" }).click();
     await expect(page.getByText(/Delete “Coorg”/i)).toBeVisible();
     await page.getByRole("button", { name: "Confirm Delete Group" }).click();
-    await expect(page.getByText("No trip or group ledgers yet")).toBeVisible();
+    await expect(page.getByText("No group ledgers yet")).toBeVisible();
 
     await page.reload();
     await page.getByTestId("nav-tab-money").click();
-    await page.getByRole("button", { name: /Trip Groups/i }).click();
-    await expect(page.getByText("No trip or group ledgers yet")).toBeVisible();
+    await page.getByRole("button", { name: /^Groups$/i }).click();
+    await expect(page.getByText("No group ledgers yet")).toBeVisible();
   });
 
   test("Demotes unconfigured AI Split, renders no-speech pill, and shows one-time permission rationales (FINAL-06)", async ({

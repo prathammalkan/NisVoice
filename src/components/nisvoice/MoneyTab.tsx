@@ -13,30 +13,45 @@ import {
   ArrowDownLeft,
   Car,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Edit3,
   Film,
   HeartPulse,
+  Lock,
   MoreHorizontal,
   Plane,
   Plus,
   Receipt,
   Repeat,
-  Share2,
+  Search,
   ShoppingBag,
   ShoppingCart,
   Utensils,
   Wallet,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { GroupSplitsView } from "@/components/nisvoice/GroupSplitsView";
+import {
+  MoneyCreateSheet,
+  type MoneyCreateKind,
+} from "@/components/nisvoice/MoneyCreateSheet";
 import { SettingsTriggerButton } from "@/components/nisvoice/SettingsControls";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
+import {
+  AnimatedAmount,
+  AnimatedMultiCurrency,
+  FlatListGroup,
+  FlatListRow,
+  SegmentedControl,
+} from "@/components/nisvoice/shared";
+import { prefersReducedMotion } from "@/components/nisvoice/shared/motion-utils";
 import { formatShortTimestamp } from "@/lib/nisvoice/format";
 import {
   aggregatePeopleBalances,
   buildSevenDayMetrics,
   formatMoney,
-  formatMultiCurrencyMap,
   formatSettleMessage,
   summarizeSpends,
 } from "@/lib/nisvoice/ledger-math";
@@ -61,28 +76,28 @@ const CATEGORY_VISUALS: Record<
 > = {
   "Food & Dining": {
     icon: Utensils,
-    tone: "bg-amber-500/12 text-amber-800 dark:text-amber-300",
+    tone: "bg-[var(--nv-warning-soft)] text-[var(--nv-warning)]",
     bar: "bg-amber-500",
   },
   "Transport & Fuel": {
     icon: Car,
-    tone: "bg-[#1648F5]/12 text-[#1648F5] dark:text-[#7FA2FF]",
-    bar: "bg-[#1648F5] dark:bg-[#4D78FF]",
+    tone: "bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]",
+    bar: "bg-[var(--nv-accent)]",
   },
   Groceries: {
     icon: ShoppingCart,
-    tone: "bg-[#15803D]/12 text-[#116932] dark:text-emerald-300",
-    bar: "bg-[#15803D]",
+    tone: "bg-[var(--nv-success-soft)] text-[var(--nv-success)]",
+    bar: "bg-[#15803D] dark:bg-emerald-400",
   },
   Shopping: {
     icon: ShoppingBag,
-    tone: "bg-indigo-500/12 text-indigo-800 dark:text-indigo-300",
+    tone: "bg-indigo-500/12 text-indigo-700 dark:text-indigo-300",
     bar: "bg-indigo-500",
   },
   "Bills & Utilities": {
     icon: Receipt,
-    tone: "bg-[#C81E1E]/12 text-[#A91818] dark:text-red-300",
-    bar: "bg-[#C81E1E]",
+    tone: "bg-[var(--nv-danger-soft)] text-[var(--nv-danger)]",
+    bar: "bg-[#C81E1E] dark:bg-red-400",
   },
   "Health & Meds": {
     icon: HeartPulse,
@@ -106,22 +121,29 @@ const CATEGORY_VISUALS: Record<
   },
   Income: {
     icon: ArrowDownLeft,
-    tone: "bg-[#15803D]/12 text-[#116932] dark:text-emerald-300",
-    bar: "bg-[#15803D]",
+    tone: "bg-[var(--nv-success-soft)] text-[var(--nv-success)]",
+    bar: "bg-[#15803D] dark:bg-emerald-400",
   },
   Other: {
     icon: MoreHorizontal,
-    tone: "bg-slate-500/12 text-slate-700 dark:text-slate-300",
-    bar: "bg-slate-500",
+    tone: "bg-[var(--nv-surface-2)] text-[var(--nv-muted)]",
+    bar: "bg-slate-400",
   },
 };
+
+const AVATAR_COLORS = [
+  "bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]",
+  "bg-[var(--nv-success-soft)] text-[var(--nv-success)]",
+  "bg-[var(--nv-warning-soft)] text-[var(--nv-warning)]",
+  "bg-purple-500/15 text-purple-700 dark:text-purple-300",
+];
 
 export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabProps) {
   const {
     snapshot,
     settlePerson,
     shareMessage,
-    prefillCapture,
+    lockAppNow,
   } = useNisVoice();
 
   const activeCurrency = snapshot.settings.currency ?? "INR";
@@ -131,15 +153,22 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
   const [inspectedCurrency, setInspectedCurrency] = useState<SupportedCurrency | null>(
     null
   );
+  const [showFilter, setShowFilter] = useState(false);
+  const [spendQuery, setSpendQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<SpendCategory | "ALL">("ALL");
   const [visibleSpendCount, setVisibleSpendCount] = useState(40);
   const [visiblePeopleCount, setVisiblePeopleCount] = useState(25);
   const [expandedPeople, setExpandedPeople] = useState<Record<string, boolean>>({});
+  const [showSettledHistory, setShowSettledHistory] = useState(false);
+  const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const [createKind, setCreateKind] = useState<MoneyCreateKind>("spend");
 
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
     () => false
   );
+  const reducedMotion = prefersReducedMotion();
 
   const summary = useMemo(
     () => summarizeSpends(snapshot.spends, undefined, inspectedCurrency ?? activeCurrency),
@@ -177,142 +206,273 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
     () => aggregatePeopleBalances(snapshot.ious, activeCurrency),
     [snapshot.ious, activeCurrency]
   );
+  const settledIous = useMemo(
+    () =>
+      snapshot.ious
+        .filter((i) => i.settled)
+        .sort(
+          (a, b) =>
+            Date.parse(b.settledAt ?? b.createdAt) -
+            Date.parse(a.settledAt ?? a.createdAt)
+        ),
+    [snapshot.ious]
+  );
 
   const activeDayPoint = useMemo(() => {
     const found = sevenDayMetrics.find((m) => m.dateISO === selectedDayIso);
     return found ?? sevenDayMetrics[sevenDayMetrics.length - 1];
   }, [selectedDayIso, sevenDayMetrics]);
 
+  const availableCategories = useMemo(() => {
+    const set = new Set<SpendCategory>();
+    for (const s of snapshot.spends) set.add(s.category);
+    return Array.from(set);
+  }, [snapshot.spends]);
+
+  const filteredSpends = useMemo(() => {
+    const q = spendQuery.trim().toLowerCase();
+    return snapshot.spends.filter((s) => {
+      if (categoryFilter !== "ALL" && s.category !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        s.title.toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q) ||
+        s.paymentMode.toLowerCase().includes(q) ||
+        String(s.amount).includes(q)
+      );
+    });
+  }, [categoryFilter, snapshot.spends, spendQuery]);
+
+  const openNewSheet = () => {
+    setCreateKind(view === "splits" ? "iou" : "spend");
+    setCreateSheetOpen(true);
+  };
+
   return (
-    <div className="space-y-4 pb-4" data-testid="money-screen">
-      {/* Header */}
+    <div className="space-y-5 pb-4" data-testid="money-screen">
+      {/* Quiet Header */}
       <header className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div>
-          <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[#111315] dark:text-[#F3F4F6]">
+          <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--nv-ink)]">
             Money
           </h1>
-          <p className="text-[12px] text-[#575F6B] dark:text-slate-400">
-            Monthly outflow, friend splits &amp; trip settlements
+          <p className="nv-meta-quiet">
+            Monthly outflow, friends &amp; group settlements
           </p>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => prefillCapture("Paid 250 lunch via UPI")}
-            className="shrink-0 whitespace-nowrap inline-flex min-h-[44px] items-center gap-1 rounded-full border border-transparent bg-[#1648F5] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white active:scale-95"
+            data-testid="money-new-btn"
+            onClick={openNewSheet}
+            className="nv-btn-secondary px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />
-            Quick Add
+            New
           </button>
+          {snapshot.settings.lockEnabled && (
+            <button
+              type="button"
+              onClick={lockAppNow}
+              aria-label="Lock NisVoice"
+              className="nv-btn-secondary px-3.5 text-[12px]"
+            >
+              <Lock className="h-3.5 w-3.5 text-[var(--nv-accent-ink)]" />
+              Lock
+            </button>
+          )}
           <SettingsTriggerButton onClick={onOpenSettings} />
         </div>
       </header>
 
-      {/* Proportional 3-Way Switcher */}
-      <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-1">
-        {(
-          [
-            { id: "spending", label: "Spending Flow" },
-            { id: "splits", label: `People Splits (${peopleAgg.people.length})` },
-            { id: "groups", label: "Trip Groups" },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setView(tab.id)}
-            className={`min-h-[44px] rounded-lg px-1 py-2 text-[11px] font-semibold tracking-tight ${
-              view === tab.id
-                ? "bg-[#111315] dark:bg-[#2554EB] text-white"
-                : "text-[#575F6B] dark:text-slate-400"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {/* SegmentedControl (Spending | Friends | Groups) */}
+      <SegmentedControl
+        ariaLabel="Money view"
+        surface="canvas"
+        value={view}
+        onChange={setView}
+        options={[
+          { id: "spending", label: "Spending" },
+          { id: "splits", label: "Friends" },
+          { id: "groups", label: "Groups" },
+        ]}
+      />
 
       {view === "groups" && <GroupSplitsView />}
 
       {view === "spending" && (
-        <div className="space-y-3">
-          {/* Monthly Spend + Interactive 7-Day BarChart */}
-          <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow">
+        <div className="space-y-6">
+          {/* Oversized Hero Month Total (No Card Frame) */}
+          <section className="px-1 pt-1 space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                  This Month Spent
-                </p>
-                <p
+                <p className="nv-label-quiet">This Month Spent</p>
+                <div
                   data-testid="money-month-total"
-                  className="font-display font-mono-num mt-0.5 text-[24px] font-bold tracking-[-0.02em] text-[#111315] dark:text-[#F3F4F6]"
+                  className="font-display nv-num-hero mt-1 text-[38px] sm:text-[42px] font-bold text-[var(--nv-ink)]"
                 >
-                  {formatMultiCurrencyMap(monthExpenseByCurrency, displayCurrency)}
+                  <AnimatedMultiCurrency
+                    amounts={monthExpenseByCurrency}
+                    fallbackCurrency={displayCurrency}
+                  />
+                </div>
+                <p className="mt-1 text-[12px] text-[var(--nv-muted)]">
+                  Income / Refunds{" "}
+                  <span className="font-mono-num font-semibold text-[var(--nv-success)]">
+                    <AnimatedMultiCurrency
+                      amounts={monthIncomeByCurrency}
+                      fallbackCurrency={displayCurrency}
+                      prefix="+"
+                    />
+                  </span>
                 </p>
-                {summary.currencies.length > 1 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Filter chart currency">
-                    {summary.currencies.map((cur) => (
-                      <button
-                        key={cur}
-                        type="button"
-                        onClick={() => setInspectedCurrency(cur)}
-                        className={`min-h-[44px] rounded-md px-3 py-2 text-[11px] font-semibold transition ${
-                          displayCurrency === cur
-                            ? "bg-[#111315] dark:bg-[#2554EB] text-white"
-                            : "bg-[#F4F5F6] dark:bg-[#0D0E11] text-[#575F6B] dark:text-slate-400"
-                        }`}
-                      >
-                        {cur}
-                      </button>
-                    ))}
-                  </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Search spending activity"
+                  aria-expanded={showFilter}
+                  data-testid="money-search-toggle"
+                  onClick={() => setShowFilter((v) => !v)}
+                  className="nv-icon-btn"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {summary.currencies.length > 1 && (
+              <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Filter chart currency">
+                {summary.currencies.map((cur) => (
+                  <button
+                    key={cur}
+                    type="button"
+                    onClick={() => setInspectedCurrency(cur)}
+                    className={`nv-press min-h-[44px] rounded-full px-3.5 py-2 text-[12px] font-semibold ${
+                      displayCurrency === cur
+                        ? "bg-[var(--nv-ink)] text-[var(--nv-canvas)]"
+                        : "bg-[var(--nv-surface-1)] text-[var(--nv-muted)]"
+                    }`}
+                  >
+                    {cur}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Expandable Local Search & Category Filter */}
+          {showFilter && (
+            <section className="nv-fade-enter space-y-2.5">
+              <div className="flex min-h-[46px] items-center gap-2 rounded-full bg-[var(--nv-surface-1)] px-4">
+                <Search className="h-4 w-4 shrink-0 text-[var(--nv-muted)]" />
+                <input
+                  type="search"
+                  aria-label="Filter Recent Activity"
+                  value={spendQuery}
+                  onChange={(e) => setSpendQuery(e.target.value)}
+                  placeholder="Filter by title, category, or UPI/card..."
+                  className="min-h-[44px] w-full bg-transparent text-[13px] text-[var(--nv-ink)] placeholder:text-[var(--nv-muted)] focus:outline-none"
+                />
+                {(spendQuery || categoryFilter !== "ALL") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSpendQuery("");
+                      setCategoryFilter("ALL");
+                    }}
+                    className="nv-btn-tertiary px-2 text-[12px]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 )}
               </div>
 
-              {activeDayPoint && (
-                <div className="rounded-xl bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 px-3 py-1.5 text-right">
-                  <p className="text-[10px] font-semibold uppercase text-[#1648F5] dark:text-[#7FA2FF]">
-                    {activeDayPoint.day} {activeDayPoint.num}
-                  </p>
-                  <p className="font-mono-num text-[13px] font-bold text-[#1648F5] dark:text-[#7FA2FF]">
-                    {formatMoney(activeDayPoint.amount, displayCurrency)}
-                  </p>
+              {availableCategories.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryFilter("ALL")}
+                    className={`nv-press min-h-[44px] shrink-0 rounded-full px-3.5 py-2 text-[11px] font-semibold ${
+                      categoryFilter === "ALL"
+                        ? "bg-[var(--nv-ink)] text-[var(--nv-canvas)]"
+                        : "bg-[var(--nv-surface-1)] text-[var(--nv-muted)]"
+                    }`}
+                  >
+                    All
+                  </button>
+                  {availableCategories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() =>
+                        setCategoryFilter((prev) => (prev === cat ? "ALL" : cat))
+                      }
+                      className={`nv-press min-h-[44px] shrink-0 rounded-full px-3.5 py-2 text-[11px] font-semibold ${
+                        categoryFilter === cat
+                          ? "bg-[var(--nv-accent)] text-white"
+                          : "bg-[var(--nv-surface-1)] text-[var(--nv-muted)]"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
                 </div>
+              )}
+            </section>
+          )}
+
+          {/* 7-Day Flat Tonal Bar Chart (No axis lines, continuous animation) */}
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="nv-label-quiet">Last 7 Days</span>
+              {activeDayPoint && (
+                <span className="font-mono-num text-[12px] font-semibold text-[var(--nv-accent-ink)]">
+                  {activeDayPoint.day} {activeDayPoint.num} ·{" "}
+                  <AnimatedAmount
+                    value={activeDayPoint.amount}
+                    currency={displayCurrency}
+                  />
+                </span>
               )}
             </div>
 
-            {/* Responsive 7-Day Chart */}
-            <div className="mt-3 h-[118px] w-full min-w-0">
+            <div className="h-[120px] w-full min-w-0">
               {mounted ? (
                 sevenDayMetrics.some((pt) => pt.amount > 0) ? (
-                  <ResponsiveContainer width="100%" height={116}>
+                  <ResponsiveContainer width="100%" height={118}>
                     <BarChart
                       data={sevenDayMetrics}
                       margin={{ top: 8, right: 4, left: 4, bottom: 0 }}
                     >
                       <XAxis
                         dataKey="day"
-                        axisLine={{ stroke: "#D1D5DB" }}
+                        axisLine={false}
                         tickLine={false}
-                        tick={{ fontSize: 10, fill: "#575F6B" }}
+                        tick={{ fontSize: 11, fill: "var(--nv-muted)" }}
                       />
                       <Tooltip
-                        cursor={{ fill: "rgba(22, 72, 245, 0.08)" }}
+                        cursor={{ fill: "rgba(22, 72, 245, 0.06)" }}
                         contentStyle={{
-                          backgroundColor: "#111315",
+                          backgroundColor: "#181C24",
                           border: "none",
-                          borderRadius: "10px",
-                          fontSize: "11px",
+                          borderRadius: "14px",
+                          fontSize: "12px",
                           color: "#FFFFFF",
-                          padding: "6px 10px",
+                          padding: "8px 12px",
                         }}
-                        formatter={(val) => [formatMoney(Number(val ?? 0), displayCurrency), "Spent"]}
+                        formatter={(val) => [
+                          formatMoney(Number(val ?? 0), displayCurrency),
+                          "Spent",
+                        ]}
                       />
                       <Bar
                         dataKey="amount"
-                        radius={[6, 6, 2, 2]}
-                        isAnimationActive={false}
+                        radius={[10, 10, 4, 4]}
+                        isAnimationActive={!reducedMotion}
+                        animationDuration={360}
                       >
                         {sevenDayMetrics.map((pt) => {
                           const isSelected = activeDayPoint?.dateISO === pt.dateISO;
@@ -331,28 +491,25 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
                 ) : (
                   <div
                     data-testid="seven-day-empty-baseline"
-                    className="flex h-[116px] flex-col justify-between pt-3 pb-1"
+                    className="flex h-[118px] flex-col justify-between pt-3 pb-1"
                   >
-                    <p className="my-auto text-center text-[11px] font-medium text-[#575F6B] dark:text-slate-400">
+                    <p className="my-auto text-center text-[12px] text-[var(--nv-muted)]">
                       0 logged across the last 7 days
                     </p>
-                    <div>
-                      <div className="h-[2px] w-full rounded-full bg-[#E4E6EB] dark:bg-white/10" />
-                      <div className="mt-1.5 grid grid-cols-7 text-center text-[10px] font-medium text-[#575F6B] dark:text-slate-400">
-                        {sevenDayMetrics.map((pt) => (
-                          <span key={pt.dateISO}>{pt.day}</span>
-                        ))}
-                      </div>
+                    <div className="grid grid-cols-7 text-center text-[11px] font-medium text-[var(--nv-muted)]">
+                      {sevenDayMetrics.map((pt) => (
+                        <span key={pt.dateISO}>{pt.day}</span>
+                      ))}
                     </div>
                   </div>
                 )
               ) : (
-                <div className="h-full w-full rounded-xl bg-[#F4F5F6] dark:bg-[#0D0E11]" />
+                <div className="h-full w-full rounded-[22px] bg-[var(--nv-surface-1)]" />
               )}
             </div>
 
             {/* Interactive Day Pill Strip */}
-            <div className="mt-2 -mx-1.5 grid grid-cols-7 gap-0.5">
+            <div className="grid grid-cols-7 gap-1">
               {sevenDayMetrics.map((pt) => {
                 const isSelected = activeDayPoint?.dateISO === pt.dateISO;
                 return (
@@ -361,10 +518,10 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
                     type="button"
                     aria-label={`${pt.day} ${pt.num}`}
                     onClick={() => setSelectedDayIso(pt.dateISO)}
-                    className={`min-h-[44px] rounded-lg py-2 text-center font-mono-num text-[11px] font-semibold transition ${
+                    className={`nv-press min-h-[44px] rounded-full py-2 text-center font-mono-num text-[12px] font-semibold ${
                       isSelected
-                        ? "bg-[#111315] dark:bg-[#2554EB] text-white"
-                        : "text-[#575F6B] dark:text-slate-400 hover:bg-[#F4F5F6] dark:hover:bg-white/5"
+                        ? "bg-[var(--nv-accent)] text-white"
+                        : "text-[var(--nv-muted)] hover:bg-[var(--nv-surface-1)]"
                     }`}
                   >
                     {pt.num}
@@ -372,43 +529,39 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
                 );
               })}
             </div>
-
-            <div className="mt-3 flex items-center justify-between border-t border-[#E4E6EB] dark:border-white/[0.08] pt-3 text-[12px]">
-              <span className="text-[#575F6B] dark:text-slate-400">
-                Income / Refunds
-              </span>
-              <span className="font-mono-num font-bold text-[#15803D] dark:text-emerald-400">
-                {formatMultiCurrencyMap(monthIncomeByCurrency, displayCurrency, "+")}
-              </span>
-            </div>
           </section>
 
-          {/* Categories This Month */}
+          {/* Categories This Month (Animated scaleX horizontal flat tonal bars) */}
           {activeCurrencySummary.byCategory.length > 0 && (
-            <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
+            <section className="space-y-3 px-1">
+              <p className="nv-label-quiet">
                 Categories This Month ({displayCurrency})
               </p>
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {activeCurrencySummary.byCategory.map((cat) => {
                   const vis = CATEGORY_VISUALS[cat.category] ?? CATEGORY_VISUALS.Other;
                   return (
-                    <div key={cat.category} className="space-y-1">
-                      <div className="flex items-center justify-between text-[12px]">
-                        <span className="font-semibold text-[#111315] dark:text-[#F3F4F6]">
+                    <div key={cat.category} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[13px]">
+                        <span className="font-medium text-[var(--nv-ink)]">
                           {cat.category}
                         </span>
-                        <span className="font-mono-num text-[#575F6B] dark:text-slate-300">
-                          <strong className="text-[#111315] dark:text-[#F3F4F6]">
-                            {formatMoney(cat.amount, displayCurrency)}
+                        <span className="font-mono-num text-[var(--nv-muted)]">
+                          <strong className="text-[var(--nv-ink)] font-semibold">
+                            <AnimatedAmount
+                              value={cat.amount}
+                              currency={displayCurrency}
+                            />
                           </strong>{" "}
-                          ({cat.sharePercent}%)
+                          · {cat.sharePercent}%
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#F4F5F6] dark:bg-[#0D0E11]">
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--nv-surface-2)]">
                         <div
-                          className={`h-full rounded-full ${vis.bar}`}
-                          style={{ width: `${Math.max(4, cat.sharePercent)}%` }}
+                          className={`h-full w-full origin-left rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${vis.bar}`}
+                          style={{
+                            transform: `scaleX(${Math.max(0.04, cat.sharePercent / 100)})`,
+                          }}
                         />
                       </div>
                     </div>
@@ -418,281 +571,358 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
             </section>
           )}
 
-          {/* Recent Activity Feed */}
-          <section className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] chassis-shadow overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#E4E6EB] dark:border-white/[0.08] px-4 py-3">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                Recent Activity ({snapshot.spends.length})
+          {/* Recent Activity Feed (FlatListRow) */}
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="nv-label-quiet">
+                Recent Activity ({filteredSpends.length})
               </span>
             </div>
 
-            {snapshot.spends.length === 0 ? (
-              <div className="p-6 text-center">
-                <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl bg-[#1648F5]/10 text-[#1648F5] dark:text-[#4D78FF]">
+            {filteredSpends.length === 0 ? (
+              <div className="py-6 text-center space-y-3">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]">
                   <Wallet className="h-5 w-5" />
                 </div>
-                <p className="font-display text-[15px] font-bold">
-                  No expenses logged yet
-                </p>
-                <p className="mt-1 text-[12px] text-[#575F6B] dark:text-slate-400">
-                  Say &ldquo;Paid 240 petrol via UPI&rdquo; on Capture to log your first entry.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => prefillCapture("Paid 240 petrol via UPI")}
-                  className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Log First Expense
-                </button>
+                <div className="space-y-1">
+                  <p className="font-display text-[17px] font-bold">
+                    {snapshot.spends.length === 0
+                      ? "No expenses logged yet"
+                      : "No matching expenses"}
+                  </p>
+                  <p className="text-[13px] text-[var(--nv-muted)]">
+                    {snapshot.spends.length === 0
+                      ? "Tap New above or log directly from Capture."
+                      : "Try clearing your filter or search term."}
+                  </p>
+                </div>
+                {snapshot.spends.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={openNewSheet}
+                    className="nv-btn-primary px-6 text-[13px]"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Log First Expense
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSpendQuery("");
+                      setCategoryFilter("ALL");
+                    }}
+                    className="nv-btn-tertiary px-4 text-[13px] text-[var(--nv-accent-ink)]"
+                  >
+                    Clear Search
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08]">
-                {snapshot.spends.slice(0, visibleSpendCount).map((item) => {
+              <FlatListGroup>
+                {filteredSpends.slice(0, visibleSpendCount).map((item) => {
                   const vis = CATEGORY_VISUALS[item.category] ?? CATEGORY_VISUALS.Other;
                   const Icon = vis.icon;
                   const isIncome = item.direction === "income";
                   return (
-                    <div
+                    <FlatListRow
                       key={item.id}
-                      className="flex items-center justify-between gap-2.5 px-4 py-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
+                      leading={
                         <span
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${vis.tone}`}
+                          className={`flex h-10 w-10 items-center justify-center rounded-[14px] ${vis.tone}`}
                         >
                           <Icon className="h-4 w-4" />
                         </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-[13px] font-semibold text-[#111315] dark:text-[#F3F4F6]">
-                            {item.title}
-                          </p>
-                          <p className="font-mono-num truncate text-[11px] text-[#575F6B] dark:text-slate-400">
-                            {item.paymentMode.toUpperCase()} · {item.category} ·{" "}
-                            {formatShortTimestamp(item.occurredAt)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <span
-                          className={`font-mono-num mr-1 text-[13px] font-bold ${
-                            isIncome
-                              ? "text-[#15803D] dark:text-emerald-400"
-                              : "text-[#111315] dark:text-[#F3F4F6]"
-                          }`}
-                        >
-                          {isIncome ? "+" : "-"}
-                          {formatMoney(item.amount, item.currency ?? "INR")}
+                      }
+                      title={<span className="block truncate">{item.title}</span>}
+                      subtitle={
+                        <span className="font-mono-num">
+                          {item.paymentMode.toUpperCase()} · {item.category} ·{" "}
+                          {formatShortTimestamp(item.occurredAt)}
                         </span>
-                        <button
-                          type="button"
-                          aria-label={`Edit ${item.title}`}
-                          onClick={() => onEditSpend(item)}
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
+                      }
+                      trailing={
+                        <div className="flex items-center gap-1.5">
+                          <AnimatedAmount
+                            value={item.amount}
+                            currency={item.currency ?? "INR"}
+                            prefix={isIncome ? "+" : "-"}
+                            className={`text-[15px] font-bold ${
+                              isIncome
+                                ? "text-[var(--nv-success)]"
+                                : "text-[var(--nv-ink)]"
+                            }`}
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Edit ${item.title}`}
+                            onClick={() => onEditSpend(item)}
+                            className="nv-icon-btn"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      }
+                    />
                   );
                 })}
-                {snapshot.spends.length > visibleSpendCount && (
-                  <div className="p-3">
+                {filteredSpends.length > visibleSpendCount && (
+                  <div className="p-2">
                     <button
                       type="button"
                       data-testid="money-load-more-spends"
                       onClick={() => setVisibleSpendCount((c) => c + 40)}
-                      className="min-h-[44px] w-full rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
+                      className="nv-btn-tertiary w-full text-[12px] text-[var(--nv-accent-ink)]"
                     >
-                      Show {Math.min(40, snapshot.spends.length - visibleSpendCount)} more (
-                      {snapshot.spends.length - visibleSpendCount} remaining)
+                      Show {Math.min(40, filteredSpends.length - visibleSpendCount)} more
                     </button>
                   </div>
                 )}
-              </div>
+              </FlatListGroup>
             )}
           </section>
         </div>
       )}
 
       {view === "splits" && (
-        <div className="space-y-3">
-          {/* Owed To You | You Owe Header Card */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                They Owe You
-              </p>
-              <p className="font-mono-num mt-0.5 text-[20px] font-bold text-[#15803D] dark:text-emerald-400">
-                {formatMultiCurrencyMap(peopleAgg.owedToMeByCurrency, activeCurrency)}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-3.5 chassis-shadow">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575F6B] dark:text-slate-400">
-                You Owe
-              </p>
-              <p className="font-mono-num mt-0.5 text-[20px] font-bold text-[#C81E1E] dark:text-red-400">
-                {formatMultiCurrencyMap(peopleAgg.iOweByCurrency, activeCurrency)}
+        <div className="space-y-6">
+          {/* Side-by-side Large AnimatedAmount Numerals (No card boxes) */}
+          <section className="grid grid-cols-2 gap-4 px-1 pt-1">
+            <div>
+              <p className="nv-label-quiet">They Owe You</p>
+              <p className="nv-num-hero mt-1 text-[28px] sm:text-[32px] font-bold text-[var(--nv-success)]">
+                <AnimatedMultiCurrency
+                  amounts={peopleAgg.owedToMeByCurrency}
+                  fallbackCurrency={activeCurrency}
+                />
               </p>
             </div>
-          </div>
+            <div>
+              <p className="nv-label-quiet">You Owe</p>
+              <p className="nv-num-hero mt-1 text-[28px] sm:text-[32px] font-bold text-[var(--nv-danger)]">
+                <AnimatedMultiCurrency
+                  amounts={peopleAgg.iOweByCurrency}
+                  fallbackCurrency={activeCurrency}
+                />
+              </p>
+            </div>
+          </section>
 
           {peopleAgg.people.length === 0 ? (
-            <div className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-6 text-center chassis-shadow">
-              <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl bg-[#15803D]/10 text-[#15803D] dark:text-emerald-400">
+            <div className="py-6 text-center space-y-3">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--nv-success-soft)] text-[var(--nv-success)]">
                 <CheckCircle2 className="h-5 w-5" />
               </div>
-              <h2 className="font-display text-[16px] font-bold">All squared up</h2>
-              <p className="mt-1 text-[12px] text-[#575F6B] dark:text-slate-400">
-                0 open IOU balances. Tap below to record a quick friend split.
-              </p>
+              <div className="space-y-1">
+                <h2 className="font-display text-[17px] font-bold">All squared up</h2>
+                <p className="text-[13px] text-[var(--nv-muted)]">
+                  0 open friend balances.
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => prefillCapture("Aman owes me 600 dinner")}
-                className="mt-3.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] px-4 py-2.5 text-[12px] font-semibold text-white"
+                onClick={openNewSheet}
+                className="nv-btn-primary px-6 text-[13px]"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
                 Log a Split
               </button>
             </div>
           ) : (
-            <div className="space-y-3">
-              {peopleAgg.people.slice(0, visiblePeopleCount).map((person) => {
+            <FlatListGroup>
+              {peopleAgg.people.slice(0, visiblePeopleCount).map((person, idx) => {
                 const theyOweMe = person.netAmount > 0;
                 const cardKey = `${person.personKey}-${person.currency ?? "INR"}`;
                 const isExpanded = Boolean(expandedPeople[cardKey]);
-                const shownEntries = isExpanded
-                  ? person.entries
-                  : person.entries.slice(0, 8);
+                const avatarTone = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+
                 return (
-                  <section
+                  <div
                     key={cardKey}
-                    className="rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] p-4 chassis-shadow space-y-3"
+                    className="border-b border-[var(--nv-divider)] last:border-b-0"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="font-display flex h-9 w-9 items-center justify-center rounded-xl bg-[#1648F5]/10 dark:bg-[#4D78FF]/15 text-[15px] font-bold text-[#1648F5] dark:text-[#7FA2FF]">
+                    <FlatListRow
+                      divider={false}
+                      leading={
+                        <span
+                          className={`font-display flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-bold ${avatarTone}`}
+                        >
                           {person.person.slice(0, 1).toUpperCase()}
                         </span>
-                        <div>
-                          <h3 className="text-[14px] font-bold text-[#111315] dark:text-[#F3F4F6]">
-                            {person.person}
-                          </h3>
-                          <p className="text-[11px] text-[#575F6B] dark:text-slate-400">
-                            {person.openCount} open split{person.openCount === 1 ? "" : "s"}
-                            {person.currency ? ` · ${person.currency}` : ""}
+                      }
+                      title={
+                        <h3 className="text-[15px] font-semibold text-[var(--nv-ink)]">
+                          {person.person}
+                        </h3>
+                      }
+                      subtitle={
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedPeople((prev) => ({
+                                ...prev,
+                                [cardKey]: !isExpanded,
+                              }))
+                            }
+                            className="nv-press inline-flex min-h-[44px] items-center text-[12px] font-medium text-[var(--nv-muted)] hover:text-[var(--nv-ink)] -my-2"
+                          >
+                            {person.openCount} split{person.openCount === 1 ? "" : "s"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void shareMessage(
+                                `Settle balance with ${person.person}`,
+                                formatSettleMessage(
+                                  person,
+                                  person.currency ?? activeCurrency
+                                )
+                              )
+                            }
+                            className="nv-btn-tertiary px-1.5 text-[12px] text-[var(--nv-accent-ink)] -my-2"
+                          >
+                            Remind
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void settlePerson(person.personKey, person.person)
+                            }
+                            className="nv-btn-tertiary px-1.5 text-[12px] text-[var(--nv-success)] -my-2"
+                          >
+                            Settle
+                          </button>
+                        </div>
+                      }
+                      trailing={
+                        <div className="text-right">
+                          <AnimatedAmount
+                            value={Math.abs(person.netAmount)}
+                            currency={person.currency ?? activeCurrency}
+                            prefix={theyOweMe ? "+" : "-"}
+                            className={`text-[17px] font-bold ${
+                              theyOweMe
+                                ? "text-[var(--nv-success)]"
+                                : "text-[var(--nv-danger)]"
+                            }`}
+                          />
+                          <p className="text-[10px] font-medium text-[var(--nv-muted)]">
+                            {theyOweMe ? "Owes you" : "You owe"}
                           </p>
                         </div>
-                      </div>
+                      }
+                    />
 
-                      <div className="text-right">
-                        <p
-                          className={`font-mono-num text-[15px] font-bold ${
-                            theyOweMe
-                              ? "text-[#15803D] dark:text-emerald-400"
-                              : "text-[#C81E1E] dark:text-red-400"
-                          }`}
-                        >
-                          {theyOweMe ? "+" : "-"}
-                          {formatMoney(Math.abs(person.netAmount), person.currency ?? activeCurrency)}
-                        </p>
-                        <p className="text-[10px] font-semibold uppercase text-[#575F6B] dark:text-slate-400">
-                          {theyOweMe ? "Owes you" : "You owe"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="divide-y divide-[#E4E6EB] dark:divide-white/[0.08] rounded-xl border border-[#E4E6EB] dark:border-white/[0.08] bg-[#F4F5F6]/70 dark:bg-[#0D0E11] px-3">
-                      {shownEntries.map((entry) => (
-                        <div
-                          key={entry.id}
-                          className="flex items-center justify-between gap-2 py-2"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-[12px] font-medium text-[#111315] dark:text-[#F3F4F6]">
-                              {entry.note || "Split"}
-                            </p>
-                            <p className="font-mono-num text-[10px] text-[#575F6B] dark:text-slate-400">
-                              {entry.direction === "owed_to_me"
-                                ? "Owes you"
-                                : "You owe"}{" "}
-                              · {formatMoney(entry.amount, entry.currency ?? "INR")}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
+                    {isExpanded && (
+                      <div className="nv-fade-enter bg-[var(--nv-surface-2)]/50 px-4 py-2 space-y-1">
+                        {person.entries.map((entry) => (
+                          <div
+                            key={entry.id}
+                            className="flex items-center justify-between gap-2 py-1"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-[13px] font-medium text-[var(--nv-ink)]">
+                                {entry.note || "Split"}
+                              </p>
+                              <p className="font-mono-num text-[11px] text-[var(--nv-muted)]">
+                                {entry.direction === "owed_to_me"
+                                  ? "Owes you"
+                                  : "You owe"}{" "}
+                                · {formatMoney(entry.amount, entry.currency ?? "INR")}
+                              </p>
+                            </div>
                             <button
                               type="button"
                               aria-label={`Edit split with ${entry.person}`}
                               onClick={() => onEditIou(entry)}
-                              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#575F6B] dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
+                              className="nv-icon-btn"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                             </button>
                           </div>
-                        </div>
-                      ))}
-                      {person.entries.length > 8 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedPeople((prev) => ({
-                              ...prev,
-                              [cardKey]: !isExpanded,
-                            }))
-                          }
-                          className="min-h-[44px] w-full text-center text-[11px] font-semibold text-[#1648F5] dark:text-[#7FA2FF]"
-                        >
-                          {isExpanded
-                            ? "Show fewer entries"
-                            : `Show all ${person.entries.length} entries`}
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void shareMessage(
-                            `Settle balance with ${person.person}`,
-                            formatSettleMessage(person, person.currency ?? activeCurrency)
-                          )
-                        }
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#E4E6EB] dark:border-white/10 py-2.5 text-[12px] font-semibold text-[#111315] dark:text-[#F3F4F6] hover:bg-[#F4F5F6] dark:hover:bg-white/5"
-                      >
-                        <Share2 className="h-3.5 w-3.5" />
-                        Remind
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void settlePerson(person.personKey, person.person)
-                        }
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[#111315] dark:bg-[#2554EB] py-2.5 text-[12px] font-semibold text-white active:scale-[0.98]"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Mark Settled
-                      </button>
-                    </div>
-                  </section>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
+
               {peopleAgg.people.length > visiblePeopleCount && (
-                <button
-                  type="button"
-                  onClick={() => setVisiblePeopleCount((c) => c + 25)}
-                  className="min-h-[44px] w-full rounded-2xl border border-[#E4E6EB] dark:border-white/10 bg-[#FFFFFF] dark:bg-[#16181D] py-2.5 text-[12px] font-semibold text-[#1648F5] dark:text-[#7FA2FF] chassis-shadow"
-                >
-                  Show {Math.min(25, peopleAgg.people.length - visiblePeopleCount)} more people (
-                  {peopleAgg.people.length - visiblePeopleCount} remaining)
-                </button>
+                <div className="p-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisiblePeopleCount((c) => c + 25)}
+                    className="nv-btn-tertiary w-full text-[12px] text-[var(--nv-accent-ink)]"
+                  >
+                    Show {Math.min(25, peopleAgg.people.length - visiblePeopleCount)} more friends
+                  </button>
+                </div>
               )}
-            </div>
+            </FlatListGroup>
+          )}
+
+          {/* Collapsible Settled History */}
+          {settledIous.length > 0 && (
+            <section className="space-y-2">
+              <button
+                type="button"
+                aria-expanded={showSettledHistory}
+                onClick={() => setShowSettledHistory((v) => !v)}
+                className="nv-btn-tertiary w-full justify-between px-2 text-[13px]"
+              >
+                <span>Settled History ({settledIous.length})</span>
+                {showSettledHistory ? (
+                  <ChevronDown className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4" />
+                )}
+              </button>
+
+              {showSettledHistory && (
+                <FlatListGroup>
+                  {settledIous.slice(0, 30).map((entry) => (
+                    <FlatListRow
+                      key={entry.id}
+                      muted
+                      title={entry.person}
+                      subtitle={
+                        <span>
+                          {entry.note || "Split"} · Settled{" "}
+                          {formatShortTimestamp(entry.settledAt ?? entry.createdAt)}
+                        </span>
+                      }
+                      trailing={
+                        <div className="flex items-center gap-1.5">
+                          <AnimatedAmount
+                            value={entry.amount}
+                            currency={entry.currency ?? activeCurrency}
+                            className="text-[14px] font-semibold text-[var(--nv-muted)]"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Edit settled split with ${entry.person}`}
+                            onClick={() => onEditIou(entry)}
+                            className="nv-icon-btn"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      }
+                    />
+                  ))}
+                </FlatListGroup>
+              )}
+            </section>
           )}
         </div>
       )}
+
+      <MoneyCreateSheet
+        open={createSheetOpen}
+        initialKind={createKind}
+        onClose={() => setCreateSheetOpen(false)}
+      />
     </div>
   );
 }

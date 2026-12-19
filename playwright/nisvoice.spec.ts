@@ -661,6 +661,12 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByRole("button", { name: "Save Monthly Alert" }).click();
     await expect(page.getByText("Added Netflix to Calendar")).toBeVisible();
 
+    // Edit recurring event's title & day cleanly
+    await page.getByRole("button", { name: "Edit recurring Netflix" }).click();
+    await page.getByLabel("Recurring alert title").fill("Netflix Pro");
+    await page.getByRole("button", { name: "Save Changes" }).click();
+    await expect(page.getByText("Netflix Pro updated — alerts rescheduled")).toBeVisible();
+
     // Unsaved Capture composer text was NOT overwritten by + New
     await page.getByTestId("nav-tab-capture").click();
     await expect(page.getByLabel("Capture note or transaction")).toHaveValue("Draft stays intact");

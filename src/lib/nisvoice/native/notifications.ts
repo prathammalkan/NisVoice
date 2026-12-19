@@ -1,5 +1,5 @@
-import { computeAlertSchedule } from '../ledger-math.ts';
-import type { ReminderEntry, ReminderKind } from '../types.ts';
+import { computeAlertSchedule, recurringEventToReminderEntry } from '../ledger-math.ts';
+import type { RecurringEvent, ReminderEntry, ReminderKind } from '../types.ts';
 import { isNativeApp } from './platform.ts';
 
 export const NISVOICE_CHANNEL_ID = 'nisvoice-alerts';
@@ -130,6 +130,20 @@ export async function scheduleReminderAlarms(
   } catch {
     return [];
   }
+}
+
+export async function scheduleRecurringAlarms(
+  event: RecurringEvent,
+  enabled: boolean,
+  now: Date = new Date(),
+  driver: NotificationDriver = capacitorNotificationDriver
+): Promise<number[]> {
+  return scheduleReminderAlarms(
+    recurringEventToReminderEntry(event, now),
+    enabled,
+    now,
+    driver
+  );
 }
 
 export async function cancelReminderAlarms(

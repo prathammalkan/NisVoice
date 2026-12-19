@@ -11,13 +11,19 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { hapticMedium, hapticSuccess, hapticTap } from "@/lib/nisvoice/native/haptics";
-import { cancelReminderAlarms, scheduleReminderAlarms } from "@/lib/nisvoice/native/notifications";
+import {
+  cancelReminderAlarms,
+  scheduleRecurringAlarms,
+  scheduleReminderAlarms,
+} from "@/lib/nisvoice/native/notifications";
 import { isNativeApp } from "@/lib/nisvoice/native/platform";
 import type { BiometryCapability } from "@/lib/nisvoice/native/security-bridge";
 import {
   computeAlertSchedule,
   formatMoney,
+  getNextOccurrence,
   normalizePersonKey,
+  recurringEventToReminderEntry,
 } from "@/lib/nisvoice/ledger-math";
 import {
   decryptSecretWithPin,
@@ -117,6 +123,7 @@ interface NisVoiceContextValue {
   addRecurringEvent: (
     event: Omit<RecurringEvent, "id" | "createdAt">
   ) => Promise<RecurringEvent>;
+  updateRecurringEvent: (event: RecurringEvent) => Promise<void>;
   deleteRecurringEvent: (id: string) => Promise<void>;
   updateSettings: (
     patch: Partial<NisVoiceSettings>,
@@ -314,17 +321,50 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     [store]
   );
 
+  const scheduleRecurringWithRationale = useCallback(
+    async (ev: RecurringEvent, enabledOverride?: boolean, now: Date = new Date()) => {
+      const enabled =
+        enabledOverride ?? store.getSnapshot().settings.notificationsEnabled;
+      if (!enabled) return;
+      const asReminder = recurringEventToReminderEntry(ev, now);
+      if (!hasSeenNotifRationale()) {
+        if (
+          computeAlertSchedule(
+            asReminder.dueAt,
+            asReminder.alertOffsetsHours,
+            now,
+            asReminder.kind
+          ).length > 0
+        ) {
+          setPendingNotificationPrompt(true);
+        }
+        return;
+      }
+      const ids = await scheduleRecurringAlarms(ev, enabled, now);
+      await store.attachRecurringNotificationState(ev.id, ids, asReminder.dueAt);
+    },
+    [store]
+  );
+
   const confirmNotificationPermission = useCallback(async () => {
     setNotifRationaleSeen(true);
     setPendingNotificationPrompt(false);
     const snap = store.getSnapshot();
     if (!snap.settings.notificationsEnabled) return;
+    const now = new Date();
     for (const rem of snap.reminders) {
       if (!rem.completed && rem.notificationIds.length === 0) {
-        const ids = await scheduleReminderAlarms(rem, true);
+        const ids = await scheduleReminderAlarms(rem, true, now);
         if (ids.length > 0) {
           await store.attachReminderNotificationIds(rem.id, ids);
         }
+      }
+    }
+    for (const ev of snap.recurringEvents ?? []) {
+      if ((ev.notificationIds?.length ?? 0) === 0) {
+        const nextDueIso = getNextOccurrence(ev, now).toISOString();
+        const ids = await scheduleRecurringAlarms(ev, true, now);
+        await store.attachRecurringNotificationState(ev.id, ids, nextDueIso);
       }
     }
     void hapticSuccess(snap.settings.hapticsEnabled);
@@ -948,24 +988,47 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   const addRecurringEvent = useCallback(
     async (event: Omit<RecurringEvent, "id" | "createdAt">) => {
       const created = await store.addRecurringEvent(event);
+      await scheduleRecurringWithRationale(created);
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
       showToast(`Added ${created.title} to Calendar`);
       return created;
     },
-    [showToast, store]
+    [scheduleRecurringWithRationale, showToast, store]
+  );
+
+  const updateRecurringEvent = useCallback(
+    async (event: RecurringEvent) => {
+      const cancelledIds = await store.updateRecurringEvent(event);
+      if (cancelledIds.length > 0) {
+        await cancelReminderAlarms(cancelledIds);
+      }
+      const updated = (store.getSnapshot().recurringEvents ?? []).find(
+        (r) => r.id === event.id
+      );
+      if (updated) {
+        await scheduleRecurringWithRationale(updated);
+      }
+      void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
+      showToast(`${event.title} updated — alerts rescheduled`);
+    },
+    [scheduleRecurringWithRationale, showToast, store]
   );
 
   const deleteRecurringEvent = useCallback(
     async (id: string) => {
       const list = store.getSnapshot().recurringEvents ?? [];
       const idx = list.findIndex((r) => r.id === id);
-      const removed = idx >= 0 ? { ...list[idx] } : undefined;
-      await store.deleteRecurringEvent(id);
+      const removed = idx >= 0 ? { ...list[idx], notificationIds: [] } : undefined;
+      const cancelledIds = await store.deleteRecurringEvent(id);
+      if (cancelledIds.length > 0) {
+        await cancelReminderAlarms(cancelledIds);
+      }
       void hapticTap(store.getSnapshot().settings.hapticsEnabled);
       if (removed && idx >= 0) {
         showToast("Recurring alert removed", {
           run: async () => {
             await store.restoreRecurringEvent(removed, idx);
+            await scheduleRecurringWithRationale(removed);
             void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
             showToast("Recurring alert restored");
           },
@@ -974,7 +1037,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         showToast("Recurring alert removed");
       }
     },
-    [showToast, store]
+    [scheduleRecurringWithRationale, showToast, store]
   );
 
   const triggerToastUndo = useCallback(async () => {
@@ -1338,6 +1401,11 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         await scheduleReminderWithRationale(rem, mergedSnap.settings.notificationsEnabled);
       }
     }
+    for (const ev of mergedSnap.recurringEvents ?? []) {
+      if ((ev.notificationIds?.length ?? 0) === 0) {
+        await scheduleRecurringWithRationale(ev, mergedSnap.settings.notificationsEnabled);
+      }
+    }
 
     const snapshotToPush = store.getSnapshot();
     const pushRes = await pushSnapshotToSupabase(snapshotToPush);
@@ -1354,7 +1422,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     const msg = `Synced ${pushRes.syncedCount} items across cloud & device`;
     showToast(msg);
     return { ok: true, message: msg };
-  }, [scheduleReminderWithRationale, showToast, store]);
+  }, [scheduleRecurringWithRationale, scheduleReminderWithRationale, showToast, store]);
 
   const signOutCloud = useCallback(async () => {
     const { signOutCloudSync } = await import("@/lib/nisvoice/sync/supabase-sync");
@@ -1393,14 +1461,20 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   const loadSampleDay = useCallback(async () => {
     setDemoBannerDismissed(false);
     const createdReminders = await store.seedDemoWorkspace();
-    const notificationsEnabled = store.getSnapshot().settings.notificationsEnabled;
+    const snap = store.getSnapshot();
+    const notificationsEnabled = snap.settings.notificationsEnabled;
     for (const rem of createdReminders) {
       await scheduleReminderWithRationale(rem, notificationsEnabled);
     }
-    void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
+    for (const ev of snap.recurringEvents ?? []) {
+      if (ev.isDemo && (ev.notificationIds?.length ?? 0) === 0) {
+        await scheduleRecurringWithRationale(ev, notificationsEnabled);
+      }
+    }
+    void hapticSuccess(snap.settings.hapticsEnabled);
     showToast("Demo workspace loaded");
     setActiveTabState("capture");
-  }, [scheduleReminderWithRationale, showToast, store]);
+  }, [scheduleRecurringWithRationale, scheduleReminderWithRationale, showToast, store]);
 
   const clearDemoData = useCallback(async () => {
     const cancelledIds = await store.clearDemoData();
@@ -1481,6 +1555,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       deleteTripGroup,
       toggleGroupSettlementPath,
       addRecurringEvent,
+      updateRecurringEvent,
       deleteRecurringEvent,
       updateSettings,
       setupPinLock,
@@ -1542,6 +1617,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       deleteTripGroup,
       toggleGroupSettlementPath,
       addRecurringEvent,
+      updateRecurringEvent,
       deleteRecurringEvent,
       updateSettings,
       setupPinLock,

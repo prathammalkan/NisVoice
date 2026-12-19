@@ -6,6 +6,7 @@ import {
   type IouEntry,
   type PersonBalanceSummary,
   type RecurringEvent,
+  type RecurringEventType,
   type ReminderBuckets,
   type ReminderEntry,
   type ReminderKind,
@@ -417,6 +418,46 @@ export function getNextOccurrence(
   const nextMonth = (month + 1) % 12;
   const nextYear = month === 11 ? year + 1 : year;
   return buildClampedLocalOccurrenceDate(nextYear, nextMonth, event.dayOfMonth);
+}
+
+export function getRecurringAlertSpec(type: RecurringEventType): {
+  kind: ReminderKind;
+  offsets: number[];
+} {
+  if (type === 'Trial Exit' || type === 'Subscription') {
+    return { kind: 'trial_exit', offsets: [48, 12, 0] };
+  }
+  if (type === 'Warranty') {
+    return { kind: 'warranty_expiry', offsets: [24, 2, 0] };
+  }
+  return { kind: 'bill_due', offsets: [24, 2, 0] };
+}
+
+/**
+ * Adapts a RecurringEvent's next upcoming occurrence into a transient ReminderEntry
+ * so the existing native notification bridge schedules and formats alarms identically.
+ */
+export function recurringEventToReminderEntry(
+  event: RecurringEvent,
+  now: Date = new Date()
+): ReminderEntry {
+  const spec = getRecurringAlertSpec(event.type);
+  const nextDue = getNextOccurrence(event, now);
+  return {
+    id: event.id,
+    dropId: event.id,
+    title: event.title,
+    kind: spec.kind,
+    dueAt: nextDue.toISOString(),
+    duePrecision: 'exact_time',
+    alertOffsetsHours: [...spec.offsets],
+    completed: false,
+    createdAt: event.createdAt,
+    updatedAt: event.updatedAt,
+    notificationIds: [...(event.notificationIds ?? [])],
+    rawClause: event.title,
+    isDemo: event.isDemo,
+  };
 }
 
 export function formatIsoDateLocal(date: Date = new Date()): string {

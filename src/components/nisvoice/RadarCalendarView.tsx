@@ -50,7 +50,7 @@ export function RadarCalendarView({
   onToggleReminder,
   onEditReminder,
 }: RadarCalendarViewProps) {
-  const { snapshot, addRecurringEvent, deleteRecurringEvent } = useNisVoice();
+  const { snapshot, addRecurringEvent, updateRecurringEvent, deleteRecurringEvent } = useNisVoice();
   const activeCurrency = snapshot.settings.currency ?? "INR";
   const now = useMemo(() => new Date(), []);
   const [viewYear, setViewYear] = useState(now.getFullYear());
@@ -376,6 +376,7 @@ export function RadarCalendarView({
           activeCurrency={activeCurrency}
           onClose={() => setRecurringModal({ open: false })}
           onCreate={addRecurringEvent}
+          onUpdate={updateRecurringEvent}
           onDelete={deleteRecurringEvent}
         />
       )}
@@ -389,6 +390,7 @@ function RecurringCalendarSheet({
   activeCurrency,
   onClose,
   onCreate,
+  onUpdate,
   onDelete,
 }: {
   initialDayOfMonth?: number;
@@ -396,6 +398,7 @@ function RecurringCalendarSheet({
   activeCurrency: keyof typeof CURRENCY_META;
   onClose: () => void;
   onCreate: (ev: Omit<RecurringEvent, "id" | "createdAt">) => Promise<RecurringEvent>;
+  onUpdate: (ev: RecurringEvent) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }) {
   const curSymbol = CURRENCY_META[activeCurrency]?.symbol.trim() ?? "₹";
@@ -432,13 +435,24 @@ function RecurringCalendarSheet({
     const parsedAmt = Number(recAmount);
     setSaving(true);
     try {
-      await onCreate({
-        title: cleanRecTitle,
-        type: recType,
-        dayOfMonth: parsedDay,
-        amount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : undefined,
-        autopayMode: recAutopay,
-      });
+      if (isInspecting && editingRecurring) {
+        await onUpdate({
+          ...editingRecurring,
+          title: cleanRecTitle,
+          type: recType,
+          dayOfMonth: parsedDay,
+          amount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : undefined,
+          autopayMode: recAutopay,
+        });
+      } else {
+        await onCreate({
+          title: cleanRecTitle,
+          type: recType,
+          dayOfMonth: parsedDay,
+          amount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : undefined,
+          autopayMode: recAutopay,
+        });
+      }
       onClose();
     } finally {
       setSaving(false);
@@ -491,7 +505,6 @@ function RecurringCalendarSheet({
                 id="nv-rec-title"
                 type="text"
                 aria-label="Recurring alert title"
-                readOnly={isInspecting}
                 value={recTitle}
                 onChange={(e) => setRecTitle(e.target.value)}
                 placeholder="e.g., iCloud+ Auto-Renewal or Home Rent"
@@ -507,7 +520,6 @@ function RecurringCalendarSheet({
                 <select
                   id="nv-rec-type"
                   aria-label="Alert type"
-                  disabled={isInspecting}
                   value={recType}
                   onChange={(e) => setRecType(e.target.value as RecurringEventType)}
                   className="nv-input w-full px-2.5 py-2.5 text-[12px]"
@@ -527,7 +539,6 @@ function RecurringCalendarSheet({
                   id="nv-rec-day"
                   type="number"
                   aria-label="Day of month"
-                  readOnly={isInspecting}
                   min={1}
                   max={31}
                   value={recDay}
@@ -543,7 +554,6 @@ function RecurringCalendarSheet({
                   id="nv-rec-amt"
                   type="number"
                   aria-label="Amount"
-                  readOnly={isInspecting}
                   min={0}
                   step="any"
                   value={recAmount}
@@ -561,7 +571,6 @@ function RecurringCalendarSheet({
               <select
                 id="nv-rec-mode"
                 aria-label="Payment method"
-                disabled={isInspecting}
                 value={recAutopay}
                 onChange={(e) => setRecAutopay(e.target.value as PaymentMode)}
                 className="nv-input w-full px-3 py-2.5 text-[13px]"
@@ -605,11 +614,12 @@ function RecurringCalendarSheet({
                   Delete Monthly Alert
                 </button>
                 <button
-                  type="button"
-                  onClick={onClose}
+                  type="submit"
+                  disabled={saving}
                   className="nv-btn-primary w-full px-5 text-[14px]"
                 >
-                  Done
+                  <Check className="h-4 w-4" />
+                  {saving ? "Saving..." : "Save Changes"}
                 </button>
               </>
             ) : (

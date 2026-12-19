@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   cancelReminderAlarms,
   deriveNotificationId,
+  scheduleRecurringAlarms,
   scheduleReminderAlarms,
   type NotificationDriver,
 } from '../src/lib/nisvoice/native/notifications.ts';
@@ -20,7 +21,7 @@ import {
 } from '../src/lib/nisvoice/native/security-bridge.ts';
 import { AccessControl, BiometryType } from '@capgo/capacitor-native-biometric';
 import { copySensitiveText } from '../src/lib/nisvoice/native/share.ts';
-import type { ReminderEntry } from '../src/lib/nisvoice/types.ts';
+import type { RecurringEvent, ReminderEntry } from '../src/lib/nisvoice/types.ts';
 
 const NOW = new Date('2026-12-16T10:00:00.000Z');
 
@@ -221,4 +222,70 @@ test('NV-B06: AUD-022 web clipboard copy auto-clears secret after timeout unless
     if (prevNavDesc) Object.defineProperty(globalThis, 'navigator', prevNavDesc);
     else delete (globalThis as Record<string, unknown>).navigator;
   }
+});
+
+test('NV-B07: RECUR-02 scheduleRecurringAlarms schedules 48h/12h/0h for Subscription/Trial Exit and 24h/2h/0h for EMI/Bill via shared NotificationDriver', async () => {
+  const scheduled: Array<{ id: number; title: string; body: string; at: Date; reminderId: string }> = [];
+  const cancelled: number[][] = [];
+
+  const mockDriver: NotificationDriver = {
+    ensureChannelAndPermission: async () => true,
+    schedule: async (items) => {
+      scheduled.push(...items);
+    },
+    cancel: async (ids) => {
+      cancelled.push(ids);
+    },
+  };
+
+  // NOW = 2026-12-16T10:00Z -> Dec 19 at 23:30 local (>48h ahead)
+  const subEvent: RecurringEvent = {
+    id: 'rec_netflix_1',
+    dayOfMonth: 19,
+    title: 'Netflix',
+    type: 'Subscription',
+    createdAt: NOW.toISOString(),
+  };
+
+  const subIds = await scheduleRecurringAlarms(subEvent, true, NOW, mockDriver);
+  assert.equal(subIds.length, 3);
+  assert.deepEqual(subIds, [
+    deriveNotificationId('rec_netflix_1', 0),
+    deriveNotificationId('rec_netflix_1', 1),
+    deriveNotificationId('rec_netflix_1', 2),
+  ]);
+  assert.equal(scheduled[0].title, 'Free Trial Alert');
+  assert.match(scheduled[0].body, /2d left — Netflix/);
+  assert.match(scheduled[1].body, /12h left — Netflix/);
+  assert.equal(scheduled[2].body, 'Netflix');
+
+  // Verify 24h / 2h / 0h offsets for EMI / Bill
+  const billScheduled: typeof scheduled = [];
+  const billDriver: NotificationDriver = {
+    ...mockDriver,
+    schedule: async (items) => {
+      billScheduled.push(...items);
+    },
+  };
+  const billEvent: RecurringEvent = {
+    id: 'rec_rent_1',
+    dayOfMonth: 19,
+    title: 'Home Rent',
+    type: 'EMI / Bill',
+    createdAt: NOW.toISOString(),
+  };
+  const billIds = await scheduleRecurringAlarms(billEvent, true, NOW, billDriver);
+  assert.equal(billIds.length, 3);
+  assert.equal(billScheduled[0].title, 'Bill Due Reminder');
+  assert.match(billScheduled[0].body, /24h left — Home Rent/);
+  assert.match(billScheduled[1].body, /2h left — Home Rent/);
+  assert.equal(billScheduled[2].body, 'Home Rent');
+
+  // Cancel path works via cancelReminderAlarms
+  await cancelReminderAlarms(subIds, mockDriver);
+  assert.deepEqual(cancelled[0], subIds);
+
+  // Disabled notifications returns [] without scheduling
+  const disabledIds = await scheduleRecurringAlarms(subEvent, false, NOW, mockDriver);
+  assert.deepEqual(disabledIds, []);
 });

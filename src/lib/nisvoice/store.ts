@@ -725,11 +725,17 @@ export class NisVoiceStore {
     now: Date = new Date()
   ): Promise<RecurringEvent> {
     const createdIso = now.toISOString();
+    const nextOccurrenceIso = getNextOccurrence(
+      { ...event, createdAt: createdIso },
+      now
+    ).toISOString();
     const created: RecurringEvent = {
       ...event,
       id: generateLocalId('rec'),
       createdAt: createdIso,
       updatedAt: createdIso,
+      notificationIds: [],
+      scheduledForOccurrenceAt: nextOccurrenceIso,
     };
     this.snapshot = {
       ...this.snapshot,
@@ -742,7 +748,62 @@ export class NisVoiceStore {
     return created;
   }
 
-  async deleteRecurringEvent(id: string): Promise<void> {
+  async updateRecurringEvent(
+    updated: RecurringEvent,
+    now: Date = new Date()
+  ): Promise<number[]> {
+    const current = this.snapshot.recurringEvents ?? [];
+    const prev = current.find((r) => r.id === updated.id);
+    const cancelledIds = [...(prev?.notificationIds ?? [])];
+    const nowIso = now.toISOString();
+    const nextOccurrenceIso = getNextOccurrence(updated, now).toISOString();
+    const stamped: RecurringEvent = {
+      ...updated,
+      updatedAt: nowIso,
+      notificationIds: [],
+      scheduledForOccurrenceAt: nextOccurrenceIso,
+    };
+    this.snapshot = {
+      ...this.snapshot,
+      recurringEvents: prev
+        ? current.map((r) => (r.id === stamped.id ? stamped : r))
+        : [stamped, ...current],
+    };
+    await this.emitAndPersist();
+    return cancelledIds;
+  }
+
+  async attachRecurringNotificationState(
+    recurringId: string,
+    notificationIds: number[],
+    scheduledForOccurrenceAt: string
+  ): Promise<void> {
+    let changed = false;
+    this.snapshot = {
+      ...this.snapshot,
+      recurringEvents: (this.snapshot.recurringEvents ?? []).map((ev) => {
+        if (ev.id !== recurringId) return ev;
+        const prevIds = ev.notificationIds ?? [];
+        const sameIds =
+          prevIds.length === notificationIds.length &&
+          prevIds.every((id, idx) => id === notificationIds[idx]);
+        if (sameIds && ev.scheduledForOccurrenceAt === scheduledForOccurrenceAt) {
+          return ev;
+        }
+        changed = true;
+        return {
+          ...ev,
+          notificationIds: [...notificationIds],
+          scheduledForOccurrenceAt,
+        };
+      }),
+    };
+    if (changed) await this.emitAndPersist();
+  }
+
+  async deleteRecurringEvent(id: string): Promise<number[]> {
+    const target = (this.snapshot.recurringEvents ?? []).find((r) => r.id === id);
+    const cancelledNotificationIds = [...(target?.notificationIds ?? [])];
     const deletedItemIds = Array.from(
       new Set([id, ...(this.snapshot.deletedItemIds ?? [])])
     ).slice(0, 500);
@@ -754,6 +815,7 @@ export class NisVoiceStore {
       deletedItemIds,
     };
     await this.emitAndPersist();
+    return cancelledNotificationIds;
   }
 
   async seedDemoWorkspace(now: Date = new Date()): Promise<ReminderEntry[]> {
@@ -1222,7 +1284,14 @@ export class NisVoiceStore {
     const nextNotes = keepReal(this.snapshot.notes);
     const nextDrops = keepReal(this.snapshot.drops);
     const nextTripGroups = keepReal(this.snapshot.tripGroups ?? []);
-    const nextRecurring = keepReal(this.snapshot.recurringEvents ?? []);
+    const nextRecurring = (this.snapshot.recurringEvents ?? []).filter((ev) => {
+      if (isDemoRecord(ev)) {
+        removedIds.push(ev.id);
+        cancelledNotificationIds.push(...(ev.notificationIds ?? []));
+        return false;
+      }
+      return true;
+    });
 
     const nextDeleted = Array.from(
       new Set([...removedIds, ...(this.snapshot.deletedItemIds ?? [])])
@@ -1638,9 +1707,12 @@ export class NisVoiceStore {
   }
 
   async clearAllData(): Promise<number[]> {
-    const cancelledNotificationIds = this.snapshot.reminders.flatMap(
-      (r) => r.notificationIds
-    );
+    const cancelledNotificationIds = [
+      ...this.snapshot.reminders.flatMap((r) => r.notificationIds),
+      ...(this.snapshot.recurringEvents ?? []).flatMap(
+        (ev) => ev.notificationIds ?? []
+      ),
+    ];
     this.snapshot = createEmptySnapshot();
     await this.driver.clear();
     await this.emitAndPersist({ replace: true });

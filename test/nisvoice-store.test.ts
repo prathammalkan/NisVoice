@@ -508,3 +508,30 @@ test('NV-S17: ADV-06 onboardingSeen becomes true on first real capture or demo s
   assert.equal(snapshotHasRealData(store.getSnapshot()), false);
   assert.equal(store.getSnapshot().settings.onboardingSeen, true);
 });
+
+test('NV-S18: RECUR-02 updateRecurringEvent and deleteRecurringEvent return stale notificationIds and update scheduledForOccurrenceAt', async () => {
+  const store = new NisVoiceStore(new MemoryStorageDriver());
+  await store.hydrate();
+
+  const created = await store.addRecurringEvent(
+    { title: 'Netflix', type: 'Subscription', dayOfMonth: 22, autopayMode: 'card' },
+    NOW
+  );
+  assert.ok(created.scheduledForOccurrenceAt);
+  await store.attachRecurringNotificationState(created.id, [1001, 1002, 1003], created.scheduledForOccurrenceAt!);
+
+  const cancelledOnUpdate = await store.updateRecurringEvent(
+    { ...created, dayOfMonth: 25 },
+    NOW
+  );
+  assert.deepEqual(cancelledOnUpdate, [1001, 1002, 1003]);
+  const updated = store.getSnapshot().recurringEvents[0];
+  assert.equal(updated.dayOfMonth, 25);
+  assert.deepEqual(updated.notificationIds, []);
+  assert.notEqual(updated.scheduledForOccurrenceAt, created.scheduledForOccurrenceAt);
+
+  await store.attachRecurringNotificationState(updated.id, [2001, 2002], updated.scheduledForOccurrenceAt!);
+  const cancelledOnDelete = await store.deleteRecurringEvent(updated.id);
+  assert.deepEqual(cancelledOnDelete, [2001, 2002]);
+  assert.equal(store.getSnapshot().recurringEvents.length, 0);
+});

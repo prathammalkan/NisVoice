@@ -990,7 +990,11 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       const created = await store.addRecurringEvent(event);
       await scheduleRecurringWithRationale(created);
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
-      showToast(`Added ${created.title} to Calendar`);
+      const alertWindow =
+        created.type === "Trial Exit" || created.type === "Subscription"
+          ? "48h & 12h"
+          : "24h & 2h";
+      showToast(`${created.title} — alerts set for ${alertWindow} before`);
       return created;
     },
     [scheduleRecurringWithRationale, showToast, store]
@@ -1009,7 +1013,11 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         await scheduleRecurringWithRationale(updated);
       }
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
-      showToast(`${event.title} updated — alerts rescheduled`);
+      const alertWindow =
+        event.type === "Trial Exit" || event.type === "Subscription"
+          ? "48h & 12h"
+          : "24h & 2h";
+      showToast(`${event.title} updated — alerts set for ${alertWindow} before`);
     },
     [scheduleRecurringWithRationale, showToast, store]
   );

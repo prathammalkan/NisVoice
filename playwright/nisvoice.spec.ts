@@ -659,20 +659,25 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByRole("button", { name: /Add Recurring/i }).click();
     await page.getByLabel("Recurring alert title").fill("Netflix");
     await page.getByRole("button", { name: "Save Monthly Alert" }).click();
-    await expect(page.getByText("Added Netflix to Calendar")).toBeVisible();
+    await expect(
+      page.getByText("Netflix — alerts set for 48h & 12h before")
+    ).toBeVisible();
 
     // Edit recurring event's title & day cleanly
     await page.getByRole("button", { name: "Edit recurring Netflix" }).click();
     await page.getByLabel("Recurring alert title").fill("Netflix Pro");
     await page.getByRole("button", { name: "Save Changes" }).click();
-    await expect(page.getByText("Netflix Pro updated — alerts rescheduled")).toBeVisible();
+    await expect(
+      page.getByText("Netflix Pro updated — alerts set for 48h & 12h before")
+    ).toBeVisible();
 
     // RECUR-03: Recurring event due Today appears in Timeline Today bucket, donut total, BottomNav badge, and Capture KPI
     await page.getByRole("button", { name: "Timeline", exact: true }).click();
+    const scheduleScreen = page.getByTestId("schedule-screen");
     await expect(page.getByTestId("schedule-total-pending")).toHaveText("2");
     await expect(page.getByTestId("schedule-count-today")).toHaveText("1");
-    await expect(page.getByText("Netflix Pro")).toBeVisible();
-    await expect(page.getByText(/Recurring · Trial Exit/)).toBeVisible();
+    await expect(scheduleScreen.getByText("Netflix Pro", { exact: true })).toBeVisible();
+    await expect(scheduleScreen.getByText(/Recurring · Trial Exit/)).toBeVisible();
     await expect(page.getByTestId("nav-badge-today")).toHaveText("1");
 
     // Unsaved Capture composer text was NOT overwritten by + New, and Capture KPI includes Recurring Event

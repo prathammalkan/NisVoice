@@ -480,9 +480,9 @@ export function RecurringCalendarSheet({
               Monthly Alert
             </h2>
             <p className="nv-meta-quiet">
-              {isInspecting
-                ? "Manage recurring monthly reminder"
-                : "Track a recurring monthly cycle"}
+              {recType === "Trial Exit" || recType === "Subscription"
+                ? "Alerts set for 48h & 12h before each cycle"
+                : "Alerts set for 24h & 2h before each cycle"}
             </p>
           </div>
           <button

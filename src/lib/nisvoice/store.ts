@@ -46,6 +46,19 @@ export function snapshotHasDemoData(snapshot: NisVoiceSnapshot): boolean {
   );
 }
 
+export function snapshotHasRealData(snapshot: NisVoiceSnapshot): boolean {
+  const isReal = (item: { id: string; isDemo?: boolean }) => !isDemoRecord(item);
+  return (
+    snapshot.spends.some(isReal) ||
+    snapshot.ious.some(isReal) ||
+    snapshot.reminders.some(isReal) ||
+    snapshot.notes.some(isReal) ||
+    snapshot.drops.some(isReal) ||
+    (snapshot.tripGroups ?? []).some(isReal) ||
+    (snapshot.recurringEvents ?? []).some(isReal)
+  );
+}
+
 function generateLocalId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}_${crypto.randomUUID().slice(0, 12)}`;
@@ -312,6 +325,9 @@ export class NisVoiceStore {
       reminders: [...newReminders, ...this.snapshot.reminders],
       notes: [...newNotes, ...this.snapshot.notes],
       drops: [drop, ...this.snapshot.drops].slice(0, 150),
+      settings: this.snapshot.settings.onboardingSeen
+        ? this.snapshot.settings
+        : { ...this.snapshot.settings, onboardingSeen: true },
     };
 
     await this.emitAndPersist();
@@ -560,6 +576,9 @@ export class NisVoiceStore {
     this.snapshot = {
       ...this.snapshot,
       tripGroups: [group, ...(this.snapshot.tripGroups ?? [])],
+      settings: this.snapshot.settings.onboardingSeen
+        ? this.snapshot.settings
+        : { ...this.snapshot.settings, onboardingSeen: true },
     };
     await this.emitAndPersist();
     return group;
@@ -714,6 +733,9 @@ export class NisVoiceStore {
     this.snapshot = {
       ...this.snapshot,
       recurringEvents: [created, ...(this.snapshot.recurringEvents ?? [])],
+      settings: this.snapshot.settings.onboardingSeen
+        ? this.snapshot.settings
+        : { ...this.snapshot.settings, onboardingSeen: true },
     };
     await this.emitAndPersist();
     return created;
@@ -1163,6 +1185,9 @@ export class NisVoiceStore {
         taggedRecurring
       ),
       deletedItemIds: prunedDeleted,
+      settings: this.snapshot.settings.onboardingSeen
+        ? this.snapshot.settings
+        : { ...this.snapshot.settings, onboardingSeen: true },
     };
 
     await this.emitAndPersist({ prunedTombstoneIds: demoIds });

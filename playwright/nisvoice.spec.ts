@@ -458,7 +458,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await addAiBtn.click();
     const advAiSheet = page.getByTestId("advanced-settings-sheet");
     await expect(advAiSheet).toBeVisible();
-    await expect(advAiSheet.getByLabel("Gemini API key")).toBeFocused();
+    await expect(advAiSheet.getByLabel("Gemini API key", { exact: true })).toBeFocused();
     await advAiSheet.getByRole("button", { name: "Done", exact: true }).click();
     await expect(advAiSheet).toHaveCount(0);
     await expect(page.getByTestId("capture-screen")).toBeVisible();
@@ -576,6 +576,49 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("save-drop-btn").click();
     await expect(page.getByTestId("save-celebration")).toContainText("Capture #3 saved");
     await expect(page.getByRole("button", { name: /^Examples$/i })).toBeVisible();
+  });
+
+  test("Demo Mode disappears after first real capture and can only be re-triggered from Settings -> Advanced (ADV-06)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("button", { name: /Try a Demo Instead/i })
+    ).toBeVisible();
+
+    // Save one real capture -> onboardingSeen becomes true; even after Undo, hero no longer offers Demo Mode
+    const input = page.getByLabel("Capture note or transaction");
+    await input.fill("Paid 95 coffee");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByText("Recent Captures (1)")).toBeVisible();
+    await page.getByTestId("toast-undo-btn").click();
+    await expect(
+      page.getByRole("button", { name: /Tap & Speak Your First Capture/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Try a Demo Instead/i })
+    ).toHaveCount(0);
+
+    // Reload keeps Demo Mode hidden from Capture
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: /Try a Demo Instead/i })
+    ).toHaveCount(0);
+
+    // Trigger Sample Data from Settings -> Advanced -> Sample Data
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByTestId("settings-advanced-row").click();
+    const advSheet = page.getByTestId("advanced-settings-sheet");
+    await expect(advSheet).toBeVisible();
+    await advSheet.getByTestId("advanced-load-sample-data-btn").click();
+
+    await expect(advSheet).toHaveCount(0);
+    await expect(page.getByTestId("demo-mode-banner")).toBeVisible();
+    await page.getByTestId("clear-demo-data-btn").click();
+    await expect(page.getByTestId("demo-mode-banner")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /Try a Demo Instead/i })
+    ).toHaveCount(0);
   });
 
   test("Plain-language terminology, neutral Money icon, and truthful calendar toast work across themes (FINAL-09)", async ({
@@ -722,11 +765,14 @@ test.describe("NisVoice pre-release E2E suite", () => {
     ).toBeVisible();
 
     // Test AI key save & clear
-    await advSheet.getByLabel("Gemini API key").fill("AIzaTestLocalKey123");
+    const keyInput = advSheet.getByLabel("Gemini API key", { exact: true });
+    await keyInput.fill("AIzaTestLocalKey123");
     await advSheet.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(advSheet.getByRole("button", { name: "Clear Gemini API key" })).toBeVisible();
-    await advSheet.getByRole("button", { name: "Clear Gemini API key" }).click();
-    await expect(advSheet.getByLabel("Gemini API key")).toHaveValue("");
+    const clearKeyBtn = advSheet.getByRole("button", { name: "Clear Gemini API key" });
+    await expect(clearKeyBtn).toBeVisible();
+    await clearKeyBtn.click();
+    await expect(clearKeyBtn).toHaveCount(0);
+    await expect(keyInput).toHaveValue("");
 
     // Test Voice Language switch & Haptics toggle
     await advSheet.getByLabel("Voice Recognition Language").selectOption("en-GB");

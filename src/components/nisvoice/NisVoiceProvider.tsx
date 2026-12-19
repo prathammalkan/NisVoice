@@ -607,7 +607,11 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         prev && !prev.undoDropId && !prev.undoAction ? null : prev
       );
       scrollMainToTop();
-      void hapticTap(store.getSnapshot().settings.hapticsEnabled);
+      const curSettings = store.getSnapshot().settings;
+      void hapticTap(curSettings.hapticsEnabled);
+      if (tab !== "capture" && !curSettings.onboardingSeen) {
+        void store.updateSettings({ onboardingSeen: true });
+      }
     },
     [store]
   );

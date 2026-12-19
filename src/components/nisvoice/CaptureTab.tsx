@@ -45,6 +45,7 @@ import {
   type VoiceSessionHandle,
 } from "@/lib/nisvoice/native/speech";
 import { parseDropInput } from "@/lib/nisvoice/parser";
+import { snapshotHasRealData } from "@/lib/nisvoice/store";
 import type { ParsedActionDraft, SupportedCurrency } from "@/lib/nisvoice/types";
 
 interface CaptureTabProps {
@@ -282,6 +283,10 @@ export function CaptureTab({
     snapshot.ious.length > 0 ||
     snapshot.reminders.length > 0 ||
     snapshot.notes.length > 0;
+
+  const hasRealData = useMemo(() => snapshotHasRealData(snapshot), [snapshot]);
+  const showFirstRunDemoOffer =
+    !hasAnyData && !hasRealData && !snapshot.settings.onboardingSeen;
 
   const hasAiKey = Boolean(snapshot.settings.geminiApiKey.trim());
 
@@ -867,13 +872,15 @@ export function CaptureTab({
               <Mic className="h-4 w-4" />
               Tap &amp; Speak Your First Capture
             </button>
-            <button
-              type="button"
-              onClick={() => void loadSampleDay()}
-              className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-accent-ink)]"
-            >
-              Try a Demo Instead
-            </button>
+            {showFirstRunDemoOffer && (
+              <button
+                type="button"
+                onClick={() => void loadSampleDay()}
+                className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-accent-ink)]"
+              >
+                Try a Demo Instead
+              </button>
+            )}
           </div>
         </TonalCard>
       )}

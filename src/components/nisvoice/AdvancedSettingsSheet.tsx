@@ -44,6 +44,8 @@ function AdvancedSettingsSheetInner({
     updateSettings,
     exportBackup,
     importBackup,
+    hasDemoData,
+    loadSampleDay,
   } = useNisVoice();
 
   const dialogRef = useModalA11y<HTMLDivElement>(true, onClose);
@@ -446,6 +448,31 @@ function AdvancedSettingsSheetInner({
                   }
                 />
               }
+            />
+          </section>
+
+          {/* 5. Sample Data */}
+          <section className="space-y-1" aria-label="Sample Data">
+            <p className="nv-label-quiet px-1 pb-1">Sample Data</p>
+            <FlatListRow
+              divider={false}
+              className="px-1 rounded-[16px]"
+              testId="advanced-load-sample-data-btn"
+              title="Load Sample Data (for exploring the app)"
+              subtitle={
+                hasDemoData
+                  ? "Sample demo workspace is currently active"
+                  : "Adds tagged sample entries you can clear anytime"
+              }
+              trailing={
+                <span className="text-[12px] font-semibold text-[var(--nv-accent-ink)]">
+                  {hasDemoData ? "Active" : "Load"}
+                </span>
+              }
+              onClick={async () => {
+                await loadSampleDay();
+                onClose();
+              }}
             />
           </section>
         </div>

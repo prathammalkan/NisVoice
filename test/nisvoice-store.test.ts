@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDropInput } from '../src/lib/nisvoice/parser.ts';
 import { MemoryStorageDriver } from '../src/lib/nisvoice/storage.ts';
-import { NisVoiceStore } from '../src/lib/nisvoice/store.ts';
+import { NisVoiceStore, snapshotHasDemoData, snapshotHasRealData } from '../src/lib/nisvoice/store.ts';
 
 const NOW = new Date('2026-12-16T10:00:00.000Z');
 
@@ -488,4 +488,23 @@ test('NV-S16: FINAL-07 clearDemoData removes only demo records and preserves rea
   assert.equal(after.tripGroups.length, 1);
   assert.equal(after.tripGroups[0].id, realGroup.id);
   assert.equal(after.recurringEvents.length, 0);
+  assert.equal(after.settings.onboardingSeen, true);
+  assert.equal(snapshotHasDemoData(after), false);
+  assert.equal(snapshotHasRealData(after), true);
+});
+
+test('NV-S17: ADV-06 onboardingSeen becomes true on first real capture or demo seed and stays true after undo/clearDemo', async () => {
+  const store = new NisVoiceStore(new MemoryStorageDriver());
+  await store.hydrate();
+  assert.equal(store.getSnapshot().settings.onboardingSeen, false);
+  assert.equal(snapshotHasRealData(store.getSnapshot()), false);
+
+  const d1 = parseDropInput('Paid 90 chai', NOW);
+  const committed = await store.commitDrop('Paid 90 chai', d1.drafts, 'text', NOW);
+  assert.equal(store.getSnapshot().settings.onboardingSeen, true);
+  assert.equal(snapshotHasRealData(store.getSnapshot()), true);
+
+  await store.undoDrop(committed.drop.id);
+  assert.equal(snapshotHasRealData(store.getSnapshot()), false);
+  assert.equal(store.getSnapshot().settings.onboardingSeen, true);
 });

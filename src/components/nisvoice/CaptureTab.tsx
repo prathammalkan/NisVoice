@@ -589,9 +589,9 @@ export function CaptureTab({
           </div>
         )}
 
-        {/* Composer Bottom Row: quiet AI link/button left + circular tonal Mic docked bottom-right */}
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
+        {/* Composer Bottom Row: quiet AI link/button + Quick Amount left + circular tonal Mic right */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0 min-w-0">
             {speechMode === "none" && !isListening && (
               <span
                 data-testid="voice-unavailable-pill"
@@ -627,7 +627,7 @@ export function CaptureTab({
                 type="button"
                 data-testid="open-quick-amount-btn"
                 onClick={onOpenQuickAmount}
-                className="nv-btn-tertiary px-2.5 text-[12px] text-[var(--nv-muted)]"
+                className="nv-btn-tertiary px-2 text-[12px] text-[var(--nv-muted)]"
               >
                 <Hash className="h-3.5 w-3.5" />
                 Quick Amount
@@ -995,44 +995,43 @@ export function CaptureTab({
                   title={
                     <span className="block truncate">{drop.rawText}</span>
                   }
+                  meta={
+                    primarySum > 0 ? (
+                      <AnimatedAmount
+                        value={primarySum}
+                        currency={primaryCur}
+                        className="text-[14px] font-bold text-[var(--nv-ink)]"
+                      />
+                    ) : undefined
+                  }
                   subtitle={
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-[var(--nv-surface-2)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--nv-muted)]">
+                    <span className="flex items-center gap-1.5 min-w-0 truncate whitespace-nowrap">
+                      <span className="shrink-0 rounded-full bg-[var(--nv-surface-2)] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--nv-muted)]">
                         {drop.source}
                       </span>
-                      <span className="font-mono-num">
+                      <span className="font-mono-num shrink-0">
                         {formatShortTimestamp(drop.createdAt)}
                       </span>
                       {tagParts.length > 0 && (
-                        <span>· {tagParts.join(" · ")}</span>
+                        <span className="truncate">· {tagParts.join(" · ")}</span>
                       )}
                     </span>
                   }
                   trailing={
-                    <div className="flex items-center gap-1">
-                      {primarySum > 0 && (
-                        <AnimatedAmount
-                          value={primarySum}
-                          currency={primaryCur}
-                          className="text-[14px] font-bold text-[var(--nv-ink)]"
-                        />
-                      )}
-                      {!drop.undone ? (
-                        <button
-                          type="button"
-                          onClick={() => void undoDrop(drop.id)}
-                          aria-label={`Undo capture ${drop.rawText}`}
-                          className="nv-btn-tertiary px-2.5 text-[11px]"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                          Undo
-                        </button>
-                      ) : (
-                        <span className="px-2 text-[10px] font-semibold uppercase text-[var(--nv-muted)]">
-                          Undone
-                        </span>
-                      )}
-                    </div>
+                    !drop.undone ? (
+                      <button
+                        type="button"
+                        onClick={() => void undoDrop(drop.id)}
+                        aria-label={`Undo capture ${drop.rawText}`}
+                        className="nv-icon-btn"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <span className="px-2 text-[10px] font-semibold uppercase text-[var(--nv-muted)]">
+                        Undone
+                      </span>
+                    )
                   }
                 />
               );

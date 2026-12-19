@@ -227,12 +227,12 @@ export function TodayTab({ onEditReminder, onOpenSettings }: TodayTabProps) {
   return (
     <div className="space-y-5 pb-4" data-testid="schedule-screen">
       {/* Quiet Header */}
-      <header className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div>
+      <header className="flex items-center justify-between gap-2 pt-1">
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--nv-ink)]">
             Schedule
           </h1>
-          <p className="nv-meta-quiet">Trial alerts, bills &amp; reminders</p>
+          <p className="nv-meta-quiet truncate">Bills &amp; trial alerts</p>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -245,7 +245,7 @@ export function TodayTab({ onEditReminder, onOpenSettings }: TodayTabProps) {
                 mode: viewMode === "calendar" ? "recurring" : "alert",
               })
             }
-            className="nv-btn-secondary px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
+            className="nv-btn-secondary px-3 text-[12px] text-[var(--nv-accent-ink)]"
           >
             <Plus className="h-3.5 w-3.5" />
             New
@@ -255,7 +255,7 @@ export function TodayTab({ onEditReminder, onOpenSettings }: TodayTabProps) {
               type="button"
               onClick={lockAppNow}
               aria-label="Lock NisVoice"
-              className="nv-btn-secondary px-3.5 text-[12px]"
+              className="nv-btn-secondary px-3 text-[12px]"
             >
               <Lock className="h-3.5 w-3.5 text-[var(--nv-accent-ink)]" />
               Lock

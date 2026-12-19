@@ -251,13 +251,13 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
   return (
     <div className="space-y-5 pb-4" data-testid="money-screen">
       {/* Quiet Header */}
-      <header className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div>
+      <header className="flex items-center justify-between gap-2 pt-1">
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[var(--nv-ink)]">
             Money
           </h1>
-          <p className="nv-meta-quiet">
-            Monthly outflow, friends &amp; group settlements
+          <p className="nv-meta-quiet truncate">
+            Spends &amp; splits
           </p>
         </div>
 
@@ -266,7 +266,7 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
             type="button"
             data-testid="money-new-btn"
             onClick={openNewSheet}
-            className="nv-btn-secondary px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
+            className="nv-btn-secondary px-3 text-[12px] text-[var(--nv-accent-ink)]"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />
             New
@@ -276,7 +276,7 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings }: MoneyTabPro
               type="button"
               onClick={lockAppNow}
               aria-label="Lock NisVoice"
-              className="nv-btn-secondary px-3.5 text-[12px]"
+              className="nv-btn-secondary px-3 text-[12px]"
             >
               <Lock className="h-3.5 w-3.5 text-[var(--nv-accent-ink)]" />
               Lock

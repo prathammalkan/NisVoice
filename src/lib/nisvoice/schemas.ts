@@ -142,12 +142,16 @@ export const TripGroupSchema = z.object({
 export const RecurringEventSchema = z.object({
   id: z.string().min(1).max(80),
   dayOfMonth: z.number().int().min(1).max(31),
+  cadence: z.enum(['monthly', 'yearly']).optional(),
+  monthOfYear: z.number().int().min(1).max(12).optional(),
   title: z.string().min(1).max(200),
   amount: z.number().finite().positive().max(100_000_000).optional(),
   type: z.enum(['Trial Exit', 'Subscription', 'Warranty', 'EMI / Bill']),
   autopayMode: z.enum(['upi', 'card', 'cash', 'bank', 'other']).optional(),
   createdAt: z.string().min(8).max(64),
   updatedAt: z.string().max(64).optional(),
+  notificationIds: z.array(z.number().int().nonnegative()).max(12).optional(),
+  scheduledForOccurrenceAt: z.string().max(64).optional(),
   isDemo: z.boolean().optional(),
 });
 

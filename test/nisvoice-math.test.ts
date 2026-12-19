@@ -9,9 +9,11 @@ import {
   formatMoney,
   formatIsoDateLocal,
   formatSettleMessage,
+  getNextOccurrence,
   simplifyGroupDebts,
   summarizeSpends,
 } from '../src/lib/nisvoice/ledger-math.ts';
+import { getNextOccurrence as getNextOccurrenceFromStore } from '../src/lib/nisvoice/store.ts';
 import type {
   GroupExpenseEntry,
   IouEntry,
@@ -379,4 +381,80 @@ test('NV-M08: AUD-014 preserves sub-unit (<1) group debt transfers using minor u
   const debt = simplifyGroupDebts(members, expenses);
   assert.equal(debt.transfers.length, 1);
   assert.deepEqual(debt.transfers[0], { from: 'Aman', to: 'You', amount: 0.75 });
+});
+
+test('NV-M09: RECUR-01 getNextOccurrence computes upcoming dates for earlier, later, same-day, month-end, and yearly recurring events', () => {
+  const dec16Morning = new Date(2026, 11, 16, 10, 0, 0, 0);
+
+  // 1. Day earlier in current month (10th when today is Dec 16) -> rolls to Jan 10, 2027
+  const earlier = getNextOccurrence(
+    { dayOfMonth: 10, createdAt: '2026-12-01T00:00:00.000Z' },
+    dec16Morning
+  );
+  assert.equal(earlier.getFullYear(), 2027);
+  assert.equal(earlier.getMonth(), 0);
+  assert.equal(earlier.getDate(), 10);
+
+  // 2. Day later in current month (25th when today is Dec 16) -> stays Dec 25, 2026
+  const later = getNextOccurrenceFromStore(
+    { dayOfMonth: 25, createdAt: '2026-12-01T00:00:00.000Z' },
+    dec16Morning
+  );
+  assert.equal(later.getFullYear(), 2026);
+  assert.equal(later.getMonth(), 11);
+  assert.equal(later.getDate(), 25);
+
+  // 3. Day equal to today (16th): counts as upcoming before 23:30, rolls over after 23:30
+  const todayUpcoming = getNextOccurrence(
+    { dayOfMonth: 16, createdAt: '2026-12-01T00:00:00.000Z' },
+    dec16Morning
+  );
+  assert.equal(todayUpcoming.getFullYear(), 2026);
+  assert.equal(todayUpcoming.getMonth(), 11);
+  assert.equal(todayUpcoming.getDate(), 16);
+  assert.equal(todayUpcoming.getHours(), 23);
+  assert.equal(todayUpcoming.getMinutes(), 30);
+
+  const dec16Late = new Date(2026, 11, 16, 23, 45, 0, 0);
+  const todayPassed = getNextOccurrence(
+    { dayOfMonth: 16, createdAt: '2026-12-01T00:00:00.000Z' },
+    dec16Late
+  );
+  assert.equal(todayPassed.getFullYear(), 2027);
+  assert.equal(todayPassed.getMonth(), 0);
+  assert.equal(todayPassed.getDate(), 16);
+
+  // 4. Month-end clamping (31st in Feb 2026 -> Feb 28; once past Feb 28 -> Mar 31)
+  const febMid = new Date(2026, 1, 10, 12, 0, 0, 0);
+  const febClamped = getNextOccurrence(
+    { dayOfMonth: 31, createdAt: '2026-01-31T00:00:00.000Z' },
+    febMid
+  );
+  assert.equal(febClamped.getMonth(), 1);
+  assert.equal(febClamped.getDate(), 28);
+
+  const febLate = new Date(2026, 1, 28, 23, 45, 0, 0);
+  const marRestored = getNextOccurrence(
+    { dayOfMonth: 31, createdAt: '2026-01-31T00:00:00.000Z' },
+    febLate
+  );
+  assert.equal(marRestored.getMonth(), 2);
+  assert.equal(marRestored.getDate(), 31);
+
+  // 5. Yearly cadence
+  const yearlyLater = getNextOccurrence(
+    { dayOfMonth: 20, cadence: 'yearly', monthOfYear: 12, createdAt: '2025-12-20T00:00:00.000Z' },
+    dec16Morning
+  );
+  assert.equal(yearlyLater.getFullYear(), 2026);
+  assert.equal(yearlyLater.getMonth(), 11);
+  assert.equal(yearlyLater.getDate(), 20);
+
+  const yearlyPassed = getNextOccurrence(
+    { dayOfMonth: 10, cadence: 'yearly', monthOfYear: 12, createdAt: '2025-12-10T00:00:00.000Z' },
+    dec16Morning
+  );
+  assert.equal(yearlyPassed.getFullYear(), 2027);
+  assert.equal(yearlyPassed.getMonth(), 11);
+  assert.equal(yearlyPassed.getDate(), 10);
 });

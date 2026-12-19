@@ -307,7 +307,12 @@ export function cloneSnapshot(snapshot: NisVoiceSnapshot): NisVoiceSnapshot {
         participants: [...ex.participants],
       })),
     })),
-    recurringEvents: (snapshot.recurringEvents ?? []).map((ev) => ({ ...ev })),
+    recurringEvents: (snapshot.recurringEvents ?? []).map((ev) => ({
+      ...ev,
+      ...(Array.isArray(ev.notificationIds)
+        ? { notificationIds: [...ev.notificationIds] }
+        : {}),
+    })),
     deletedItemIds: [...(snapshot.deletedItemIds ?? [])].slice(0, 500),
     settings: { ...snapshot.settings },
   };
@@ -383,7 +388,12 @@ export function validateSnapshotShape(raw: unknown): NisVoiceSnapshot | null {
         }))
       : [],
     recurringEvents: Array.isArray(candidate.recurringEvents)
-      ? candidate.recurringEvents.map((ev) => ({ ...ev }))
+      ? candidate.recurringEvents.map((ev) => ({
+          ...ev,
+          ...(Array.isArray(ev.notificationIds)
+            ? { notificationIds: [...ev.notificationIds] }
+            : {}),
+        }))
       : [],
     deletedItemIds: Array.isArray(candidate.deletedItemIds)
       ? candidate.deletedItemIds

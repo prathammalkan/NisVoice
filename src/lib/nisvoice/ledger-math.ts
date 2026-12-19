@@ -5,6 +5,7 @@ import {
   type GroupExpenseEntry,
   type IouEntry,
   type PersonBalanceSummary,
+  type RecurringEvent,
   type ReminderBuckets,
   type ReminderEntry,
   type ReminderKind,
@@ -363,6 +364,59 @@ export function computeAlertSchedule(
   return Array.from(uniqueMs)
     .sort((a, b) => a - b)
     .map((ms) => new Date(ms));
+}
+
+function buildClampedLocalOccurrenceDate(
+  year: number,
+  monthIndex: number,
+  dayOfMonth: number,
+  hour = 23,
+  minute = 30
+): Date {
+  const safeDay = Number.isFinite(dayOfMonth) ? Math.trunc(dayOfMonth) : 1;
+  const maxDayInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const clampedDay = Math.max(1, Math.min(safeDay, maxDayInMonth));
+  return new Date(year, monthIndex, clampedDay, hour, minute, 0, 0);
+}
+
+/**
+ * Computes the next upcoming local occurrence Date (at 23:30) for a RecurringEvent.
+ * - Monthly (default): uses this month's clamped dayOfMonth if still in the future vs `now`;
+ *   otherwise rolls over to the next month (e.g. day earlier in month, or today after 23:30).
+ * - Yearly: uses `monthOfYear` (1-12, or createdAt's month) if still in the future; else next year.
+ */
+export function getNextOccurrence(
+  event: Pick<RecurringEvent, 'dayOfMonth' | 'cadence' | 'monthOfYear' | 'createdAt'>,
+  now: Date = new Date()
+): Date {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+
+  if (event.cadence === 'yearly') {
+    let targetMonth = month;
+    if (typeof event.monthOfYear === 'number' && Number.isFinite(event.monthOfYear)) {
+      targetMonth = Math.max(0, Math.min(11, Math.trunc(event.monthOfYear) - 1));
+    } else if (event.createdAt) {
+      const created = new Date(event.createdAt);
+      if (!Number.isNaN(created.getTime())) {
+        targetMonth = created.getMonth();
+      }
+    }
+    const thisYear = buildClampedLocalOccurrenceDate(year, targetMonth, event.dayOfMonth);
+    if (thisYear.getTime() > now.getTime()) {
+      return thisYear;
+    }
+    return buildClampedLocalOccurrenceDate(year + 1, targetMonth, event.dayOfMonth);
+  }
+
+  const thisMonth = buildClampedLocalOccurrenceDate(year, month, event.dayOfMonth);
+  if (thisMonth.getTime() > now.getTime()) {
+    return thisMonth;
+  }
+
+  const nextMonth = (month + 1) % 12;
+  const nextYear = month === 11 ? year + 1 : year;
+  return buildClampedLocalOccurrenceDate(nextYear, nextMonth, event.dayOfMonth);
 }
 
 export function formatIsoDateLocal(date: Date = new Date()): string {

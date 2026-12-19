@@ -248,15 +248,21 @@ export type RecurringEventType =
   | 'Warranty'
   | 'EMI / Bill';
 
+export type RecurringCadence = 'monthly' | 'yearly';
+
 export interface RecurringEvent {
   id: string;
   dayOfMonth: number;
+  cadence?: RecurringCadence;
+  monthOfYear?: number; // 1-12 when cadence is yearly
   title: string;
   amount?: number;
   type: RecurringEventType;
   autopayMode?: PaymentMode;
   createdAt: string;
   updatedAt?: string;
+  notificationIds?: number[];
+  scheduledForOccurrenceAt?: string;
   isDemo?: boolean;
 }
 

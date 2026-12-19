@@ -1,4 +1,5 @@
-import { normalizePersonKey, simplifyGroupDebts } from './ledger-math.ts';
+import { getNextOccurrence, normalizePersonKey, simplifyGroupDebts } from './ledger-math.ts';
+export { getNextOccurrence };
 import {
   decryptWithPassphrase,
   encryptWithPassphrase,

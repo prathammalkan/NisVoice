@@ -628,7 +628,7 @@ export function VaultTab({
                               setShowDisablePinBox(false);
                             }
                           }}
-                          className="nv-btn-secondary bg-[var(--nv-danger)] px-3.5 text-[12px] text-white"
+                          className="nv-btn-secondary bg-[#B91C1C] px-3.5 text-[12px] text-white"
                         >
                           Confirm Disable
                         </button>
@@ -805,7 +805,7 @@ export function VaultTab({
                         await eraseAllData();
                         resetSecretDrafts();
                       }}
-                      className="nv-btn-secondary flex-1 bg-[var(--nv-danger)] text-[12px] text-white"
+                      className="nv-btn-secondary flex-1 bg-[#B91C1C] text-[12px] text-white"
                     >
                       Confirm Reset &amp; Erase
                     </button>
@@ -1078,7 +1078,7 @@ export function VaultTab({
                         setShowPlainExportWarnBox(false);
                         await exportBackup();
                       }}
-                      className="nv-btn-secondary flex-1 bg-[var(--nv-warning)] text-[12px] text-white"
+                      className="nv-btn-secondary flex-1 bg-[#8F5200] text-[12px] text-white"
                     >
                       Export Unencrypted JSON Anyway
                     </button>
@@ -1221,7 +1221,7 @@ export function VaultTab({
                         await eraseAllData();
                         resetSecretDrafts();
                       }}
-                      className="nv-btn-secondary flex-1 bg-[var(--nv-danger)] text-[12px] text-white"
+                      className="nv-btn-secondary flex-1 bg-[#B91C1C] text-[12px] text-white"
                     >
                       Confirm Wipe
                     </button>

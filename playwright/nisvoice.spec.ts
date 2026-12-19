@@ -555,6 +555,19 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByText("Private & Offline First")).toBeVisible();
     await expect(page.getByText(/Zero-Server/i)).toHaveCount(0);
 
+    // BottomNav shows final 4 tab labels (no Radar) and spring tonal active pill
+    const nav = page.getByRole("navigation", { name: "Primary navigation" });
+    await expect(nav.getByText("Capture", { exact: true })).toBeVisible();
+    await expect(nav.getByText("Schedule", { exact: true })).toBeVisible();
+    await expect(nav.getByText("Money", { exact: true })).toBeVisible();
+    await expect(nav.getByText("Vault", { exact: true })).toBeVisible();
+    await expect(nav.getByText(/Radar/i)).toHaveCount(0);
+    await expect(nav.getByTestId("bottom-nav-active-pill")).toBeVisible();
+    await expect(nav.getByTestId("nav-tab-capture")).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+
     // Calendar recurring toast states Added to Calendar via unified creation sheet without clobbering Capture composer
     await page.getByLabel("Capture note or transaction").fill("Draft stays intact");
     await page.getByTestId("nav-tab-today").click();

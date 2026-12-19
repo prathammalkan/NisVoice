@@ -543,13 +543,25 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByText("Private & Offline First")).toBeVisible();
     await expect(page.getByText(/Zero-Server/i)).toHaveCount(0);
 
-    // Calendar recurring toast states Added to Calendar without overclaiming OS notification
+    // Calendar recurring toast states Added to Calendar via unified creation sheet without clobbering Capture composer
+    await page.getByLabel("Capture note or transaction").fill("Draft stays intact");
     await page.getByTestId("nav-tab-today").click();
+    await expect(page.getByTestId("schedule-screen")).toBeVisible();
+    await page.getByTestId("schedule-new-btn").click();
+    await expect(page.getByTestId("schedule-create-sheet")).toBeVisible();
+    await page.getByLabel("Alert Title").fill("Cancel Prime Trial");
+    await page.getByRole("button", { name: /^Save Alert$/i }).click();
+    await expect(page.getByTestId("schedule-total-pending")).toHaveText("1");
+
     await page.getByRole("button", { name: "Calendar", exact: true }).click();
     await page.getByRole("button", { name: /Add Recurring/i }).click();
     await page.getByLabel("Recurring alert title").fill("Netflix");
     await page.getByRole("button", { name: "Save Monthly Alert" }).click();
     await expect(page.getByText("Added Netflix to Calendar")).toBeVisible();
+
+    // Unsaved Capture composer text was NOT overwritten by + New
+    await page.getByTestId("nav-tab-capture").click();
+    await expect(page.getByLabel("Capture note or transaction")).toHaveValue("Draft stays intact");
 
     // Vault copy updates in light and dark themes
     await page.getByTestId("nav-tab-vault").click();

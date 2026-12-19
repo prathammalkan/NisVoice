@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource/bricolage-grotesque/latin-600.css";
 import "@fontsource/bricolage-grotesque/latin-700.css";
 import "@fontsource/dm-sans/latin-400.css";
+import "@fontsource/dm-sans/latin-500.css";
 import "@fontsource/dm-sans/latin-600.css";
 import "@fontsource/dm-sans/latin-700.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
@@ -16,14 +18,14 @@ export const metadata: Metadata = {
   applicationName: "NisVoice",
   title: "NisVoice — Say It Once. Stay Organized.",
   description:
-    "100% offline-first voice and 1-line daily capture for money, split IOUs, free-trial alerts, and private vault notes.",
+    "100% offline-first voice and 1-line daily capture for money, split IOUs, free-trial alerts, and private notes.",
   manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     siteName: "NisVoice",
     title: "NisVoice — Say It Once. Stay Organized.",
     description:
-      "100% offline-first voice and 1-line daily capture for money, split IOUs, free-trial alerts, and private vault notes.",
+      "100% offline-first voice and 1-line daily capture for money, split IOUs, free-trial alerts, and private notes.",
     url: "/",
     images: [
       {
@@ -38,7 +40,7 @@ export const metadata: Metadata = {
     card: "summary",
     title: "NisVoice — Say It Once. Stay Organized.",
     description:
-      "100% offline-first voice and 1-line daily capture for money, split IOUs, free-trial alerts, and private vault notes.",
+      "100% offline-first voice and 1-line daily capture for money, split IOUs, free-trial alerts, and private notes.",
     images: ["/icon-512.png"],
   },
   icons: {
@@ -60,8 +62,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F4F5F6" },
-    { media: "(prefers-color-scheme: dark)", color: "#0D0E11" },
+    { media: "(prefers-color-scheme: light)", color: "#F2F4F8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0D11" },
   ],
 };
 

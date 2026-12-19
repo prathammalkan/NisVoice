@@ -267,3 +267,56 @@ test('SHARED-05: SegmentedControl, FlatListRow, UndoToast, and TonalCard render 
     assert.match(indexSrc, new RegExp(name));
   }
 });
+
+test('TOKENS-01: Part 4 design tokens satisfy WCAG 2.2 AA contrast (>=4.5:1), reduced motion, and forced colors', () => {
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const luminance = (hex: string) => {
+    const clean = hex.replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  };
+  const contrastRatio = (a: string, b: string) => {
+    const la = luminance(a);
+    const lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+
+  // Light surface contrast pairs
+  assert.ok(contrastRatio('#111318', '#F2F4F8') >= 4.5);
+  assert.ok(contrastRatio('#111318', '#FFFFFF') >= 4.5);
+  assert.ok(contrastRatio('#111318', '#E8ECF3') >= 4.5);
+  assert.ok(contrastRatio('#525A66', '#E8ECF3') >= 4.5);
+  assert.ok(contrastRatio('#FFFFFF', '#1648F5') >= 4.5);
+  assert.ok(contrastRatio('#123CD4', '#E7EDFE') >= 4.5);
+  assert.ok(contrastRatio('#116932', '#E8ECF3') >= 4.5);
+  assert.ok(contrastRatio('#8F5200', '#E8ECF3') >= 4.5);
+  assert.ok(contrastRatio('#C81E1E', '#E8ECF3') >= 4.5);
+
+  // Dark surface contrast pairs
+  assert.ok(contrastRatio('#F4F6FA', '#0B0D11') >= 4.5);
+  assert.ok(contrastRatio('#F4F6FA', '#14171E') >= 4.5);
+  assert.ok(contrastRatio('#F4F6FA', '#1D212B') >= 4.5);
+  assert.ok(contrastRatio('#9BA3B2', '#1D212B') >= 4.5);
+  assert.ok(contrastRatio('#9BA3B2', '#252A36') >= 4.5);
+  assert.ok(contrastRatio('#FFFFFF', '#2554EB') >= 4.5);
+  assert.ok(contrastRatio('#89AAFF', '#1D212B') >= 4.5);
+  assert.ok(contrastRatio('#4ADE80', '#14171E') >= 4.5);
+  assert.ok(contrastRatio('#FBBF24', '#14171E') >= 4.5);
+  assert.ok(contrastRatio('#F87171', '#14171E') >= 4.5);
+
+  const css = fs.readFileSync(path.join(rootDir, 'src', 'app', 'globals.css'), 'utf8');
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)/);
+  assert.match(css, /--nv-radius-sm:\s*14px/);
+  assert.match(css, /--nv-radius-md:\s*22px/);
+  assert.match(css, /--nv-radius-lg:\s*28px/);
+  assert.match(css, /\.nv-btn-primary/);
+  assert.match(css, /\.nv-btn-secondary/);
+  assert.match(css, /\.nv-btn-tertiary/);
+  assert.match(css, /\.nv-icon-btn/);
+});

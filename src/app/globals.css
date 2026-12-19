@@ -2,23 +2,76 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --nv-canvas: #F4F5F6;
-  --nv-surface: #FFFFFF;
-  --nv-ink: #111315;
-  --nv-muted: #575F6B;
-  --nv-rule: #E4E6EB;
+  /* Tonal surface scale: Canvas -> Surface+1 -> Surface+2 -> Surface+3 */
+  --nv-canvas: #F2F4F8;
+  --nv-surface-1: #FFFFFF;
+  --nv-surface-2: #E8ECF3;
+  --nv-surface-3: #DCE2ED;
+  --nv-sheet-bg: #FFFFFF;
+  --nv-surface: var(--nv-surface-1);
+
+  /* Ink & hairline divider */
+  --nv-ink: #111318;
+  --nv-muted: #525A66;
+  --nv-divider: rgba(17, 19, 24, 0.06);
+  --nv-rule: var(--nv-divider);
+
+  /* Cobalt accent tonal family */
   --nv-cobalt: #1648F5;
+  --nv-accent: #1648F5;
+  --nv-accent-strong: #1139CC;
+  --nv-accent-ink: #123CD4;
+  --nv-accent-soft: #E7EDFE;
+  --nv-accent-soft-2: #D8E2FD;
+
+  /* Semantic status palette (WCAG 2.2 AA verified >=4.5:1) */
+  --nv-success: #116932;
+  --nv-success-soft: rgba(21, 128, 61, 0.11);
+  --nv-warning: #8F5200;
+  --nv-warning-soft: rgba(217, 119, 6, 0.12);
+  --nv-danger: #C81E1E;
+  --nv-danger-soft: rgba(200, 30, 30, 0.10);
+
+  /* 3-tier corner radius scale */
+  --nv-radius-sm: 14px;
+  --nv-radius-md: 22px;
+  --nv-radius-lg: 28px;
+
+  /* Motion springs */
+  --nv-spring-press: cubic-bezier(0.22, 1, 0.36, 1);
+  --nv-spring-sheet: cubic-bezier(0.22, 1.18, 0.36, 1);
+
   --nv-bg: var(--nv-canvas);
   --nv-text: var(--nv-ink);
 }
 
 html.dark {
-  --nv-canvas: #0D0E11;
-  --nv-surface: #16181D;
-  --nv-ink: #F3F4F6;
-  --nv-muted: #9CA3AF;
-  --nv-rule: rgba(255, 255, 255, 0.09);
+  --nv-canvas: #0B0D11;
+  --nv-surface-1: #14171E;
+  --nv-surface-2: #1D212B;
+  --nv-surface-3: #252A36;
+  --nv-sheet-bg: #1A1E27;
+  --nv-surface: var(--nv-surface-1);
+
+  --nv-ink: #F4F6FA;
+  --nv-muted: #9BA3B2;
+  --nv-divider: rgba(255, 255, 255, 0.07);
+  --nv-rule: var(--nv-divider);
+
   --nv-cobalt: #4D78FF;
+  --nv-accent: #2554EB;
+  --nv-accent-strong: #3764F6;
+  --nv-accent-ink: #89AAFF;
+  --nv-accent-soft: rgba(77, 120, 255, 0.16);
+  --nv-accent-soft-2: rgba(77, 120, 255, 0.25);
+
+  --nv-success: #4ADE80;
+  --nv-success-soft: rgba(74, 222, 128, 0.15);
+  --nv-warning: #FBBF24;
+  --nv-warning-soft: rgba(251, 191, 36, 0.16);
+  --nv-danger: #F87171;
+  --nv-danger-soft: rgba(248, 113, 113, 0.15);
+
   --nv-bg: var(--nv-canvas);
   --nv-text: var(--nv-ink);
 }
@@ -50,7 +103,7 @@ html.dark {
   [role="button"]:focus-visible,
   [role="switch"]:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid var(--nv-cobalt);
+    outline: 2px solid var(--nv-accent);
     outline-offset: 2px;
   }
 
@@ -62,10 +115,11 @@ html.dark {
   html.dark [role="button"]:focus-visible,
   html.dark [role="switch"]:focus-visible,
   html.dark [tabindex]:focus-visible {
-    outline-color: #7FA2FF;
+    outline-color: #89AAFF;
   }
 }
 
+/* Typography system */
 .font-display {
   font-family: "Bricolage Grotesque", "DM Sans", -apple-system, sans-serif;
 }
@@ -75,21 +129,223 @@ html.dark {
   font-variant-numeric: tabular-nums;
 }
 
-.chassis-shadow {
-  box-shadow:
-    0 1px 2px rgba(17, 19, 21, 0.04),
-    0 8px 24px -12px rgba(17, 19, 21, 0.08);
+.nv-num-hero {
+  font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
 }
 
-html.dark .chassis-shadow {
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.25),
-    0 12px 28px -12px rgba(0, 0, 0, 0.55);
+.nv-label-quiet {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--nv-muted);
+}
+
+.nv-meta-quiet {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--nv-muted);
+}
+
+/* Tonal elevation & surfaces (borderless, minimal/zero shadow) */
+.chassis-shadow {
+  box-shadow: none;
 }
 
 .surface-elevated {
-  background-color: var(--nv-surface);
-  border: 1px solid var(--nv-rule);
+  background-color: var(--nv-surface-1);
+}
+
+.nv-input {
+  min-height: 46px;
+  border: 0;
+  border-radius: var(--nv-radius-sm);
+  background-color: var(--nv-surface-2);
+  color: var(--nv-ink);
+  transition: background-color 180ms ease;
+}
+
+.nv-input::placeholder {
+  color: var(--nv-muted);
+}
+
+/* Spring press physics (transform & opacity only) */
+.nv-press {
+  transition:
+    transform 260ms var(--nv-spring-press),
+    opacity 180ms ease,
+    background-color 180ms ease;
+}
+
+.nv-press:active:not(:disabled) {
+  transform: scale(0.97);
+  opacity: 0.85;
+}
+
+/* 3-Tier Pill Button System + Borderless Tonal Icon Buttons */
+.nv-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  border: 0;
+  border-radius: 9999px;
+  background-color: var(--nv-accent);
+  color: #FFFFFF;
+  font-weight: 600;
+  transition:
+    transform 260ms var(--nv-spring-press),
+    opacity 180ms ease,
+    background-color 180ms ease;
+}
+
+.nv-btn-primary:hover:not(:disabled) {
+  background-color: var(--nv-accent-strong);
+}
+
+.nv-btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
+  opacity: 0.9;
+}
+
+.nv-btn-primary:disabled {
+  background-color: var(--nv-surface-2);
+  color: var(--nv-muted);
+  cursor: not-allowed;
+}
+
+.nv-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  border: 0;
+  border-radius: 9999px;
+  background-color: var(--nv-surface-2);
+  color: var(--nv-ink);
+  font-weight: 600;
+  transition:
+    transform 260ms var(--nv-spring-press),
+    opacity 180ms ease,
+    background-color 180ms ease;
+}
+
+.nv-btn-secondary:hover:not(:disabled) {
+  background-color: var(--nv-surface-3);
+}
+
+.nv-btn-secondary:active:not(:disabled) {
+  transform: scale(0.97);
+  opacity: 0.86;
+}
+
+.nv-btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.nv-btn-tertiary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  border: 0;
+  border-radius: 9999px;
+  background-color: transparent;
+  color: var(--nv-muted);
+  font-weight: 500;
+  transition:
+    transform 260ms var(--nv-spring-press),
+    opacity 180ms ease,
+    color 180ms ease,
+    background-color 180ms ease;
+}
+
+.nv-btn-tertiary:hover:not(:disabled) {
+  color: var(--nv-ink);
+  background-color: var(--nv-surface-2);
+}
+
+.nv-btn-tertiary:active:not(:disabled) {
+  transform: scale(0.97);
+  opacity: 0.82;
+}
+
+.nv-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  border-radius: 9999px;
+  background-color: var(--nv-surface-2);
+  color: var(--nv-ink);
+  transition:
+    transform 260ms var(--nv-spring-press),
+    opacity 180ms ease,
+    background-color 180ms ease;
+}
+
+.nv-icon-btn:hover:not(:disabled) {
+  background-color: var(--nv-surface-3);
+}
+
+.nv-icon-btn:active:not(:disabled) {
+  transform: scale(0.96);
+  opacity: 0.84;
+}
+
+/* Sheet, Toast & Content Spring Motion (transform + opacity only) */
+@keyframes nv-sheet-in {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.nv-sheet-enter {
+  animation: nv-sheet-in 320ms var(--nv-spring-sheet) both;
+}
+
+@keyframes nv-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.nv-toast-enter {
+  animation: nv-toast-in 280ms var(--nv-spring-sheet) both;
+}
+
+@keyframes nv-fade-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.nv-fade-enter {
+  animation: nv-fade-in 240ms var(--nv-spring-press) both;
 }
 
 .safe-top {
@@ -145,6 +401,15 @@ html.dark .chassis-shadow {
     scroll-behavior: auto !important;
   }
 
+  .nv-press:active:not(:disabled),
+  .nv-btn-primary:active:not(:disabled),
+  .nv-btn-secondary:active:not(:disabled),
+  .nv-btn-tertiary:active:not(:disabled),
+  .nv-icon-btn:active:not(:disabled) {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
   .animate-voice-bar {
     animation: none !important;
     transform: scaleY(0.75);
@@ -156,6 +421,10 @@ html.dark .chassis-shadow {
   button,
   [role="button"],
   [role="switch"],
+  [role="dialog"] > div,
+  input,
+  select,
+  textarea,
   a[class*="rounded-"] {
     border: 1px solid ButtonText;
   }

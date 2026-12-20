@@ -23,12 +23,14 @@ import { formatMoney } from "@/lib/nisvoice/ledger-math";
 import {
   CURRENCY_META,
   type PaymentMode,
+  type RecurringCadence,
   type RecurringEvent,
   type RecurringEventType,
   type ReminderEntry,
 } from "@/lib/nisvoice/types";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 import { hideMobileKeyboard } from "@/lib/nisvoice/use-mobile-keyboard";
+import { SegmentedControl } from "@/components/nisvoice/shared";
 
 interface RadarCalendarViewProps {
   reminders: ReminderEntry[];
@@ -44,6 +46,34 @@ const RECURRING_TYPES: RecurringEventType[] = [
   "Warranty",
   "EMI / Bill",
 ];
+
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function recurringMatchesCalendarMonth(ev: RecurringEvent, viewMonthIndex: number): boolean {
+  if (ev.cadence !== "yearly") return true;
+  if (typeof ev.monthOfYear === "number" && Number.isFinite(ev.monthOfYear)) {
+    const clamped = Math.max(1, Math.min(12, Math.trunc(ev.monthOfYear)));
+    return clamped - 1 === viewMonthIndex;
+  }
+  const created = ev.createdAt ? new Date(ev.createdAt) : null;
+  if (created && !Number.isNaN(created.getTime())) {
+    return created.getMonth() === viewMonthIndex;
+  }
+  return viewMonthIndex === 0;
+}
 
 export function RadarCalendarView({
   reminders,
@@ -98,24 +128,29 @@ export function RadarCalendarView({
   const recurringByDay = useMemo(() => {
     const map = new Map<number, RecurringEvent[]>();
     for (const ev of recurringEvents) {
+      if (!recurringMatchesCalendarMonth(ev, viewMonth)) continue;
       const clampedDay = Math.min(ev.dayOfMonth, daysInMonth);
       const existing = map.get(clampedDay) ?? [];
       existing.push(ev);
       map.set(clampedDay, existing);
     }
     return map;
-  }, [recurringEvents, daysInMonth]);
+  }, [recurringEvents, daysInMonth, viewMonth]);
 
   const monthSummary = useMemo(() => {
-    let scheduledCount = recurringEvents.length;
-    let trialsCount = recurringEvents.filter((r) => r.type === "Trial Exit").length;
+    let scheduledCount = 0;
+    let trialsCount = 0;
+    recurringByDay.forEach((list) => {
+      scheduledCount += list.length;
+      trialsCount += list.filter((r) => r.type === "Trial Exit").length;
+    });
     remindersByDay.forEach((list) => {
       const pending = list.filter((r) => !r.completed);
       scheduledCount += pending.length;
       trialsCount += pending.filter((r) => r.kind === "trial_exit").length;
     });
     return { scheduledCount, trialsCount };
-  }, [recurringEvents, remindersByDay]);
+  }, [recurringByDay, remindersByDay]);
 
   const shiftMonth = (delta: number) => {
     const nextDate = new Date(viewYear, viewMonth + delta, 1);
@@ -333,7 +368,7 @@ export function RadarCalendarView({
                 title={ev.title}
                 subtitle={
                   <span>
-                    Monthly · {ev.type}
+                    {ev.cadence === "yearly" ? "Yearly" : "Monthly"} · {ev.type}
                     {ev.autopayMode ? ` · ${ev.autopayMode.toUpperCase()}` : ""}
                   </span>
                 }
@@ -370,9 +405,10 @@ export function RadarCalendarView({
           key={
             recurringModal.editingRecurring
               ? `rec-${recurringModal.editingRecurring.id}`
-              : `new-${recurringModal.dayOfMonth ?? selectedDay}`
+              : `new-${viewMonth + 1}-${recurringModal.dayOfMonth ?? selectedDay}`
           }
           initialDayOfMonth={recurringModal.dayOfMonth}
+          initialMonthOfYear={viewMonth + 1}
           editingRecurring={recurringModal.editingRecurring ?? null}
           activeCurrency={activeCurrency}
           onClose={() => setRecurringModal({ open: false })}
@@ -387,6 +423,7 @@ export function RadarCalendarView({
 
 export function RecurringCalendarSheet({
   initialDayOfMonth,
+  initialMonthOfYear,
   editingRecurring,
   activeCurrency,
   onClose,
@@ -395,6 +432,7 @@ export function RecurringCalendarSheet({
   onDelete,
 }: {
   initialDayOfMonth?: number;
+  initialMonthOfYear?: number;
   editingRecurring: RecurringEvent | null;
   activeCurrency: keyof typeof CURRENCY_META;
   onClose: () => void;
@@ -410,6 +448,12 @@ export function RecurringCalendarSheet({
   const [recType, setRecType] = useState<RecurringEventType>(
     editingRecurring?.type ?? "Trial Exit"
   );
+  const [recCadence, setRecCadence] = useState<RecurringCadence>(
+    editingRecurring?.cadence ?? "monthly"
+  );
+  const [recMonth, setRecMonth] = useState<number>(
+    editingRecurring?.monthOfYear ?? initialMonthOfYear ?? new Date().getMonth() + 1
+  );
   const [recDay, setRecDay] = useState(
     String(
       editingRecurring?.dayOfMonth ?? initialDayOfMonth ?? new Date().getDate()
@@ -424,6 +468,8 @@ export function RecurringCalendarSheet({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const cadenceLabel = recCadence === "yearly" ? "Yearly Alert" : "Monthly Alert";
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -435,6 +481,7 @@ export function RecurringCalendarSheet({
     }
     const parsedDay = Math.min(31, Math.max(1, Number(recDay) || 1));
     const parsedAmt = Number(recAmount);
+    const monthOfYearPayload = recCadence === "yearly" ? recMonth : undefined;
     setSaving(true);
     try {
       if (isInspecting && editingRecurring) {
@@ -442,6 +489,8 @@ export function RecurringCalendarSheet({
           ...editingRecurring,
           title: cleanRecTitle,
           type: recType,
+          cadence: recCadence,
+          monthOfYear: monthOfYearPayload,
           dayOfMonth: parsedDay,
           amount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : undefined,
           autopayMode: recAutopay,
@@ -450,6 +499,8 @@ export function RecurringCalendarSheet({
         await onCreate({
           title: cleanRecTitle,
           type: recType,
+          cadence: recCadence,
+          monthOfYear: monthOfYearPayload,
           dayOfMonth: parsedDay,
           amount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : undefined,
           autopayMode: recAutopay,
@@ -479,7 +530,7 @@ export function RecurringCalendarSheet({
         <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-2">
           <div>
             <h2 className="font-display text-[18px] font-bold tracking-[-0.02em]">
-              Monthly Alert
+              {cadenceLabel}
             </h2>
             <p className="nv-meta-quiet">
               {recType === "Trial Exit" || recType === "Subscription"
@@ -499,6 +550,42 @@ export function RecurringCalendarSheet({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3 space-y-3.5">
+            <div>
+              <p className="nv-label-quiet block mb-1.5">Repeat Cadence</p>
+              <SegmentedControl
+                ariaLabel="Repeat cadence"
+                surface="sheet"
+                size="sm"
+                value={recCadence}
+                onChange={setRecCadence}
+                options={[
+                  { id: "monthly", label: "Monthly" },
+                  { id: "yearly", label: "Yearly" },
+                ]}
+              />
+            </div>
+
+            {recCadence === "yearly" && (
+              <div>
+                <label htmlFor="nv-rec-month" className="nv-label-quiet block mb-1.5">
+                  Month
+                </label>
+                <select
+                  id="nv-rec-month"
+                  aria-label="Month of year"
+                  value={recMonth}
+                  onChange={(e) => setRecMonth(Number(e.target.value))}
+                  className="nv-input w-full px-3 py-2.5 text-[13px]"
+                >
+                  {MONTH_NAMES.map((name, idx) => (
+                    <option key={name} value={idx + 1}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label htmlFor="nv-rec-title" className="nv-label-quiet block mb-1.5">
                 Recurring Alert Title
@@ -617,7 +704,7 @@ export function RecurringCalendarSheet({
                   }}
                   className="nv-btn-tertiary px-3.5 text-[13px] text-[var(--nv-danger)]"
                 >
-                  Delete Monthly Alert
+                  Delete {cadenceLabel}
                 </button>
                 <button
                   type="submit"
@@ -635,7 +722,7 @@ export function RecurringCalendarSheet({
                 className="nv-btn-primary w-full px-5 text-[14px]"
               >
                 <Check className="h-4 w-4" />
-                {saving ? "Saving..." : "Save Monthly Alert"}
+                {saving ? "Saving..." : `Save ${cadenceLabel}`}
               </button>
             )}
           </div>

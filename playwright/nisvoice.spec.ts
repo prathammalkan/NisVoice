@@ -1212,4 +1212,52 @@ test.describe("NisVoice pre-release E2E suite", () => {
       "true"
     );
   });
+
+  test("Yearly recurring events appear only in their target month with Yearly labeling while Monthly appears in every month (CLOSE-04)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByTestId("nav-tab-today").click();
+    await page.getByRole("button", { name: /^Calendar$/i }).click();
+
+    // Move to next month so target month differs from current month
+    await page.getByRole("button", { name: "Next month" }).click();
+    await page.getByRole("button", { name: /Add Recurring/i }).click();
+
+    const sheet = page.getByTestId("calendar-recurring-sheet");
+    await sheet.getByRole("button", { name: "Yearly", exact: true }).click();
+    await expect(sheet.getByRole("heading", { name: "Yearly Alert" })).toBeVisible();
+    await sheet.getByLabel("Recurring alert title").fill("Domain Renewal");
+    await sheet.getByLabel("Alert type").selectOption("Subscription");
+    await sheet.getByLabel("Day of month").fill("14");
+    await sheet.getByRole("button", { name: "Save Yearly Alert" }).click();
+    await expect(sheet).toHaveCount(0);
+
+    // Next month shows Domain Renewal with "Yearly" label on day 14
+    const calView = page.getByTestId("schedule-calendar-view");
+    await expect(calView).toContainText("1 scheduled");
+    await calView.getByRole("button", { name: "14", exact: true }).click();
+    await expect(calView.getByText("Domain Renewal")).toBeVisible();
+    await expect(calView.getByText(/Yearly · Subscription/)).toBeVisible();
+
+    // Switching back to current month hides the yearly event cleanly (0 scheduled)
+    await calView.getByRole("button", { name: "Previous month" }).click();
+    await expect(calView).toContainText("0 scheduled");
+    await calView.getByRole("button", { name: "14", exact: true }).click();
+    await expect(calView.getByText("Domain Renewal")).toHaveCount(0);
+
+    // Add a Monthly event and verify it displays in every month with "Monthly" labeling
+    await calView.getByRole("button", { name: /Add Recurring/i }).click();
+    await expect(sheet.getByRole("heading", { name: "Monthly Alert" })).toBeVisible();
+    await sheet.getByLabel("Recurring alert title").fill("Home Rent");
+    await sheet.getByLabel("Alert type").selectOption("EMI / Bill");
+    await sheet.getByRole("button", { name: "Save Monthly Alert" }).click();
+    await expect(calView.getByText(/Monthly · EMI \/ Bill/)).toBeVisible();
+
+    await calView.getByRole("button", { name: "Next month" }).click();
+    await expect(calView).toContainText("2 scheduled");
+    await calView.getByRole("button", { name: "14", exact: true }).click();
+    await expect(calView.getByText(/Monthly · EMI \/ Bill/)).toBeVisible();
+    await expect(calView.getByText(/Yearly · Subscription/)).toBeVisible();
+  });
 });

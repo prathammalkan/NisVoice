@@ -764,3 +764,78 @@ test('NV-S20: CLOSE-02 strips notificationIds on export/sync and reschedules bot
   assert.ok(scheduledOnC.includes(localRem.id));
   assert.ok(scheduledOnC.includes(evA.id));
 });
+
+test('NV-S21: CLOSE-03 disabling Pre-Alarms clears & cancels all reminder and recurring alarms and re-enabling reschedules them', async () => {
+  const store = new NisVoiceStore(new MemoryStorageDriver());
+  await store.hydrate();
+
+  const remDue = new Date('2026-12-21T18:00:00.000Z').toISOString();
+  const committed = await store.commitDrop(
+    'Pay power bill Dec 21',
+    [
+      {
+        kind: 'reminder',
+        title: 'Pay power bill',
+        reminderKind: 'bill_due',
+        dueAt: remDue,
+        duePrecision: 'exact_time',
+        alertOffsetsHours: [24, 2, 0],
+        confidence: 1,
+        rawClause: 'Pay power bill Dec 21',
+      },
+    ],
+    'text',
+    NOW
+  );
+  const rec = await store.addRecurringEvent(
+    { title: 'iCloud+', type: 'Subscription', dayOfMonth: 25, autopayMode: 'card' },
+    NOW
+  );
+
+  const cancelledBatches: number[][] = [];
+  const scheduledBatches: Array<{ reminderId: string; id: number }> = [];
+  const mockDriver: NotificationDriver = {
+    ensureChannelAndPermission: async () => true,
+    schedule: async (items) => {
+      scheduledBatches.push(...items.map((i) => ({ reminderId: i.reminderId, id: i.id })));
+    },
+    cancel: async (ids) => {
+      cancelledBatches.push(ids);
+    },
+  };
+
+  // Initial scheduling for both items
+  await store.reconcilePendingNotifications(NOW, {
+    cancelAlarms: (ids) => mockDriver.cancel(ids),
+    scheduleReminderAlarms: (r, curNow) => scheduleReminderAlarms(r, true, curNow, mockDriver),
+    scheduleRecurringAlarms: (ev, curNow) => scheduleRecurringAlarms(ev, true, curNow, mockDriver),
+    includeUnscheduled: true,
+  });
+  const initialRemIds = [...store.getSnapshot().reminders[0].notificationIds];
+  const initialRecIds = [...(store.getSnapshot().recurringEvents[0].notificationIds ?? [])];
+  assert.ok(initialRemIds.length >= 2);
+  assert.ok(initialRecIds.length >= 2);
+
+  // Simulate toggling Pre-Alarms OFF: clear & cancel all scheduled OS alarms
+  await store.updateSettings({ notificationsEnabled: false });
+  const clearedIds = await store.clearAllScheduledNotificationIds();
+  await mockDriver.cancel(clearedIds);
+  assert.deepEqual(clearedIds, [...initialRemIds, ...initialRecIds]);
+  assert.deepEqual(cancelledBatches[0], [...initialRemIds, ...initialRecIds]);
+  assert.deepEqual(store.getSnapshot().reminders[0].notificationIds, []);
+  assert.deepEqual(store.getSnapshot().recurringEvents[0].notificationIds, []);
+
+  // Simulate toggling Pre-Alarms back ON: freshly reschedules both active items
+  scheduledBatches.length = 0;
+  await store.updateSettings({ notificationsEnabled: true });
+  await store.reconcilePendingNotifications(NOW, {
+    cancelAlarms: (ids) => mockDriver.cancel(ids),
+    scheduleReminderAlarms: (r, curNow) => scheduleReminderAlarms(r, true, curNow, mockDriver),
+    scheduleRecurringAlarms: (ev, curNow) => scheduleRecurringAlarms(ev, true, curNow, mockDriver),
+    includeUnscheduled: true,
+  });
+  assert.ok(store.getSnapshot().reminders[0].notificationIds.length >= 2);
+  assert.ok((store.getSnapshot().recurringEvents[0].notificationIds?.length ?? 0) >= 2);
+  assert.ok(scheduledBatches.some((s) => s.reminderId === committed.reminders[0].id));
+  assert.ok(scheduledBatches.some((s) => s.reminderId === rec.id));
+});

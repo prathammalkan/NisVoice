@@ -1625,6 +1625,29 @@ export class NisVoiceStore {
     await this.emitAndPersist();
   }
 
+  async clearAllScheduledNotificationIds(): Promise<number[]> {
+    const cancelledIds = [
+      ...this.snapshot.reminders.flatMap((r) => r.notificationIds),
+      ...(this.snapshot.recurringEvents ?? []).flatMap(
+        (ev) => ev.notificationIds ?? []
+      ),
+    ];
+    if (cancelledIds.length === 0) return [];
+    this.snapshot = {
+      ...this.snapshot,
+      reminders: this.snapshot.reminders.map((r) =>
+        r.notificationIds.length > 0 ? { ...r, notificationIds: [] } : r
+      ),
+      recurringEvents: (this.snapshot.recurringEvents ?? []).map((ev) =>
+        (ev.notificationIds?.length ?? 0) > 0
+          ? { ...ev, notificationIds: [] }
+          : ev
+      ),
+    };
+    await this.emitAndPersist();
+    return cancelledIds;
+  }
+
   searchVault(query: string): SearchHits {
     return searchSnapshotVault(this.snapshot, query);
   }

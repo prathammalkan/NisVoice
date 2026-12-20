@@ -1122,12 +1122,29 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
 
   const updateSettings = useCallback(
     async (patch: Partial<NisVoiceSettings>, toastMessage?: string) => {
+      const prevEnabled = store.getSnapshot().settings.notificationsEnabled;
       await store.updateSettings(patch);
+      if (
+        typeof patch.notificationsEnabled === "boolean" &&
+        patch.notificationsEnabled !== prevEnabled
+      ) {
+        if (!patch.notificationsEnabled) {
+          const cancelledIds = await store.clearAllScheduledNotificationIds();
+          if (cancelledIds.length > 0) {
+            await cancelReminderAlarms(cancelledIds);
+          }
+        } else {
+          await reconcileRecurringAlarms(new Date(), {
+            includeUnscheduled: true,
+            schedulePendingReminders: true,
+          });
+        }
+      }
       if (toastMessage) {
         showToast(toastMessage);
       }
     },
-    [showToast, store]
+    [reconcileRecurringAlarms, showToast, store]
   );
 
   const setupPinLock = useCallback(

@@ -1118,4 +1118,98 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("confirm-notif-rationale-btn").click();
     await expect(page.getByText("Alert reminders enabled")).toBeVisible();
   });
+
+  test("Settings Pre-Alarms copy reflects 48h/12h and 24h/2h offsets and turning it off clears scheduled IDs (CLOSE-03)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // Create reminder and recurring event
+    await page.getByLabel("Capture note or transaction").fill("Cancel Spotify 5 day trial ends Friday");
+    await page.getByTestId("save-drop-btn").click();
+    await page.getByTestId("confirm-notif-rationale-btn").click();
+
+    await page.getByTestId("nav-tab-today").click();
+    await page.getByRole("button", { name: /^Calendar$/i }).click();
+    await page.getByRole("button", { name: /Add Recurring/i }).click();
+    await page.getByLabel("Recurring alert title").fill("Home Wi-Fi");
+    await page.getByRole("button", { name: "Save Monthly Alert" }).click();
+
+    // Seed synthetic native notification IDs into IndexedDB so we can prove toggle-off clears them
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("nisvoice-local-db", 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const snap = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const tx = db.transaction("workspace", "readonly");
+        const req = tx.objectStore("workspace").get("primary");
+        req.onsuccess = () => resolve(req.result as Record<string, unknown>);
+        req.onerror = () => reject(req.error);
+      });
+      const rems = (snap.reminders as Array<{ notificationIds: number[] }>).map((r) => ({
+        ...r,
+        notificationIds: [1101, 1102],
+      }));
+      const recs = (snap.recurringEvents as Array<{ notificationIds?: number[] }>).map((ev) => ({
+        ...ev,
+        notificationIds: [2201, 2202],
+      }));
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("workspace", "readwrite");
+        tx.objectStore("workspace").put({ ...snap, reminders: rems, recurringEvents: recs }, "primary");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    });
+    await page.reload();
+
+    await page.getByTestId("open-settings-btn").click();
+    const sheet = page.getByTestId("settings-sheet");
+    await expect(
+      sheet.getByText("48h/12h before trials & subscriptions, 24h/2h before bills & warranties")
+    ).toBeVisible();
+
+    await sheet.getByRole("switch", { name: "Toggle Pre-Alarms" }).click();
+    await expect(sheet.getByRole("switch", { name: "Toggle Pre-Alarms" })).toHaveAttribute(
+      "aria-checked",
+      "false"
+    );
+
+    // Wait briefly for IDB queue flush & assert all stored notificationIds were cleared
+    await expect
+      .poll(async () =>
+        page.evaluate(async () => {
+          const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            const req = indexedDB.open("nisvoice-local-db", 1);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          const snap = await new Promise<Record<string, unknown>>((resolve, reject) => {
+            const tx = db.transaction("workspace", "readonly");
+            const req = tx.objectStore("workspace").get("primary");
+            req.onsuccess = () => resolve(req.result as Record<string, unknown>);
+            req.onerror = () => reject(req.error);
+          });
+          db.close();
+          const remIds = (snap.reminders as Array<{ notificationIds: number[] }>).flatMap(
+            (r) => r.notificationIds
+          );
+          const recIds = (
+            snap.recurringEvents as Array<{ notificationIds?: number[] }>
+          ).flatMap((ev) => ev.notificationIds ?? []);
+          return remIds.length + recIds.length;
+        })
+      )
+      .toBe(0);
+
+    // Toggle back on cleanly
+    await sheet.getByRole("switch", { name: "Toggle Pre-Alarms" }).click();
+    await expect(sheet.getByRole("switch", { name: "Toggle Pre-Alarms" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+  });
 });

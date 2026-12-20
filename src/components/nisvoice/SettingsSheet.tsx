@@ -186,7 +186,7 @@ function SettingsMainDialog({
               divider={false}
               className="px-1"
               title="Pre-Alarms"
-              subtitle="48h & 12h early warnings before due dates"
+              subtitle="48h/12h before trials & subscriptions, 24h/2h before bills & warranties"
               trailing={
                 <ToggleSwitch
                   checked={snapshot.settings.notificationsEnabled}

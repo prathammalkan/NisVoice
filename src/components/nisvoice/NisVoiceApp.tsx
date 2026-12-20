@@ -291,7 +291,7 @@ function NisVoiceShell() {
         <BottomNav
           activeTab={activeTab}
           onSelectTab={setActiveTab}
-          radarBadge={scheduleBadge}
+          scheduleBadge={scheduleBadge}
           splitsBadge={splitsBadge}
         />
       )}

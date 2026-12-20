@@ -20,9 +20,9 @@ import {
 import { SettingsTriggerButton } from "@/components/nisvoice/SettingsControls";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import {
-  RadarCalendarView,
+  ScheduleCalendarView,
   RecurringCalendarSheet,
-} from "@/components/nisvoice/RadarCalendarView";
+} from "@/components/nisvoice/ScheduleCalendarView";
 import {
   AnimatedAmount,
   FlatListGroup,
@@ -33,6 +33,7 @@ import { prefersReducedMotion } from "@/components/nisvoice/shared/motion-utils"
 import { formatDueLabel } from "@/lib/nisvoice/format";
 import {
   bucketScheduleItems,
+  formatRecurringTypeLabel,
   type ScheduleTimelineItem,
 } from "@/lib/nisvoice/ledger-math";
 import type { RecurringEvent, ReminderEntry } from "@/lib/nisvoice/types";
@@ -254,7 +255,7 @@ export function TodayTab({ onEditReminder, onOpenSettings, onOpenNew }: TodayTab
           <span className="inline-flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[var(--nv-warning-soft)] text-[var(--nv-warning)]">
               <ShieldAlert className="h-3 w-3" />
-              Recurring · {ev.type}
+              Recurring · {formatRecurringTypeLabel(ev.type)}
             </span>
             <span className="font-mono-num">{due.label}</span>
           </span>
@@ -327,7 +328,7 @@ export function TodayTab({ onEditReminder, onOpenSettings, onOpenNew }: TodayTab
       />
 
       {viewMode === "calendar" ? (
-        <RadarCalendarView
+        <ScheduleCalendarView
           reminders={snapshot.reminders}
           recurringEvents={snapshot.recurringEvents ?? []}
           onToggleReminder={toggleReminder}

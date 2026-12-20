@@ -885,7 +885,7 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
     return drafts;
   }
 
-  // 3. Reminder / Trial Exit / Bill Due / Task Radar
+  // 3. Reminder / Trial Alert / Bill Due / Schedule
   const reminderKind = detectReminderKind(trimmed);
   if (reminderKind) {
     const dateInfo = resolveDateTime(trimmed, now);

@@ -549,6 +549,10 @@ export function getRecurringAlertSpec(type: RecurringEventType): {
   return { kind: 'bill_due', offsets: [24, 2, 0] };
 }
 
+export function formatRecurringTypeLabel(type: RecurringEventType): string {
+  return type === 'Trial Exit' ? 'Trial Alert' : type;
+}
+
 /**
  * Adapts a RecurringEvent's next upcoming occurrence into a transient ReminderEntry
  * so the existing native notification bridge schedules and formats alarms identically.

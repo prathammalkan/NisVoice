@@ -1339,7 +1339,7 @@ export class NisVoiceStore {
       {
         id: 'rec-demo-2',
         dayOfMonth: wrapDom(todayDom + 3),
-        title: 'Netflix 7d Trial Exit',
+        title: 'Netflix 7d Trial Alert',
         amount: 649,
         type: 'Trial Exit',
         autopayMode: 'card',
@@ -1348,7 +1348,7 @@ export class NisVoiceStore {
       {
         id: 'rec-demo-3',
         dayOfMonth: wrapDom(todayDom + 6),
-        title: 'Canva Pro Trial Exit',
+        title: 'Canva Pro Trial Alert',
         amount: 499,
         type: 'Trial Exit',
         autopayMode: 'card',

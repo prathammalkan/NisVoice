@@ -677,7 +677,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByTestId("schedule-total-pending")).toHaveText("2");
     await expect(page.getByTestId("schedule-count-today")).toHaveText("1");
     await expect(scheduleScreen.getByText("Netflix Pro", { exact: true })).toBeVisible();
-    await expect(scheduleScreen.getByText(/Recurring · Trial Exit/)).toBeVisible();
+    await expect(scheduleScreen.getByText(/Recurring · Trial Alert/)).toBeVisible();
     await expect(page.getByTestId("nav-badge-today")).toHaveText("1");
 
     // Unsaved Capture composer text was NOT overwritten by + New, and Capture KPI includes Recurring Event

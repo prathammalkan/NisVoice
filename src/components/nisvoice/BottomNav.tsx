@@ -8,14 +8,14 @@ import { getSegmentedIndicatorStyle } from "@/components/nisvoice/shared";
 interface BottomNavProps {
   activeTab: NisVoiceTab;
   onSelectTab: (tab: NisVoiceTab) => void;
-  radarBadge?: number;
+  scheduleBadge?: number;
   splitsBadge?: number;
 }
 
 export function BottomNav({
   activeTab,
   onSelectTab,
-  radarBadge = 0,
+  scheduleBadge = 0,
   splitsBadge = 0,
 }: BottomNavProps) {
   const tabs: Array<{
@@ -30,7 +30,7 @@ export function BottomNav({
       id: "today",
       label: "Schedule",
       icon: CalendarClock,
-      badge: radarBadge > 0 ? radarBadge : undefined,
+      badge: scheduleBadge > 0 ? scheduleBadge : undefined,
       badgeTone: "warning",
     },
     {

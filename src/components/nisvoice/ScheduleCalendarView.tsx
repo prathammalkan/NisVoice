@@ -19,7 +19,7 @@ import {
   FlatListRow,
   TonalCard,
 } from "@/components/nisvoice/shared";
-import { formatMoney } from "@/lib/nisvoice/ledger-math";
+import { formatMoney, formatRecurringTypeLabel } from "@/lib/nisvoice/ledger-math";
 import {
   CURRENCY_META,
   type PaymentMode,
@@ -32,7 +32,7 @@ import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
 import { hideMobileKeyboard } from "@/lib/nisvoice/use-mobile-keyboard";
 import { SegmentedControl } from "@/components/nisvoice/shared";
 
-interface RadarCalendarViewProps {
+interface ScheduleCalendarViewProps {
   reminders: ReminderEntry[];
   recurringEvents: RecurringEvent[];
   onToggleReminder: (id: string) => Promise<void>;
@@ -75,12 +75,12 @@ function recurringMatchesCalendarMonth(ev: RecurringEvent, viewMonthIndex: numbe
   return viewMonthIndex === 0;
 }
 
-export function RadarCalendarView({
+export function ScheduleCalendarView({
   reminders,
   recurringEvents,
   onToggleReminder,
   onEditReminder,
-}: RadarCalendarViewProps) {
+}: ScheduleCalendarViewProps) {
   const { snapshot, addRecurringEvent, updateRecurringEvent, deleteRecurringEvent } = useNisVoice();
   const activeCurrency = snapshot.settings.currency ?? "INR";
   const now = useMemo(() => new Date(), []);
@@ -368,7 +368,8 @@ export function RadarCalendarView({
                 title={ev.title}
                 subtitle={
                   <span>
-                    {ev.cadence === "yearly" ? "Yearly" : "Monthly"} · {ev.type}
+                    {ev.cadence === "yearly" ? "Yearly" : "Monthly"} ·{" "}
+                    {formatRecurringTypeLabel(ev.type)}
                     {ev.autopayMode ? ` · ${ev.autopayMode.toUpperCase()}` : ""}
                   </span>
                 }
@@ -616,7 +617,7 @@ export function RecurringCalendarSheet({
                 >
                   {RECURRING_TYPES.map((t) => (
                     <option key={t} value={t}>
-                      {t}
+                      {formatRecurringTypeLabel(t)}
                     </option>
                   ))}
                 </select>

@@ -1400,4 +1400,21 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("toast-undo-btn").click();
     await expect(page.getByText("Wifi pin 9021 #home")).toBeVisible();
   });
+
+  test("sitemap.xml derives dynamic build-time lastmod rather than hardcoded 2026-12-18 (LIVE-04)", async ({
+    page,
+  }) => {
+    const res = await page.request.get("/sitemap.xml");
+    expect(res.status()).toBe(200);
+    const xml = await res.text();
+    expect(xml).toContain("/privacy/</loc>");
+    expect(xml).toContain("/terms/</loc>");
+    expect(xml).toContain("/delete-account/</loc>");
+    expect(xml).not.toContain("2026-12-18T00:00:00.000Z");
+    const lastmods = Array.from(xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)).map((m) => m[1]);
+    expect(lastmods.length).toBe(4);
+    for (const stamp of lastmods) {
+      expect(Date.parse(stamp)).toBeGreaterThan(Date.parse("2026-12-19T00:00:00.000Z"));
+    }
+  });
 });

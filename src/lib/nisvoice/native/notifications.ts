@@ -63,7 +63,7 @@ const capacitorNotificationDriver: NotificationDriver = {
       await LocalNotifications.createChannel({
         id: NISVOICE_CHANNEL_ID,
         name: 'NisVoice Reminders & Trial Alerts',
-        description: 'On-device alerts for tasks, free-trial exits, bills, and warranties',
+        description: 'On-device alerts for tasks, free-trial alerts, bills, and warranties',
         importance: 4,
         visibility: 0,
         vibration: true,

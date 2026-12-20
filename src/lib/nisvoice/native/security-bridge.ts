@@ -176,7 +176,7 @@ export async function checkBiometricAvailable(
 }
 
 export async function verifyBiometricIdentity(
-  reason = 'Unlock NisVoice Vault & Financial Drops',
+  reason = 'Unlock NisVoice Vault & Private Captures',
   driver: BiometricStorageDriver = getDefaultBiometricDriver()
 ): Promise<boolean> {
   if (!driver.isNative) return false;

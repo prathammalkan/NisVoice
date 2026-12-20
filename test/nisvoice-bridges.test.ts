@@ -17,6 +17,7 @@ import {
   resolveBiometryCapability,
   storeBiometricVaultKey,
   unlockBiometricVaultKey,
+  verifyBiometricIdentity,
   type BiometricStorageDriver,
 } from '../src/lib/nisvoice/native/security-bridge.ts';
 import { AccessControl, BiometryType } from '@capgo/capacitor-native-biometric';
@@ -288,4 +289,28 @@ test('NV-B07: RECUR-02 scheduleRecurringAlarms schedules 48h/12h/0h for Subscrip
   // Disabled notifications returns [] without scheduling
   const disabledIds = await scheduleRecurringAlarms(subEvent, false, NOW, mockDriver);
   assert.deepEqual(disabledIds, []);
+});
+
+test('NV-B08: LIVE-02 verifyBiometricIdentity uses Capture terminology instead of Drops', async () => {
+  let capturedReason = '';
+  const bioDriver: BiometricStorageDriver = {
+    isNative: true,
+    platform: 'android',
+    isAvailable: async () => ({
+      isAvailable: true,
+      biometryType: BiometryType.FINGERPRINT,
+      strongBiometryIsAvailable: true,
+    }),
+    verifyIdentity: async (opts) => {
+      capturedReason = opts.reason ?? '';
+    },
+    getData: async () => null,
+    setData: async () => {},
+    deleteData: async () => {},
+  };
+
+  const ok = await verifyBiometricIdentity(undefined, bioDriver);
+  assert.equal(ok, true);
+  assert.match(capturedReason, /Private Captures/i);
+  assert.doesNotMatch(capturedReason, /\bdrops?\b/i);
 });

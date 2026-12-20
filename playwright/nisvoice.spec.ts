@@ -1316,4 +1316,35 @@ test.describe("NisVoice pre-release E2E suite", () => {
       advSheet.getByText(/To create an encrypted \.nisvault backup, go to Vault → Lock & Backups\./)
     ).toBeVisible();
   });
+
+  test("Advanced Sample Data row clears active demo data instead of reloading it while preserving real entries (CLOSE-09)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // Add one real capture first
+    await page.getByLabel("Capture note or transaction").fill("Paid 75 tea");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByText("Recent Captures (1)")).toBeVisible();
+
+    // Load demo data from Settings -> Advanced
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByTestId("settings-advanced-row").click();
+    const advSheet = page.getByTestId("advanced-settings-sheet");
+    const sampleRow = advSheet.getByTestId("advanced-load-sample-data-btn");
+    await expect(sampleRow).toContainText("Load Sample Data");
+    await sampleRow.click();
+    await expect(page.getByTestId("demo-mode-banner")).toBeVisible();
+
+    // Re-open Settings -> Advanced: row now clears demo data when tapped
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByTestId("settings-advanced-row").click();
+    await expect(sampleRow).toContainText("Clear Demo Data");
+    await sampleRow.click();
+    await expect(advSheet).toHaveCount(0);
+
+    await expect(page.getByTestId("demo-mode-banner")).toHaveCount(0);
+    await expect(page.getByText("Recent Captures (1)")).toBeVisible();
+    await expect(page.getByText("Paid 75 tea")).toBeVisible();
+  });
 });

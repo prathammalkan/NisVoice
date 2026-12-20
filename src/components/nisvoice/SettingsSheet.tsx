@@ -213,7 +213,7 @@ function SettingsMainDialog({
           </section>
 
           <p className="px-1 text-[12px] text-[var(--nv-muted)]">
-            App Lock, biometrics, Cloud Sync, and encrypted backups live under Vault → Lock &amp; Backups.
+            App Lock, biometrics, Cloud Sync, and encrypted .nisvault exports live under Vault → Lock &amp; Backups.
           </p>
         </div>
 

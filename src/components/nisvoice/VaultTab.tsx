@@ -992,6 +992,10 @@ export function VaultTab({
                 </p>
               )}
             </FlatListGroup>
+
+            <p className="nv-meta-quiet px-1 leading-relaxed">
+              Need to restore a backup or export unencrypted JSON? Find those in Settings → Advanced → Backups.
+            </p>
           </section>
 
           {/* Legal / Utility Footer */}

@@ -450,6 +450,10 @@ function AdvancedSettingsSheetInner({
                 </div>
               )}
             </div>
+
+            <p className="nv-meta-quiet px-1 leading-relaxed">
+              To create an encrypted .nisvault backup, go to Vault → Lock &amp; Backups.
+            </p>
           </section>
 
           {/* 4. Haptics */}

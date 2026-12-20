@@ -1297,4 +1297,23 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await qaSheet.getByTestId("quick-amount-save-btn").click();
     await expect(page.getByTestId("schedule-screen").getByText("Annual Domain Renewal")).toBeVisible();
   });
+
+  test("Vault Lock & Backups and Settings Advanced Backups cross-reference each other clearly (CLOSE-08)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
+    await expect(
+      page.getByText(/Need to restore a backup or export unencrypted JSON\? Find those in Settings → Advanced → Backups\./)
+    ).toBeVisible();
+
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByTestId("settings-advanced-row").click();
+    const advSheet = page.getByTestId("advanced-settings-sheet");
+    await expect(
+      advSheet.getByText(/To create an encrypted \.nisvault backup, go to Vault → Lock & Backups\./)
+    ).toBeVisible();
+  });
 });

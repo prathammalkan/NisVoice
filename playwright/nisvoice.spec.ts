@@ -1347,4 +1347,39 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByText("Recent Captures (1)")).toBeVisible();
     await expect(page.getByText("Paid 75 tea")).toBeVisible();
   });
+
+  test("Vault Note detail sheet puts primary Edit Note before subordinate Delete Note with 5s Undo (CLOSE-10)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    await page.getByLabel("Capture note or transaction").fill("Wifi pin 9021 #home");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("save-celebration")).toBeVisible();
+
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: /Open note: Wifi pin 9021 #home/i }).click();
+
+    const noteSheet = page.getByTestId("vault-note-sheet");
+    await expect(noteSheet).toBeVisible();
+
+    const actionButtons = noteSheet.getByTestId("note-sheet-actions").locator("button");
+    await expect(actionButtons).toHaveCount(2);
+    await expect(actionButtons.nth(0)).toHaveText(/Edit Note/);
+    await expect(actionButtons.nth(0)).toHaveClass(/nv-btn-primary/);
+    await expect(actionButtons.nth(1)).toHaveText(/Delete Note/);
+    await expect(actionButtons.nth(1)).toHaveClass(/nv-btn-tertiary/);
+
+    const editBox = await actionButtons.nth(0).boundingBox();
+    const deleteBox = await actionButtons.nth(1).boundingBox();
+    expect(editBox && deleteBox && editBox.y < deleteBox.y).toBe(true);
+
+    await noteSheet.getByTestId("note-sheet-delete-btn").click();
+    await expect(noteSheet).toHaveCount(0);
+    await expect(page.getByText("Wifi pin 9021 #home")).toHaveCount(0);
+
+    await expect(page.getByTestId("toast-undo-btn")).toBeVisible();
+    await page.getByTestId("toast-undo-btn").click();
+    await expect(page.getByText("Wifi pin 9021 #home")).toBeVisible();
+  });
 });

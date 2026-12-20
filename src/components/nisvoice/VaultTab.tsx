@@ -16,7 +16,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Trash2,
   X,
 } from "lucide-react";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
@@ -1156,24 +1155,14 @@ export function VaultTab({
               </div>
             </div>
 
-            <div className="shrink-0 bg-[var(--nv-sheet-bg)] px-5 py-3 space-y-1.5">
-              <button
-                type="button"
-                data-testid="note-sheet-delete-btn"
-                onClick={() => {
-                  const id = selectedNote.id;
-                  setSelectedNoteId(null);
-                  void deleteEntry("note", id);
-                }}
-                className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-danger)]"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete Note
-              </button>
-
+            <div
+              data-testid="note-sheet-actions"
+              className="shrink-0 bg-[var(--nv-sheet-bg)] px-5 py-3 space-y-1.5"
+            >
               {onEditNote && (
                 <button
                   type="button"
+                  data-testid="note-sheet-edit-btn"
                   onClick={() => {
                     const note = selectedNote;
                     setSelectedNoteId(null);
@@ -1185,6 +1174,19 @@ export function VaultTab({
                   Edit Note
                 </button>
               )}
+
+              <button
+                type="button"
+                data-testid="note-sheet-delete-btn"
+                onClick={() => {
+                  const id = selectedNote.id;
+                  setSelectedNoteId(null);
+                  void deleteEntry("note", id);
+                }}
+                className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-danger)]"
+              >
+                Delete Note
+              </button>
             </div>
           </div>
         </div>

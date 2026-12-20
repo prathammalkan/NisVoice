@@ -549,6 +549,35 @@ export function getRecurringAlertSpec(type: RecurringEventType): {
   return { kind: 'bill_due', offsets: [24, 2, 0] };
 }
 
+export const RECURRING_EVENT_TYPES: readonly RecurringEventType[] = [
+  'Trial Exit',
+  'Subscription',
+  'Warranty',
+  'EMI / Bill',
+];
+
+export const CALENDAR_MONTH_NAMES: readonly string[] = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+export function reminderKindToRecurringType(kind: ReminderKind): RecurringEventType {
+  if (kind === 'trial_exit') return 'Trial Exit';
+  if (kind === 'warranty_expiry') return 'Warranty';
+  if (kind === 'bill_due') return 'EMI / Bill';
+  return 'Subscription';
+}
+
 export function formatRecurringTypeLabel(type: RecurringEventType): string {
   return type === 'Trial Exit' ? 'Trial Alert' : type;
 }

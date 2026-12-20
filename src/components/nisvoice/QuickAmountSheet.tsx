@@ -9,10 +9,18 @@ import {
   SegmentedControl,
 } from "@/components/nisvoice/shared";
 import { computeAmountDisplayFontClass } from "@/components/nisvoice/shared/motion-utils";
+import {
+  CALENDAR_MONTH_NAMES,
+  formatRecurringTypeLabel,
+  RECURRING_EVENT_TYPES,
+  reminderKindToRecurringType,
+} from "@/lib/nisvoice/ledger-math";
 import { computeAlertOffsets } from "@/lib/nisvoice/parser";
 import {
   CURRENCY_META,
   type IouDirection,
+  type PaymentMode,
+  type RecurringEventType,
   type ReminderKind,
   type SpendCategory,
 } from "@/lib/nisvoice/types";
@@ -117,7 +125,7 @@ function QuickAmountSheetInner({
   initialKind: QuickEntryKind;
   onClose: () => void;
 }) {
-  const { snapshot, saveDrop } = useNisVoice();
+  const { snapshot, saveDrop, addRecurringEvent } = useNisVoice();
   const activeCurrency = snapshot.settings.currency ?? "INR";
   const curSymbol = CURRENCY_META[activeCurrency]?.symbol.trim() ?? "₹";
 
@@ -137,10 +145,20 @@ function QuickAmountSheetInner({
   const [iouDirection, setIouDirection] = useState<IouDirection>("owed_to_me");
   const [splitNote, setSplitNote] = useState("");
 
-  // Alert fields
+  // Alert fields (supports both one-time ReminderEntry and recurring Monthly/Yearly RecurringEvent)
   const [alertTitle, setAlertTitle] = useState("");
   const [alertKind, setAlertKind] = useState<ReminderKind>("trial_exit");
   const [alertDueAt, setAlertDueAt] = useState(defaultDueInputValue);
+  const [alertRepeat, setAlertRepeat] = useState<"once" | "monthly" | "yearly">("once");
+  const [alertRecurringType, setAlertRecurringType] = useState<RecurringEventType>("Trial Exit");
+  const [alertDayOfMonth, setAlertDayOfMonth] = useState(() =>
+    String(new Date().getDate())
+  );
+  const [alertMonthOfYear, setAlertMonthOfYear] = useState(
+    () => new Date().getMonth() + 1
+  );
+  const [alertRecurringAmount, setAlertRecurringAmount] = useState("");
+  const [alertAutopayMode, setAlertAutopayMode] = useState<PaymentMode>("upi");
 
   // Note fields
   const [noteContent, setNoteContent] = useState("");
@@ -261,6 +279,26 @@ function QuickAmountSheetInner({
         setError("Alert title cannot be empty.");
         return;
       }
+      if (alertRepeat !== "once") {
+        const parsedDay = Math.min(31, Math.max(1, Number(alertDayOfMonth) || 1));
+        const parsedAmt = Number(alertRecurringAmount);
+        setSaving(true);
+        try {
+          await addRecurringEvent({
+            title: cleanTitle,
+            type: alertRecurringType,
+            cadence: alertRepeat,
+            monthOfYear: alertRepeat === "yearly" ? alertMonthOfYear : undefined,
+            dayOfMonth: parsedDay,
+            amount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : undefined,
+            autopayMode: alertAutopayMode,
+          });
+          onClose();
+        } finally {
+          setSaving(false);
+        }
+        return;
+      }
       const parsedDue = new Date(alertDueAt);
       if (Number.isNaN(parsedDue.getTime())) {
         setError("Choose a valid due date and time.");
@@ -318,8 +356,15 @@ function QuickAmountSheetInner({
     }
   }, [
     activeCurrency,
+    addRecurringEvent,
+    alertAutopayMode,
+    alertDayOfMonth,
     alertDueAt,
     alertKind,
+    alertMonthOfYear,
+    alertRecurringAmount,
+    alertRecurringType,
+    alertRepeat,
     alertTitle,
     curSymbol,
     effectiveCategory,
@@ -570,46 +615,185 @@ function QuickAmountSheetInner({
                 />
               </div>
 
-              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="nv-quick-alert-kind"
-                    className="nv-label-quiet block mb-1.5"
-                  >
-                    Kind
-                  </label>
-                  <select
-                    id="nv-quick-alert-kind"
-                    aria-label="Alert Kind"
-                    value={alertKind}
-                    onChange={(e) =>
-                      setAlertKind(e.target.value as ReminderKind)
+              <div>
+                <p className="nv-label-quiet block mb-1.5">Repeat</p>
+                <SegmentedControl
+                  ariaLabel="Alert repeat cadence"
+                  surface="sheet"
+                  size="sm"
+                  value={alertRepeat}
+                  onChange={(next) => {
+                    if (alertRepeat === "once" && next !== "once") {
+                      setAlertRecurringType(reminderKindToRecurringType(alertKind));
                     }
-                    className="nv-input w-full px-3 py-2.5 text-[13px]"
-                  >
-                    <option value="trial_exit">Trial Alert</option>
-                    <option value="bill_due">Bill / EMI Due</option>
-                    <option value="warranty_expiry">Warranty</option>
-                    <option value="task">Task Reminder</option>
-                  </select>
-                </div>
-                <div>
-                  <label
-                    htmlFor="nv-quick-alert-due"
-                    className="nv-label-quiet block mb-1.5"
-                  >
-                    Due Date &amp; Time
-                  </label>
-                  <input
-                    id="nv-quick-alert-due"
-                    type="datetime-local"
-                    aria-label="Due Date & Time"
-                    value={alertDueAt}
-                    onChange={(e) => setAlertDueAt(e.target.value)}
-                    className="nv-input font-mono-num w-full px-2.5 py-2.5 text-[12px]"
-                  />
-                </div>
+                    setAlertRepeat(next);
+                  }}
+                  options={[
+                    { id: "once", label: "One-time" },
+                    { id: "monthly", label: "Monthly" },
+                    { id: "yearly", label: "Yearly" },
+                  ]}
+                />
               </div>
+
+              {alertRepeat === "once" ? (
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="nv-quick-alert-kind"
+                      className="nv-label-quiet block mb-1.5"
+                    >
+                      Kind
+                    </label>
+                    <select
+                      id="nv-quick-alert-kind"
+                      aria-label="Alert Kind"
+                      value={alertKind}
+                      onChange={(e) =>
+                        setAlertKind(e.target.value as ReminderKind)
+                      }
+                      className="nv-input w-full px-3 py-2.5 text-[13px]"
+                    >
+                      <option value="trial_exit">Trial Alert</option>
+                      <option value="bill_due">Bill / EMI Due</option>
+                      <option value="warranty_expiry">Warranty</option>
+                      <option value="task">Task Reminder</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="nv-quick-alert-due"
+                      className="nv-label-quiet block mb-1.5"
+                    >
+                      Due Date &amp; Time
+                    </label>
+                    <input
+                      id="nv-quick-alert-due"
+                      type="datetime-local"
+                      aria-label="Due Date & Time"
+                      value={alertDueAt}
+                      onChange={(e) => setAlertDueAt(e.target.value)}
+                      className="nv-input font-mono-num w-full px-2.5 py-2.5 text-[12px]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="nv-quick-rec-type"
+                        className="nv-label-quiet block mb-1.5"
+                      >
+                        Kind
+                      </label>
+                      <select
+                        id="nv-quick-rec-type"
+                        aria-label="Recurring alert kind"
+                        value={alertRecurringType}
+                        onChange={(e) =>
+                          setAlertRecurringType(e.target.value as RecurringEventType)
+                        }
+                        className="nv-input w-full px-3 py-2.5 text-[13px]"
+                      >
+                        {RECURRING_EVENT_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {formatRecurringTypeLabel(t)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="nv-quick-rec-day"
+                        className="nv-label-quiet block mb-1.5"
+                      >
+                        Day of Month
+                      </label>
+                      <input
+                        id="nv-quick-rec-day"
+                        type="number"
+                        enterKeyHint="done"
+                        aria-label="Repeat day of month"
+                        min={1}
+                        max={31}
+                        value={alertDayOfMonth}
+                        onChange={(e) => setAlertDayOfMonth(e.target.value)}
+                        className="nv-input font-mono-num w-full px-3 py-2.5 text-[13px]"
+                      />
+                    </div>
+                  </div>
+
+                  {alertRepeat === "yearly" && (
+                    <div>
+                      <label
+                        htmlFor="nv-quick-rec-month"
+                        className="nv-label-quiet block mb-1.5"
+                      >
+                        Month
+                      </label>
+                      <select
+                        id="nv-quick-rec-month"
+                        aria-label="Repeat month of year"
+                        value={alertMonthOfYear}
+                        onChange={(e) => setAlertMonthOfYear(Number(e.target.value))}
+                        className="nv-input w-full px-3 py-2.5 text-[13px]"
+                      >
+                        {CALENDAR_MONTH_NAMES.map((name, idx) => (
+                          <option key={name} value={idx + 1}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="nv-quick-rec-amt"
+                        className="nv-label-quiet block mb-1.5"
+                      >
+                        Amount ({curSymbol})
+                      </label>
+                      <input
+                        id="nv-quick-rec-amt"
+                        type="number"
+                        enterKeyHint="done"
+                        aria-label="Recurring amount"
+                        min={0}
+                        step="any"
+                        value={alertRecurringAmount}
+                        onChange={(e) => setAlertRecurringAmount(e.target.value)}
+                        placeholder="Optional"
+                        className="nv-input font-mono-num w-full px-3 py-2.5 text-[13px]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="nv-quick-rec-mode"
+                        className="nv-label-quiet block mb-1.5"
+                      >
+                        Payment Method
+                      </label>
+                      <select
+                        id="nv-quick-rec-mode"
+                        aria-label="Recurring payment method"
+                        value={alertAutopayMode}
+                        onChange={(e) =>
+                          setAlertAutopayMode(e.target.value as PaymentMode)
+                        }
+                        className="nv-input w-full px-3 py-2.5 text-[13px]"
+                      >
+                        <option value="upi">UPI Autopay</option>
+                        <option value="card">Card</option>
+                        <option value="bank">Bank Mandate</option>
+                        <option value="other">Manual</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

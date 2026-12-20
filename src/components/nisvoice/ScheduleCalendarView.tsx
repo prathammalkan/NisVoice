@@ -19,7 +19,12 @@ import {
   FlatListRow,
   TonalCard,
 } from "@/components/nisvoice/shared";
-import { formatMoney, formatRecurringTypeLabel } from "@/lib/nisvoice/ledger-math";
+import {
+  CALENDAR_MONTH_NAMES,
+  formatMoney,
+  formatRecurringTypeLabel,
+  RECURRING_EVENT_TYPES,
+} from "@/lib/nisvoice/ledger-math";
 import {
   CURRENCY_META,
   type PaymentMode,
@@ -40,27 +45,6 @@ interface ScheduleCalendarViewProps {
 }
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
-const RECURRING_TYPES: RecurringEventType[] = [
-  "Trial Exit",
-  "Subscription",
-  "Warranty",
-  "EMI / Bill",
-];
-
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
 
 function recurringMatchesCalendarMonth(ev: RecurringEvent, viewMonthIndex: number): boolean {
   if (ev.cadence !== "yearly") return true;
@@ -578,7 +562,7 @@ export function RecurringCalendarSheet({
                   onChange={(e) => setRecMonth(Number(e.target.value))}
                   className="nv-input w-full px-3 py-2.5 text-[13px]"
                 >
-                  {MONTH_NAMES.map((name, idx) => (
+                  {CALENDAR_MONTH_NAMES.map((name, idx) => (
                     <option key={name} value={idx + 1}>
                       {name}
                     </option>
@@ -615,7 +599,7 @@ export function RecurringCalendarSheet({
                   onChange={(e) => setRecType(e.target.value as RecurringEventType)}
                   className="nv-input w-full px-2.5 py-2.5 text-[12px]"
                 >
-                  {RECURRING_TYPES.map((t) => (
+                  {RECURRING_EVENT_TYPES.map((t) => (
                     <option key={t} value={t}>
                       {formatRecurringTypeLabel(t)}
                     </option>

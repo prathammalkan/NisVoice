@@ -1260,4 +1260,41 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(calView.getByText(/Monthly · EMI \/ Bill/)).toBeVisible();
     await expect(calView.getByText(/Yearly · Subscription/)).toBeVisible();
   });
+
+  test("Schedule +New Alert exposes One-time, Monthly, and Yearly repeat creating ReminderEntry or RecurringEvent cleanly (CLOSE-06)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByTestId("nav-tab-today").click();
+
+    // 1. One-time alert via +New creates ReminderEntry
+    await page.getByTestId("schedule-new-btn").click();
+    const qaSheet = page.getByTestId("quick-amount-sheet");
+    await expect(qaSheet).toBeVisible();
+    await expect(
+      qaSheet.getByRole("button", { name: "One-time", exact: true })
+    ).toHaveAttribute("aria-pressed", "true");
+    await qaSheet.getByLabel("Alert Title").fill("One-time Doctor Visit");
+    await qaSheet.getByTestId("quick-amount-save-btn").click();
+    await expect(qaSheet).toHaveCount(0);
+    await expect(page.getByText("One-time Doctor Visit")).toBeVisible();
+
+    // 2. Monthly repeat via +New creates RecurringEvent
+    await page.getByTestId("schedule-new-btn").click();
+    await qaSheet.getByRole("button", { name: "Monthly", exact: true }).click();
+    await qaSheet.getByLabel("Alert Title").fill("Apple Music");
+    await qaSheet.getByLabel("Recurring alert kind").selectOption("Subscription");
+    await qaSheet.getByTestId("quick-amount-save-btn").click();
+    await expect(
+      page.getByText("Apple Music — alerts set for 48h & 12h before")
+    ).toBeVisible();
+    await expect(page.getByTestId("schedule-screen").getByText("Apple Music")).toBeVisible();
+
+    // 3. Yearly repeat via +New creates yearly RecurringEvent
+    await page.getByTestId("schedule-new-btn").click();
+    await qaSheet.getByRole("button", { name: "Yearly", exact: true }).click();
+    await qaSheet.getByLabel("Alert Title").fill("Annual Domain Renewal");
+    await qaSheet.getByTestId("quick-amount-save-btn").click();
+    await expect(page.getByTestId("schedule-screen").getByText("Annual Domain Renewal")).toBeVisible();
+  });
 });

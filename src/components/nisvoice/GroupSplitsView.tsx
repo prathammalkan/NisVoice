@@ -7,7 +7,7 @@ import {
   Check,
   Edit3,
   Plus,
-  Settings,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -546,15 +546,16 @@ export function GroupSplitsView({
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  aria-label={`Group settings for ${activeGroup.name}`}
+                  aria-label={`Delete group ${activeGroup.name}`}
+                  title="Delete group"
                   onClick={() =>
                     setConfirmDeleteGroupId((prev) =>
                       prev === activeGroup.id ? null : activeGroup.id
                     )
                   }
-                  className="nv-btn-tertiary min-w-[44px]"
+                  className="nv-btn-tertiary min-w-[44px] text-[var(--nv-danger)]"
                 >
-                  <Settings className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4" />
                 </button>
                 <button
                   type="button"

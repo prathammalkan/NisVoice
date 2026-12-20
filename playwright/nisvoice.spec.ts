@@ -424,8 +424,8 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByTestId("toast-undo-btn").click();
     await expect(page.getByText("₹1,000").first()).toBeVisible();
 
-    // Delete Group via Tertiary group settings icon requires confirmation prompt
-    await page.getByRole("button", { name: "Group settings for Coorg" }).click();
+    // Delete Group via unambiguous Delete group icon requires two-step confirmation prompt
+    await page.getByRole("button", { name: "Delete group Coorg" }).click();
     await expect(page.getByText(/Delete “Coorg”/i)).toBeVisible();
     await page.getByRole("button", { name: "Confirm Delete Group" }).click();
     await expect(page.getByText("No group ledgers yet")).toBeVisible();

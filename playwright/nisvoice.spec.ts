@@ -713,9 +713,21 @@ test.describe("NisVoice pre-release E2E suite", () => {
     const manifestRes = await page.request.get("/manifest.webmanifest");
     expect(manifestRes.status()).toBe(200);
     const manifest = (await manifestRes.json()) as {
-      shortcuts?: Array<{ name: string; url: string }>;
+      background_color?: string;
+      theme_color?: string;
+      shortcuts?: Array<{
+        name: string;
+        short_name?: string;
+        description?: string;
+        url: string;
+      }>;
     };
-    expect(manifest.shortcuts?.some((s) => s.url === "/?listen=1")).toBe(true);
+    expect(manifest.background_color).toBe("#F2F4F8");
+    expect(manifest.theme_color).toBe("#1648F5");
+    const voiceShortcut = manifest.shortcuts?.find((s) => s.url === "/?listen=1");
+    expect(voiceShortcut?.name).toBe("Voice Capture");
+    expect(voiceShortcut?.short_name).toBe("Voice Capture");
+    expect(JSON.stringify(manifest)).not.toMatch(/\bdrops?\b/i);
 
     await page.addInitScript(() => {
       (window as unknown as Record<string, unknown>).__shortcutListenCount = 0;

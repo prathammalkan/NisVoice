@@ -17,6 +17,10 @@ import {
   type SpendCategory,
 } from "@/lib/nisvoice/types";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
+import {
+  hideMobileKeyboard,
+  useMobileKeyboardOpen,
+} from "@/lib/nisvoice/use-mobile-keyboard";
 
 export type QuickEntryKind = "spend" | "alert" | "note" | "split";
 
@@ -143,6 +147,7 @@ function QuickAmountSheetInner({
   const [noteTags, setNoteTags] = useState("");
 
   const dialogRef = useModalA11y<HTMLDivElement>(true, onClose);
+  const keyboardOpen = useMobileKeyboardOpen();
 
   const handleDigit = useCallback((digit: string) => {
     setError(null);
@@ -178,6 +183,7 @@ function QuickAmountSheetInner({
   const handleConfirm = useCallback(async () => {
     if (saving) return;
     setError(null);
+    void hideMobileKeyboard();
 
     if (kind === "spend") {
       if (!validAmount) return;
@@ -363,6 +369,7 @@ function QuickAmountSheetInner({
 
   const numeralSizeClass = computeAmountDisplayFontClass(amountStr);
   const needsAmount = kind === "spend" || kind === "split";
+  const showKeypad = needsAmount && !keyboardOpen;
   const saveDisabled = saving || (kind === "spend" && !validAmount);
 
   return (
@@ -372,16 +379,26 @@ function QuickAmountSheetInner({
       aria-label="Quick Amount entry"
       data-testid="quick-amount-sheet"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4"
-      onClick={onClose}
+      onPointerDown={(e) => {
+        e.currentTarget.dataset.pointerDownInside =
+          e.target !== e.currentTarget ? "1" : "0";
+      }}
+      onClick={(e) => {
+        const fromInside = e.currentTarget.dataset.pointerDownInside === "1";
+        delete e.currentTarget.dataset.pointerDownInside;
+        if (e.target === e.currentTarget && !fromInside) {
+          onClose();
+        }
+      }}
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="nv-sheet-enter flex max-h-[94dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
+        className="nv-sheet-enter flex max-h-[95dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
       >
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-2">
+        <div className="shrink-0 flex items-center justify-between px-5 pt-3.5 pb-1.5">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)]">
               <Hash className="h-3.5 w-3.5" />
@@ -405,8 +422,15 @@ function QuickAmountSheetInner({
           </button>
         </div>
 
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleConfirm();
+          }}
+          className="flex min-h-0 flex-1 flex-col"
+        >
         {/* Scrollable Middle Area */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2 space-y-3">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2 space-y-2.5">
           <SegmentedControl
             ariaLabel="Quick entry type"
             surface="sheet"
@@ -420,7 +444,7 @@ function QuickAmountSheetInner({
           />
 
           {needsAmount && (
-            <div className="pt-1 text-center">
+            <div className="pt-0.5 text-center space-y-1">
               <AnimatedAmount
                 testId="quick-amount-display"
                 ariaLabel="Quick entry amount"
@@ -428,6 +452,22 @@ function QuickAmountSheetInner({
                 currency={activeCurrency}
                 className={`font-mono-num font-bold tracking-[-0.03em] leading-none text-[var(--nv-ink)] ${numeralSizeClass}`}
               />
+              {!showKeypad && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (document.activeElement instanceof HTMLElement) {
+                        document.activeElement.blur();
+                      }
+                      void hideMobileKeyboard();
+                    }}
+                    className="nv-btn-tertiary px-3 text-[12px] text-[var(--nv-accent-ink)]"
+                  >
+                    Show Keypad
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -436,6 +476,7 @@ function QuickAmountSheetInner({
               <input
                 type="text"
                 aria-label="Optional spend note"
+                enterKeyHint="done"
                 maxLength={80}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -470,6 +511,7 @@ function QuickAmountSheetInner({
               <input
                 type="text"
                 aria-label="Friend name"
+                enterKeyHint="next"
                 maxLength={60}
                 value={person}
                 onChange={(e) => {
@@ -494,6 +536,7 @@ function QuickAmountSheetInner({
                 <input
                   type="text"
                   aria-label="Split note"
+                  enterKeyHint="done"
                   maxLength={80}
                   value={splitNote}
                   onChange={(e) => setSplitNote(e.target.value)}
@@ -516,6 +559,7 @@ function QuickAmountSheetInner({
                 <input
                   id="nv-quick-alert-title"
                   type="text"
+                  enterKeyHint="done"
                   value={alertTitle}
                   onChange={(e) => {
                     setAlertTitle(e.target.value);
@@ -580,11 +624,23 @@ function QuickAmountSheetInner({
                 </label>
                 <textarea
                   id="nv-quick-note-content"
-                  rows={4}
+                  rows={3}
+                  enterKeyHint="send"
                   value={noteContent}
                   onChange={(e) => {
                     setNoteContent(e.target.value);
                     setError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing &&
+                      noteContent.trim().length > 0
+                    ) {
+                      e.preventDefault();
+                      void handleConfirm();
+                    }
                   }}
                   placeholder="Gate code, Wi-Fi password, quick idea..."
                   className="nv-input w-full px-3.5 py-2.5 text-[14px] leading-relaxed"
@@ -600,6 +656,7 @@ function QuickAmountSheetInner({
                 <input
                   id="nv-quick-note-tags"
                   type="text"
+                  enterKeyHint="done"
                   value={noteTags}
                   onChange={(e) => setNoteTags(e.target.value)}
                   placeholder="#home, #code (optional)"
@@ -609,7 +666,7 @@ function QuickAmountSheetInner({
             </div>
           )}
 
-          {needsAmount && (
+          {showKeypad && (
             <NumericKeypad
               surface="sheet"
               allowDecimal
@@ -633,24 +690,24 @@ function QuickAmountSheetInner({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 px-5 pt-2 pb-4 space-y-1">
-          <button
-            type="button"
-            data-testid="quick-amount-save-btn"
-            disabled={saveDisabled}
-            onClick={() => void handleConfirm()}
-            className="nv-btn-primary w-full text-[14px]"
-          >
-            {saving ? "Saving..." : "Save"}
-          </button>
+        <div className="shrink-0 flex items-center gap-2 px-5 pt-2 pb-3">
           <button
             type="button"
             onClick={onClose}
-            className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-muted)]"
+            className="nv-btn-tertiary px-4 text-[13px] text-[var(--nv-muted)]"
           >
             Cancel
           </button>
+          <button
+            type="submit"
+            data-testid="quick-amount-save-btn"
+            disabled={saveDisabled}
+            className="nv-btn-primary flex-1 text-[14px]"
+          >
+            {saving ? "Saving..." : "Save"}
+          </button>
         </div>
+        </form>
       </div>
     </div>
   );

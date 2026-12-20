@@ -40,6 +40,7 @@ import {
 } from "@/lib/nisvoice/sync/supabase-sync";
 import type { VaultNote } from "@/lib/nisvoice/types";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
+import { hideMobileKeyboard } from "@/lib/nisvoice/use-mobile-keyboard";
 
 interface VaultTabProps {
   onOpenPrivacy: () => void;
@@ -234,9 +235,45 @@ export function VaultTab({
     }
 
     await setupPinLock(pinDraft.trim(), pinBioOpt);
+    void hideMobileKeyboard();
     setPinDraft("");
     setPinConfirmDraft("");
     setPinSetupStep("enter");
+  };
+
+  const handleConfirmDisablePin = async () => {
+    const ok = await disablePinLock(disablePinDraft.trim());
+    if (ok) {
+      void hideMobileKeyboard();
+      setDisablePinDraft("");
+      setShowDisablePinBox(false);
+    }
+  };
+
+  const handleSaveSyncPassphrase = async () => {
+    const cleanKey = syncPassDraft.trim();
+    if (cleanKey.length > 0 && cleanKey.length < 8) {
+      setSyncMessage("E2EE sync passphrase must be at least 8 characters.");
+      return;
+    }
+    setSyncMessage(null);
+    void hideMobileKeyboard();
+    await updateSettings(
+      { cloudSyncPassphrase: cleanKey },
+      cleanKey ? "Sync passphrase saved" : "Sync passphrase cleared"
+    );
+  };
+
+  const handleExportEncryptedBackup = () => {
+    setBackupError(null);
+    if (backupPassphrase.trim().length < 8) {
+      setBackupError(
+        "Passphrase must be at least 8 characters for AES-256 export."
+      );
+      return;
+    }
+    void hideMobileKeyboard();
+    void exportEncryptedBackup(backupPassphrase.trim());
   };
 
   const handleSyncAction = async () => {
@@ -296,6 +333,7 @@ export function VaultTab({
             <Search className="h-4 w-4 shrink-0 text-[var(--nv-muted)]" />
             <input
               type="search"
+              enterKeyHint="search"
               aria-label="Search Vault notes"
               value={query}
               onChange={(e) => {
@@ -562,22 +600,23 @@ export function VaultTab({
                         <input
                           type="password"
                           aria-label="Current PIN to disable lock"
+                          enterKeyHint="done"
                           inputMode="numeric"
                           maxLength={8}
                           value={disablePinDraft}
                           onChange={(e) => setDisablePinDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleConfirmDisablePin();
+                            }
+                          }}
                           placeholder="Current PIN"
                           className="nv-input font-mono-num min-w-0 flex-1 bg-[var(--nv-surface-1)] px-3 py-2 text-[13px]"
                         />
                         <button
                           type="button"
-                          onClick={async () => {
-                            const ok = await disablePinLock(disablePinDraft.trim());
-                            if (ok) {
-                              setDisablePinDraft("");
-                              setShowDisablePinBox(false);
-                            }
-                          }}
+                          onClick={() => void handleConfirmDisablePin()}
                           className="nv-btn-secondary bg-[#B91C1C] px-3.5 text-[12px] text-white"
                         >
                           Confirm Disable
@@ -645,6 +684,7 @@ export function VaultTab({
                       <input
                         type="password"
                         aria-label="Set 4 to 8 digit Vault PIN"
+                        enterKeyHint="next"
                         inputMode="numeric"
                         maxLength={8}
                         value={pinDraft}
@@ -671,6 +711,7 @@ export function VaultTab({
                       <input
                         type="password"
                         aria-label="Confirm 4 to 8 digit Vault PIN"
+                        enterKeyHint="done"
                         inputMode="numeric"
                         maxLength={8}
                         value={pinConfirmDraft}
@@ -819,27 +860,21 @@ export function VaultTab({
                     <input
                       type="password"
                       aria-label="E2EE sync passphrase"
+                      enterKeyHint="done"
                       value={syncPassDraft}
                       onChange={(e) => setSyncPassDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleSaveSyncPassphrase();
+                        }
+                      }}
                       placeholder="E2EE Sync Passphrase (min 8 chars)"
                       className="nv-input min-w-0 flex-1 px-3 py-2 text-[13px]"
                     />
                     <button
                       type="button"
-                      onClick={async () => {
-                        const cleanKey = syncPassDraft.trim();
-                        if (cleanKey.length > 0 && cleanKey.length < 8) {
-                          setSyncMessage(
-                            "E2EE sync passphrase must be at least 8 characters."
-                          );
-                          return;
-                        }
-                        setSyncMessage(null);
-                        await updateSettings(
-                          { cloudSyncPassphrase: cleanKey },
-                          cleanKey ? "Sync passphrase saved" : "Sync passphrase cleared"
-                        );
-                      }}
+                      onClick={() => void handleSaveSyncPassphrase()}
                       className="nv-btn-secondary shrink-0 px-3.5 text-[12px]"
                     >
                       Save Key
@@ -925,8 +960,15 @@ export function VaultTab({
               <input
                 type="password"
                 aria-label="Vault passphrase for AES-256 export"
+                enterKeyHint="done"
                 value={backupPassphrase}
                 onChange={(e) => setBackupPassphrase(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleExportEncryptedBackup();
+                  }
+                }}
                 placeholder="Vault passphrase for AES-256 export"
                 className="nv-input w-full px-3.5 py-2.5 text-[13px]"
               />
@@ -934,16 +976,7 @@ export function VaultTab({
               {/* Single Primary Action on this screen */}
               <button
                 type="button"
-                onClick={() => {
-                  setBackupError(null);
-                  if (backupPassphrase.trim().length < 8) {
-                    setBackupError(
-                      "Passphrase must be at least 8 characters for AES-256 export."
-                    );
-                    return;
-                  }
-                  void exportEncryptedBackup(backupPassphrase.trim());
-                }}
+                onClick={handleExportEncryptedBackup}
                 className="nv-btn-primary w-full text-[13px]"
               >
                 <Download className="h-4 w-4" />

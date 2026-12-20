@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { AlertCircle, Check, X } from "lucide-react";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
+import { hideMobileKeyboard } from "@/lib/nisvoice/use-mobile-keyboard";
 import type {
   IouDirection,
   IouEntry,
@@ -261,9 +262,10 @@ function EditEntrySheetInner({
     }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setError(null);
+    void hideMobileKeyboard();
 
     if (activeTab === "spend") {
       const cleanTitle = spendTitle.trim();
@@ -476,7 +478,7 @@ function EditEntrySheetInner({
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="nv-sheet-enter flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
+        className="nv-sheet-enter flex max-h-[95dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
       >
         {/* Top Sheet Handle + Title */}
         <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-2">
@@ -554,6 +556,7 @@ function EditEntrySheetInner({
                       <input
                         id="nv-edit-spend-title"
                         type="text"
+                        enterKeyHint="done"
                         value={spendTitle}
                         onChange={(e) => setSpendTitle(e.target.value)}
                         className="nv-input w-full px-3.5 py-2.5 text-[14px]"
@@ -673,6 +676,7 @@ function EditEntrySheetInner({
                       <input
                         id="nv-edit-iou-person"
                         type="text"
+                        enterKeyHint="next"
                         value={iouPerson}
                         onChange={(e) => setIouPerson(e.target.value)}
                         className="nv-input w-full px-3.5 py-2.5 text-[14px]"
@@ -702,6 +706,7 @@ function EditEntrySheetInner({
                         <input
                           id="nv-edit-iou-note"
                           type="text"
+                          enterKeyHint="done"
                           value={iouNote}
                           onChange={(e) => setIouNote(e.target.value)}
                           className="nv-input w-full px-3.5 py-2.5 text-[14px]"
@@ -723,6 +728,7 @@ function EditEntrySheetInner({
                   <input
                     id="nv-edit-rem-title"
                     type="text"
+                    enterKeyHint="done"
                     value={remTitle}
                     onChange={(e) => setRemTitle(e.target.value)}
                     className="nv-input w-full px-3.5 py-2.5 text-[14px]"
@@ -783,9 +789,21 @@ function EditEntrySheetInner({
                   </label>
                   <textarea
                     id="nv-edit-note-content"
-                    rows={4}
+                    rows={3}
+                    enterKeyHint="send"
                     value={noteContent}
                     onChange={(e) => setNoteContent(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        !e.shiftKey &&
+                        !e.nativeEvent.isComposing &&
+                        noteContent.trim().length > 0
+                      ) {
+                        e.preventDefault();
+                        void handleSave();
+                      }
+                    }}
                     className="nv-input w-full px-3.5 py-2.5 text-[14px] leading-relaxed"
                     placeholder="Wi-Fi password, locker PIN, quick note..."
                   />
@@ -798,6 +816,7 @@ function EditEntrySheetInner({
                   <input
                     id="nv-edit-note-tags"
                     type="text"
+                    enterKeyHint="done"
                     value={noteTags}
                     onChange={(e) => setNoteTags(e.target.value)}
                     className="nv-input w-full px-3.5 py-2.5 text-[13px]"
@@ -832,8 +851,8 @@ function EditEntrySheetInner({
             )}
           </div>
 
-          {/* Footer: Subordinate Delete Tertiary link above Full-Width Primary Save Pill */}
-          <div className="shrink-0 space-y-1.5 px-5 pt-2 pb-3">
+          {/* Footer: Compact row keeping Save + Delete always visible above mobile keyboard */}
+          <div className="shrink-0 flex items-center gap-2 px-5 pt-2 pb-3">
             {!isDraftMode && onDeleteEntry && (
               <button
                 type="button"
@@ -842,13 +861,14 @@ function EditEntrySheetInner({
                 onClick={async () => {
                   setSaving(true);
                   try {
+                    void hideMobileKeyboard();
                     await onDeleteEntry();
                     onClose();
                   } finally {
                     setSaving(false);
                   }
                 }}
-                className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-danger)]"
+                className="nv-btn-tertiary px-3.5 text-[13px] text-[var(--nv-danger)]"
               >
                 Delete
               </button>
@@ -857,7 +877,7 @@ function EditEntrySheetInner({
             <button
               type="submit"
               disabled={saving}
-              className="nv-btn-primary w-full px-5 text-[14px]"
+              className="nv-btn-primary flex-1 px-5 text-[14px]"
             >
               <Check className="h-4 w-4" />
               {saving ? "Saving..." : "Save"}

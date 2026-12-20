@@ -139,13 +139,16 @@ const NON_NAME_WORDS = new Set([
 ]);
 
 const CLAUSE_TRIGGER_START =
-  /^(?:remind|remember|don'?t\s+forget|paid|spent|bought|ordered|recharged|received|got|refund|earn(?:ed)?|split|owe|i\s+owe|lent|borrowed|gave|need\s+to|have\s+to|cancel|renew|call|pay|submit|check|book|visit|start(?:ed)?|wifi|gate|pin|otp|locker|note\b|[A-Z][a-z]+\s+(?:owes|lent|borrowed|paid|gave))/i;
+  /^(?:remind|remember|don'?t\s+forget|paid|spent|bought|ordered|booked|recharged|received|got|refund|earn(?:ed)?|sent|transferred|donated|credited|debited|gpay(?:ed)?|paytm(?:ed)?|phonepe(?:d)?|upi(?:'?d)?|split|owe|i\s+owe|lent|borrowed|gave|need\s+to|have\s+to|cancel|renew|call|pay|submit|check|book|visit|start(?:ed)?|wifi|gate|pin|otp|locker|note\b|[A-Z][a-z]+\s+(?:owes|lent|borrowed|paid|gave))/i;
 
 const PROTECT_TIME_OR_DURATION_PATTERN =
-  /\b(?:\d{1,2}:\d{2}\s*(?:am|pm)?|\d{1,2}\s*(?:am|pm)|in\s+\d+\s*(?:mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)|\d+[-\s]+(?:day|days|week|weeks|month|months|year|years)\s*(?:free\s*)?(?:trial|warranty|guarantee|return(?:\s+window)?|exchange)|(?:19|20)\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d+\s*ways)\b/gi;
+  /\b(?:\d{1,2}:\d{2}\s*(?:am|pm)?|\d{1,2}\s*(?:am|pm)|in\s+\d+\s*(?:mins?|minutes?|hrs?|hours?|days?|weeks?|months?|years?)|\d+[-\s]+(?:day|days|week|weeks|month|months|year|years)\s*(?:free\s*)?(?:trial|warranty|guarantee|return(?:\s+window)?|exchange)|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d+\s*ways)\b/gi;
+
+const PROTECT_CONTEXTUAL_YEAR_PATTERN =
+  /\b(?:(?:in|year|since|until|till)\s+(?:19|20)\d{2}|(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)(?:\s+\d{1,2}(?:st|nd|rd|th)?)?,?\s+(?:19|20)\d{2}|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december),?\s+(?:19|20)\d{2})\b/gi;
 
 const IDENTIFIER_NUMBER_PATTERN =
-  /\b(?:gate\s*code|door\s*code|pin(?:\s*code)?|otp|pass(?:word|code)?|locker|flat|room|floor|ext(?:ension)?|order(?:\s*id)?|ref(?:erence)?|ending(?:\s*in)?|seat|pnr|train|flight)(?:\s*[:#=-]\s*|\s+(?:is\b\s*)?)\d+(?:\.\d+)?\b/gi;
+  /\b(?:(?:gate\s*code|door\s*code|pin(?:\s*code)?|otp|pass(?:word|code|phrase)?|locker(?:\s*(?:no\.?|number|code|pin|#|:))?|ext(?:ension)?|order\s*(?:id|no\.?|number)|ref(?:erence)?(?:\s*(?:id|no\.?|number))?|ending(?:\s*in)?|pnr)(?:\s*[:#=-]\s*|\s+(?:is\b\s*)?)\d+(?:\.\d+)?|(?:flat|room|floor|seat|train|flight|order)\s*(?:[:#=-]|no\.?|number)\s*[a-zA-Z]*\d+(?:\.\d+)?|flight\s+(?:[a-zA-Z]{2}|[a-zA-Z]\d|\d[a-zA-Z])[-\s]*\d+)\b/gi;
 
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
@@ -313,9 +316,10 @@ export function extractMoneyAmount(clause: string): ExtractedMoneyResult {
     }
   }
 
-  // 2. Strip dates, times, durations, and PIN/code numbers before looking for bare numbers
+  // 2. Strip dates, contextual calendar years, times, durations, and PIN/code numbers before bare numbers
   const stripped = clause
     .replace(IDENTIFIER_NUMBER_PATTERN, ' ')
+    .replace(PROTECT_CONTEXTUAL_YEAR_PATTERN, ' ')
     .replace(PROTECT_TIME_OR_DURATION_PATTERN, ' ')
     .replace(/\b\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b/gi, ' ')
     .replace(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2}\b/gi, ' ');
@@ -750,9 +754,16 @@ function detectReminderKind(clause: string): ReminderKind | null {
     /\b(?:at\s*)?\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(clause) ||
     /\b(?:at\s*)?(?:24:00|(?:[01]?\d|2[0-3]):[0-5]\d)\b/i.test(clause);
 
-  const isAlreadyPaid = /\b(?:paid|spent|bought|ordered|recharged|received|got)\b/i.test(clause);
+  const isAlreadyPaid =
+    /\b(?:paid|spent|bought|ordered|booked|recharged|received|got|sent|transferred|donated|gave|tipped|debited|credited)\b/i.test(clause);
+  const explicitReminderVerb =
+    /\b(?:remind\s+me|remember\s+to|don'?t\s+forget|due\b)\b/i.test(clause);
 
-  if (/\b(?:bill|rent|emi|recharge|insurance|credit\s*card\s*bill)\b/i.test(clause) && (!isAlreadyPaid || isFutureOrReminderTrigger) && /\b(?:due|pay|remind|before|tomorrow|tmrw|next|on|\d+\s*(?:am|pm)|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(clause)) {
+  if (
+    /\b(?:bill|rent|emi|recharge|insurance|credit\s*card\s*bill)\b/i.test(clause) &&
+    (!isAlreadyPaid || explicitReminderVerb) &&
+    /\b(?:due|pay|remind|before|tomorrow|tmrw|next|on|\d+\s*(?:am|pm)|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(clause)
+  ) {
     return 'bill_due';
   }
 
@@ -769,10 +780,12 @@ function cleanSpendTitle(clause: string, matchedAmountText: string | null): stri
     title = title.replace(matchedAmountText, ' ');
   }
   title = title
-    .replace(/\b(?:i\s+)?(?:paid|spent|bought|ordered|recharged|filled|received|got|earned|via|using|through|with|by|on|for|at)\b/gi, ' ')
+    .replace(/\b(?:i\s+)?(?:paid|spent|bought|ordered|booked|recharged|filled|received|got|earned|sent|transferred|donated|tipped|gave|debited|credited|via|using|through|with|by|on|for|at)\b/gi, ' ')
     .replace(/\b(?:upi|gpay|google\s*pay|phonepe|paytm|bhim|cash|card|credit\s*card|debit\s*card|bank)\b/gi, ' ')
     .replace(/\b\d+[-\s]+(?:day|days|month|months|year|years)\s*(?:warranty|guarantee|return\s+window)\b/gi, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/^\s*(?:to|from)\s+/i, '')
+    .replace(/^[\s,:;-]+|[\s,:;-]+$/g, '')
     .trim();
 
   if (!title) return 'Quick spend';
@@ -793,8 +806,24 @@ function extractNoteTags(clause: string): string[] {
   return Array.from(tags);
 }
 
-function isPureNoteSignal(clause: string): boolean {
-  return /\b(?:gate\s*code|door\s*code|pin(?:\s*code)?|otp|pass(?:word|code)|wifi|locker|pan\b|aadhar|gift\s*idea|wishlist|note\s*:|remember\s+that)\b/i.test(clause);
+function isPureNoteSignal(clause: string, hasMoneyAmount: boolean, isExplicitCurrency: boolean): boolean {
+  if (/\b(?:gate\s*code|door\s*code|pin(?:\s*code)?|otp|pass(?:word|code|phrase)?|pan\b|aadhar|gift\s*idea|wishlist|note\s*:|remember\s+that)\b/i.test(clause)) {
+    return true;
+  }
+  if (/\b(?:wifi|wi-fi)\b/i.test(clause)) {
+    // Only treat wifi as a pure note when there is no money/spend signal (e.g. "wifi bill 799" stays Spend)
+    const hasSpendOrBillSignal =
+      isExplicitCurrency ||
+      /\b(?:paid|spent|bought|ordered|recharged|bill|recharge|plan|broadband|fee|due)\b/i.test(clause);
+    return !hasMoneyAmount || !hasSpendOrBillSignal;
+  }
+  if (/\blocker\b/i.test(clause)) {
+    const hasSpendOrFeeSignal =
+      isExplicitCurrency ||
+      /\b(?:paid|spent|bought|fee|rent|charge|deposit)\b/i.test(clause);
+    return !hasMoneyAmount || !hasSpendOrFeeSignal;
+  }
+  return false;
 }
 
 export function parseClause(clause: string, now: Date = new Date()): ParsedActionDraft[] {
@@ -821,7 +850,7 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
   }
 
   // 2. Check if clause contains a past-tense purchase WITH warranty/return deadline (dual capture!)
-  const hasPastPurchase = /\b(?:bought|purchased|paid|spent|ordered)\b/i.test(trimmed);
+  const hasPastPurchase = /\b(?:bought|purchased|paid|spent|ordered|booked)\b/i.test(trimmed);
   const hasWarrantyOrTrial = /\b(?:warranty|guarantee|return\s+window|exchange\s+window)\b/i.test(trimmed);
   if (hasPastPurchase && hasWarrantyOrTrial && money.amount !== null) {
     const paymentMode = extractPaymentMode(trimmed);
@@ -878,7 +907,7 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
   }
 
   // 4. Vault Note if explicit memory/code keyword (or no money detected)
-  if (isPureNoteSignal(trimmed) || money.amount === null) {
+  if (isPureNoteSignal(trimmed, money.amount !== null, money.isExplicitCurrency) || money.amount === null) {
     const cleanNote = trimmed.replace(/^note\s*:\s*/i, '');
     return [
       {
@@ -892,7 +921,7 @@ export function parseClause(clause: string, now: Date = new Date()): ParsedActio
   }
 
   // 5. Spend / Income Flow
-  const isIncome = /\b(?:received|got|earned|salary|refund|cashback|bonus|dividend)\b/i.test(trimmed);
+  const isIncome = /\b(?:received|got|earned|salary|refund|cashback|bonus|dividend|credited)\b/i.test(trimmed);
   const direction: SpendDirection = isIncome ? 'income' : 'expense';
   const paymentMode = extractPaymentMode(trimmed);
   const category = inferSpendCategory(trimmed, direction);

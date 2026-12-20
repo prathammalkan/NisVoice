@@ -14,6 +14,7 @@ import {
 } from "@/components/nisvoice/NisVoiceProvider";
 import { aggregatePeopleBalances, bucketScheduleItems } from "@/lib/nisvoice/ledger-math";
 import type { ParsedActionDraft } from "@/lib/nisvoice/types";
+import { useMobileKeyboardOpen } from "@/lib/nisvoice/use-mobile-keyboard";
 
 import { UndoToast } from "@/components/nisvoice/shared";
 
@@ -90,6 +91,7 @@ function NisVoiceShell() {
     clearDemoData,
     dismissDemoBanner,
   } = useNisVoice();
+  const keyboardOpen = useMobileKeyboardOpen();
 
   const [editRequest, setEditRequest] = useState<{
     target: EditSheetTarget;
@@ -142,7 +144,11 @@ function NisVoiceShell() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--nv-canvas)] text-[var(--nv-ink)]">
       <main className="flex-1 overflow-y-auto nis-scroll safe-top">
-        <div className="mx-auto w-full max-w-md px-4 pt-1 pb-24">
+        <div
+          className={`mx-auto w-full max-w-md px-4 pt-1 ${
+            keyboardOpen ? "pb-4" : "pb-24"
+          }`}
+        >
           {hasDemoData && !demoBannerDismissed && (
             <div
               role="region"
@@ -281,12 +287,14 @@ function NisVoiceShell() {
         />
       )}
 
-      <BottomNav
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        radarBadge={scheduleBadge}
-        splitsBadge={splitsBadge}
-      />
+      {!keyboardOpen && (
+        <BottomNav
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          radarBadge={scheduleBadge}
+          splitsBadge={splitsBadge}
+        />
+      )}
 
       <EditEntrySheet
         target={editRequest?.target ?? null}

@@ -418,3 +418,55 @@ test('NV-P15: FINAL-03 extracts explicit USD, EUR, GBP, and AED symbols while ke
     assert.equal(bareSpend.drafts[0].currency, undefined);
   }
 });
+
+test('NV-P16: preserves 1900-2099 amounts, paid-to-person, wifi/travel expenses, and paid bills with timestamps', () => {
+  const paidHarpal = parseDropInput('paid 2000 to harpal', FIXED_NOW);
+  assert.equal(paidHarpal.drafts.length, 1);
+  assert.equal(paidHarpal.drafts[0]?.kind, 'spend');
+  if (paidHarpal.drafts[0]?.kind === 'spend') {
+    assert.equal(paidHarpal.drafts[0].amount, 2000);
+    assert.equal(paidHarpal.drafts[0].direction, 'expense');
+    assert.equal(paidHarpal.drafts[0].title, 'Harpal');
+  }
+
+  const sentUpi = parseDropInput('sent 1999 to ravi via gpay', FIXED_NOW);
+  assert.equal(sentUpi.drafts[0]?.kind, 'spend');
+  if (sentUpi.drafts[0]?.kind === 'spend') {
+    assert.equal(sentUpi.drafts[0].amount, 1999);
+    assert.equal(sentUpi.drafts[0].paymentMode, 'upi');
+    assert.equal(sentUpi.drafts[0].title, 'Ravi');
+  }
+
+  const split2000 = parseDropInput('Split 2000 dinner with Aman', FIXED_NOW);
+  assert.equal(split2000.drafts[0]?.kind, 'iou');
+  if (split2000.drafts[0]?.kind === 'iou') {
+    assert.equal(split2000.drafts[0].amount, 1000);
+  }
+
+  const wifiBill = parseDropInput('Paid 799 wifi bill', FIXED_NOW);
+  assert.equal(wifiBill.drafts[0]?.kind, 'spend');
+  if (wifiBill.drafts[0]?.kind === 'spend') {
+    assert.equal(wifiBill.drafts[0].amount, 799);
+    assert.equal(wifiBill.drafts[0].category, 'Bills & Utilities');
+  }
+
+  const wifiCode = parseDropInput('Flat Wi-Fi 5G passphrase: KaveriMist_2026', FIXED_NOW);
+  assert.equal(wifiCode.drafts[0]?.kind, 'note');
+
+  const flightSpend = parseDropInput('Booked flight 4500 to Goa', FIXED_NOW);
+  assert.equal(flightSpend.drafts[0]?.kind, 'spend');
+  if (flightSpend.drafts[0]?.kind === 'spend') {
+    assert.equal(flightSpend.drafts[0].amount, 4500);
+    assert.equal(flightSpend.drafts[0].category, 'Travel');
+  }
+
+  const paidBillTime = parseDropInput('Paid 1800 electricity bill at 8pm', FIXED_NOW);
+  assert.equal(paidBillTime.drafts[0]?.kind, 'spend');
+  if (paidBillTime.drafts[0]?.kind === 'spend') {
+    assert.equal(paidBillTime.drafts[0].amount, 1800);
+    assert.equal(paidBillTime.drafts[0].category, 'Bills & Utilities');
+  }
+
+  const futureYearReminder = parseDropInput('Renew passport 15 Jan 2028', FIXED_NOW);
+  assert.equal(futureYearReminder.drafts[0]?.kind, 'reminder');
+});

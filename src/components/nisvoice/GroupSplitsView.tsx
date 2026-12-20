@@ -22,6 +22,7 @@ import {
 } from "@/components/nisvoice/shared";
 import { simplifyGroupDebts } from "@/lib/nisvoice/ledger-math";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
+import { hideMobileKeyboard } from "@/lib/nisvoice/use-mobile-keyboard";
 import {
   CURRENCY_META,
   SPEND_CATEGORIES,
@@ -81,6 +82,7 @@ function EditGroupExpenseModal({
       return;
     }
     setSaving(true);
+    void hideMobileKeyboard();
     try {
       await onSave(groupId, {
         ...expense,
@@ -109,7 +111,7 @@ function EditGroupExpenseModal({
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="nv-sheet-enter flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
+        className="nv-sheet-enter flex max-h-[95dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
       >
         <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-2">
           <div>
@@ -169,6 +171,7 @@ function EditGroupExpenseModal({
                   <input
                     id="nv-ge-title"
                     type="text"
+                    enterKeyHint="next"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     className="nv-input w-full px-3.5 py-2.5 text-[14px]"
@@ -219,6 +222,7 @@ function EditGroupExpenseModal({
                   <input
                     id="nv-ge-date"
                     type="text"
+                    enterKeyHint="done"
                     value={dateLabel}
                     onChange={(e) => setDateLabel(e.target.value)}
                     className="nv-input w-full px-3.5 py-2.5 text-[13px]"
@@ -248,7 +252,7 @@ function EditGroupExpenseModal({
             )}
           </div>
 
-          <div className="shrink-0 space-y-1.5 px-5 pt-2 pb-3">
+          <div className="shrink-0 flex items-center gap-2 px-5 pt-2 pb-3">
             <button
               type="button"
               data-testid="edit-delete-group-expense-btn"
@@ -256,20 +260,21 @@ function EditGroupExpenseModal({
               onClick={async () => {
                 setSaving(true);
                 try {
+                  void hideMobileKeyboard();
                   await onDelete(groupId, expense.id);
                   onClose();
                 } finally {
                   setSaving(false);
                 }
               }}
-              className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-danger)]"
+              className="nv-btn-tertiary px-3.5 text-[13px] text-[var(--nv-danger)]"
             >
               Delete Expense
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="nv-btn-primary w-full px-5 text-[14px]"
+              className="nv-btn-primary flex-1 px-5 text-[14px]"
             >
               <Check className="h-4 w-4" />
               {saving ? "Saving..." : "Save"}
@@ -343,6 +348,7 @@ export function GroupSplitsView() {
       newGroupDates.trim() || "Weekend",
       memberList
     );
+    void hideMobileKeyboard();
     setSelectedGroupId(created.id);
     setNewGroupName("");
     setNewGroupDates("");
@@ -369,6 +375,7 @@ export function GroupSplitsView() {
       dateLabel: label,
       category: expCategory,
     });
+    void hideMobileKeyboard();
 
     setExpTitle("");
     setExpAmount("");
@@ -415,15 +422,18 @@ export function GroupSplitsView() {
             <div className="grid grid-cols-2 gap-2.5">
               <input
                 type="text"
+                enterKeyHint="next"
                 aria-label="Group name"
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
+                onFocus={(e) => e.currentTarget.form?.scrollIntoView({ block: "nearest" })}
                 placeholder="e.g., Goa Road Trip"
                 className="nv-input px-3.5 py-2 text-[13px]"
                 required
               />
               <input
                 type="text"
+                enterKeyHint="next"
                 aria-label="Date range"
                 value={newGroupDates}
                 onChange={(e) => setNewGroupDates(e.target.value)}
@@ -433,9 +443,11 @@ export function GroupSplitsView() {
             </div>
             <input
               type="text"
+              enterKeyHint="done"
               aria-label="Group members"
               value={newGroupMembers}
               onChange={(e) => setNewGroupMembers(e.target.value)}
+              onFocus={(e) => e.currentTarget.form?.scrollIntoView({ block: "nearest" })}
               placeholder="Members (comma separated)"
               className="nv-input w-full px-3.5 py-2 text-[13px]"
               required
@@ -583,20 +595,24 @@ export function GroupSplitsView() {
                 <div className="grid grid-cols-3 gap-2">
                   <input
                     type="text"
+                    enterKeyHint="next"
                     aria-label="Expense title"
                     value={expTitle}
                     onChange={(e) => setExpTitle(e.target.value)}
+                    onFocus={(e) => e.currentTarget.form?.scrollIntoView({ block: "nearest" })}
                     placeholder="Expense title"
                     className="nv-input col-span-2 px-3.5 py-2 text-[13px]"
                     required
                   />
                   <input
                     type="number"
+                    enterKeyHint="done"
                     aria-label="Expense amount"
                     min="0.01"
                     step="any"
                     value={expAmount}
                     onChange={(e) => setExpAmount(e.target.value)}
+                    onFocus={(e) => e.currentTarget.form?.scrollIntoView({ block: "nearest" })}
                     placeholder={`${curSymbol} Amt`}
                     className="nv-input font-mono-num px-3 py-2 text-[13px]"
                     required

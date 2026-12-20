@@ -47,6 +47,7 @@ import {
 import { parseDropInput } from "@/lib/nisvoice/parser";
 import { snapshotHasRealData } from "@/lib/nisvoice/store";
 import type { ParsedActionDraft, SupportedCurrency } from "@/lib/nisvoice/types";
+import { hideMobileKeyboard } from "@/lib/nisvoice/use-mobile-keyboard";
 
 interface CaptureTabProps {
   onEditDraft?: (
@@ -450,6 +451,7 @@ export function CaptureTab({
         await sessionRef.current.stop();
         sessionRef.current = null;
       }
+      void hideMobileKeyboard();
       const savedCount = activeDrafts.length;
       const nextCaptureNumber = snapshot.drops.length + 1;
       await saveDrop(composerText, activeDrafts, captureSource);
@@ -487,6 +489,20 @@ export function CaptureTab({
   };
 
   const showQuickExamples = snapshot.drops.length < 3 || showExamples;
+  const firstActiveDraftVis =
+    activeDrafts.length === 1 ? getDraftVisual(activeDrafts[0]) : null;
+  const firstActiveKindLabel =
+    activeDrafts.length === 1
+      ? activeDrafts[0].kind === "spend"
+        ? activeDrafts[0].direction === "income"
+          ? "Income"
+          : "Expense"
+        : activeDrafts[0].kind === "iou"
+          ? "Split / IOU"
+          : activeDrafts[0].kind === "reminder"
+            ? "Alert"
+            : "Vault Note"
+      : null;
 
   return (
     <div className="space-y-5 pb-4" data-testid="capture-screen">
@@ -534,7 +550,8 @@ export function CaptureTab({
         <textarea
           ref={textareaRef}
           aria-label="Capture note or transaction"
-          rows={4}
+          enterKeyHint="send"
+          rows={3}
           maxLength={3000}
           value={composerText}
           onChange={(e) => {
@@ -542,7 +559,13 @@ export function CaptureTab({
             if (captureSource === "ai") setCaptureSource("text");
           }}
           onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+            if (
+              e.key === "Enter" &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing &&
+              composerText.trim().length > 0 &&
+              activeDrafts.length > 0
+            ) {
               e.preventDefault();
               void handleSave();
             }
@@ -550,6 +573,28 @@ export function CaptureTab({
           placeholder="Paid 240 coffee via UPI, Aman owes 600 dinner, Netflix trial ends Sun, gate code 4491"
           className="w-full resize-none rounded-[14px] bg-transparent text-[15px] leading-relaxed text-[var(--nv-ink)] placeholder:text-[var(--nv-muted)]/85 focus:outline-none"
         />
+
+        {/* Immediate compact classification strip so type & details stay visible above the mobile keyboard */}
+        {composerText.trim().length > 0 && activeDrafts.length > 0 && (
+          <div
+            data-testid="composer-inline-status"
+            className="flex items-center justify-between gap-2 rounded-[14px] bg-[var(--nv-surface-2)] px-3 py-1.5 text-[12px]"
+          >
+            <span className="truncate font-medium text-[var(--nv-ink)]">
+              {activeDrafts.length === 1 && firstActiveKindLabel && firstActiveDraftVis
+                ? `${firstActiveKindLabel} · ${firstActiveDraftVis.title}`
+                : `${activeDrafts.length} items ready`}
+            </span>
+            {activeDrafts.length === 1 && firstActiveDraftVis?.amount !== null && firstActiveDraftVis && (
+              <AnimatedAmount
+                value={firstActiveDraftVis.amount}
+                currency={firstActiveDraftVis.currency ?? activeCurrency}
+                prefix={firstActiveDraftVis.amountPrefix}
+                className="shrink-0 font-bold text-[var(--nv-accent-ink)]"
+              />
+            )}
+          </div>
+        )}
 
         {voiceError && (
           <p
@@ -647,25 +692,44 @@ export function CaptureTab({
             )}
           </div>
 
-          {speechMode !== "none" || isListening ? (
-            <button
-              type="button"
-              onClick={() => void handleToggleMic()}
-              aria-label={isListening ? "Stop" : "Speak"}
-              title={isListening ? "Stop listening" : "Voice Capture"}
-              className={`nv-press inline-flex h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-full ${
-                isListening
-                  ? "bg-[var(--nv-danger)] text-white"
-                  : "bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)] hover:bg-[var(--nv-accent-soft-2)]"
-              }`}
-            >
-              {isListening ? (
-                <MicOff className="h-5 w-5" />
-              ) : (
-                <Mic className="h-5 w-5" />
-              )}
-            </button>
-          ) : null}
+          <div className="flex items-center gap-2 shrink-0">
+            {composerText.trim().length > 0 && activeDrafts.length > 0 && (
+              <button
+                type="button"
+                data-testid="composer-save-btn"
+                disabled={isSaving}
+                onClick={() => void handleSave()}
+                className="nv-btn-primary px-4 text-[13px]"
+              >
+                <Check className="h-3.5 w-3.5" />
+                {isSaving
+                  ? "Saving..."
+                  : activeDrafts.length > 1
+                  ? `Save (${activeDrafts.length})`
+                  : "Save"}
+              </button>
+            )}
+
+            {speechMode !== "none" || isListening ? (
+              <button
+                type="button"
+                onClick={() => void handleToggleMic()}
+                aria-label={isListening ? "Stop" : "Speak"}
+                title={isListening ? "Stop listening" : "Voice Capture"}
+                className={`nv-press inline-flex h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-full ${
+                  isListening
+                    ? "bg-[var(--nv-danger)] text-white"
+                    : "bg-[var(--nv-accent-soft)] text-[var(--nv-accent-ink)] hover:bg-[var(--nv-accent-soft-2)]"
+                }`}
+              >
+                {isListening ? (
+                  <MicOff className="h-5 w-5" />
+                ) : (
+                  <Mic className="h-5 w-5" />
+                )}
+              </button>
+            ) : null}
+          </div>
         </div>
       </TonalCard>
 

@@ -974,4 +974,44 @@ test.describe("NisVoice pre-release E2E suite", () => {
     );
     expect(rolledState.notificationIds).toEqual([]);
   });
+
+  test("Classifies 'paid 2000 to harpal' as Expense with inline Save and Enter-to-save (DEVICE-UX)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const composer = page.getByLabel("Capture note or transaction");
+
+    await composer.fill("paid 2000 to harpal");
+    await expect(page.getByTestId("composer-inline-status")).toContainText("Expense · Harpal");
+    await expect(page.getByTestId("composer-inline-status")).toContainText("₹2,000");
+
+    // Inline composer Save pill saves without scrolling to preview bottom
+    await page.getByTestId("composer-save-btn").click();
+    await expect(page.getByTestId("save-celebration")).toContainText("Saved privately on device");
+
+    // Enter key submits cleanly from composer too
+    await composer.fill("sent 1999 to ravi via gpay");
+    await composer.press("Enter");
+    await expect(page.getByText("Capture #2 saved")).toBeVisible();
+
+    await page.getByTestId("nav-tab-money").click();
+    await expect(page.getByText("Harpal")).toBeVisible();
+    await expect(page.getByText("Ravi")).toBeVisible();
+    await expect(page.getByText("₹2,000").first()).toBeVisible();
+
+    // Focusing Optional spend note inside Quick Amount must never trigger backdrop dismissal
+    await page.getByTestId("nav-tab-capture").click();
+    await page.getByTestId("open-quick-amount-btn").click();
+    const sheet = page.getByTestId("quick-amount-sheet");
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: "5", exact: true }).click();
+    await sheet.getByRole("button", { name: "0", exact: true }).click();
+    const noteInput = sheet.getByLabel("Optional spend note");
+    await noteInput.focus();
+    await expect(sheet).toBeVisible();
+    await noteInput.fill("Metro");
+    await page.getByTestId("quick-amount-save-btn").click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByText("Metro")).toBeVisible();
+  });
 });

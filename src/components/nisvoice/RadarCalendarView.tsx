@@ -28,6 +28,7 @@ import {
   type ReminderEntry,
 } from "@/lib/nisvoice/types";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
+import { hideMobileKeyboard } from "@/lib/nisvoice/use-mobile-keyboard";
 
 interface RadarCalendarViewProps {
   reminders: ReminderEntry[];
@@ -426,6 +427,7 @@ export function RecurringCalendarSheet({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    void hideMobileKeyboard();
     const cleanRecTitle = recTitle.trim();
     if (!cleanRecTitle) {
       setError("Title cannot be empty.");
@@ -472,7 +474,7 @@ export function RecurringCalendarSheet({
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="nv-sheet-enter flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
+        className="nv-sheet-enter flex max-h-[95dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
       >
         <div className="shrink-0 flex items-center justify-between px-5 pt-4 pb-2">
           <div>
@@ -504,6 +506,7 @@ export function RecurringCalendarSheet({
               <input
                 id="nv-rec-title"
                 type="text"
+                enterKeyHint="next"
                 aria-label="Recurring alert title"
                 value={recTitle}
                 onChange={(e) => setRecTitle(e.target.value)}
@@ -538,6 +541,7 @@ export function RecurringCalendarSheet({
                 <input
                   id="nv-rec-day"
                   type="number"
+                  enterKeyHint="next"
                   aria-label="Day of month"
                   min={1}
                   max={31}
@@ -553,6 +557,7 @@ export function RecurringCalendarSheet({
                 <input
                   id="nv-rec-amt"
                   type="number"
+                  enterKeyHint="done"
                   aria-label="Amount"
                   min={0}
                   step="any"
@@ -593,7 +598,7 @@ export function RecurringCalendarSheet({
             )}
           </div>
 
-          <div className="shrink-0 space-y-1.5 px-5 pt-2 pb-3">
+          <div className="shrink-0 flex items-center gap-2 px-5 pt-2 pb-3">
             {isInspecting && editingRecurring ? (
               <>
                 <button
@@ -603,20 +608,21 @@ export function RecurringCalendarSheet({
                   onClick={async () => {
                     setSaving(true);
                     try {
+                      void hideMobileKeyboard();
                       await onDelete(editingRecurring.id);
                       onClose();
                     } finally {
                       setSaving(false);
                     }
                   }}
-                  className="nv-btn-tertiary w-full text-[13px] text-[var(--nv-danger)]"
+                  className="nv-btn-tertiary px-3.5 text-[13px] text-[var(--nv-danger)]"
                 >
                   Delete Monthly Alert
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="nv-btn-primary w-full px-5 text-[14px]"
+                  className="nv-btn-primary flex-1 px-5 text-[14px]"
                 >
                   <Check className="h-4 w-4" />
                   {saving ? "Saving..." : "Save Changes"}

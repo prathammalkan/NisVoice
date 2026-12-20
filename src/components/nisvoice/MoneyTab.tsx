@@ -364,6 +364,7 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings, onOpenNew }: 
                 <Search className="h-4 w-4 shrink-0 text-[var(--nv-muted)]" />
                 <input
                   type="search"
+                  enterKeyHint="search"
                   aria-label="Filter Recent Activity"
                   value={spendQuery}
                   onChange={(e) => setSpendQuery(e.target.value)}

@@ -340,6 +340,7 @@ export function TodayTab({ onEditReminder, onOpenSettings, onOpenNew }: TodayTab
             <Search className="h-4 w-4 shrink-0 text-[var(--nv-muted)]" />
             <input
               type="search"
+              enterKeyHint="search"
               aria-label="Search Schedule timeline"
               value={query}
               onChange={(e) => setQuery(e.target.value)}

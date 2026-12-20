@@ -10,6 +10,7 @@ import {
   type SupportedSpeechLocale,
 } from "@/lib/nisvoice/types";
 import { useModalA11y } from "@/lib/nisvoice/use-modal-a11y";
+import { hideMobileKeyboard } from "@/lib/nisvoice/use-mobile-keyboard";
 
 export interface AdvancedSettingsSheetProps {
   open: boolean;
@@ -72,6 +73,7 @@ function AdvancedSettingsSheetInner({
 
   const handleSaveGeminiKey = () => {
     const cleanGeminiKey = geminiDraft.trim();
+    void hideMobileKeyboard();
     void updateSettings(
       { geminiApiKey: cleanGeminiKey },
       cleanGeminiKey ? "Gemini key saved locally" : "Gemini key cleared"
@@ -111,10 +113,20 @@ function AdvancedSettingsSheetInner({
       importPassphrase
     );
     if (res.ok) {
+      void hideMobileKeyboard();
       setPendingEncryptedRaw(null);
       setImportPassphrase("");
     } else {
       setImportError(res.error ?? "Incorrect passphrase.");
+    }
+  };
+
+  const handlePlaintextExportWithPin = async () => {
+    const ok = await exportBackup(plainExportPin.trim());
+    if (ok) {
+      void hideMobileKeyboard();
+      setPlainExportPin("");
+      setShowPlainExportPinBox(false);
     }
   };
 
@@ -133,7 +145,7 @@ function AdvancedSettingsSheetInner({
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="nv-sheet-enter flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
+        className="nv-sheet-enter flex max-h-[95dvh] w-full max-w-md flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--nv-sheet-bg)] text-[var(--nv-ink)] overflow-hidden safe-bottom"
       >
         <div className="shrink-0 flex items-center justify-between gap-2 px-5 pt-4 pb-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -187,6 +199,7 @@ function AdvancedSettingsSheetInner({
                   id="nv-adv-gemini-key"
                   ref={geminiInputRef}
                   type="password"
+                  enterKeyHint="done"
                   aria-label="Gemini API key"
                   value={geminiDraft}
                   onChange={(e) => setGeminiDraft(e.target.value)}
@@ -313,9 +326,16 @@ function AdvancedSettingsSheetInner({
                   <div className="flex gap-2">
                     <input
                       type="password"
+                      enterKeyHint="done"
                       aria-label="Backup decryption passphrase"
                       value={importPassphrase}
                       onChange={(e) => setImportPassphrase(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleDecryptAndImport();
+                        }
+                      }}
                       placeholder="Passphrase"
                       className="nv-input min-w-0 flex-1 bg-[var(--nv-surface-1)] px-3 py-2 text-[13px]"
                     />
@@ -404,23 +424,24 @@ function AdvancedSettingsSheetInner({
                   <div className="flex gap-2">
                     <input
                       type="password"
+                      enterKeyHint="done"
                       aria-label="Current PIN for unencrypted export"
                       inputMode="numeric"
                       maxLength={8}
                       value={plainExportPin}
                       onChange={(e) => setPlainExportPin(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handlePlaintextExportWithPin();
+                        }
+                      }}
                       placeholder="Current PIN"
                       className="nv-input font-mono-num min-w-0 flex-1 bg-[var(--nv-surface-1)] px-3 py-2 text-[13px]"
                     />
                     <button
                       type="button"
-                      onClick={async () => {
-                        const ok = await exportBackup(plainExportPin.trim());
-                        if (ok) {
-                          setPlainExportPin("");
-                          setShowPlainExportPinBox(false);
-                        }
-                      }}
+                      onClick={() => void handlePlaintextExportWithPin()}
                       className="nv-btn-secondary px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
                     >
                       Verify &amp; Export

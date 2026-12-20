@@ -146,6 +146,9 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings, onOpenNew }: 
   const activeCurrency = snapshot.settings.currency ?? "INR";
 
   const [view, setView] = useState<MoneyView>("spending");
+  const [selectedGroupId, setSelectedGroupId] = useState<string>("");
+  const [showNewGroupForm, setShowNewGroupForm] = useState(false);
+  const [showAddGroupExpenseForm, setShowAddGroupExpenseForm] = useState(false);
   const [selectedDayIso, setSelectedDayIso] = useState<string>("");
   const [inspectedCurrency, setInspectedCurrency] = useState<SupportedCurrency | null>(
     null
@@ -238,7 +241,23 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings, onOpenNew }: 
     });
   }, [categoryFilter, snapshot.spends, spendQuery]);
 
+  const groups = useMemo(() => snapshot.tripGroups ?? [], [snapshot.tripGroups]);
+  const activeGroup = useMemo(
+    () => groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null,
+    [groups, selectedGroupId]
+  );
+
   const openNewSheet = () => {
+    if (view === "groups") {
+      if (activeGroup) {
+        setShowNewGroupForm(false);
+        setShowAddGroupExpenseForm(true);
+      } else {
+        setShowAddGroupExpenseForm(false);
+        setShowNewGroupForm(true);
+      }
+      return;
+    }
     onOpenNew?.(view === "splits" ? "split" : "spend");
   };
 
@@ -293,7 +312,19 @@ export function MoneyTab({ onEditSpend, onEditIou, onOpenSettings, onOpenNew }: 
         ]}
       />
 
-      {view === "groups" && <GroupSplitsView />}
+      {view === "groups" && (
+        <GroupSplitsView
+          selectedGroupId={selectedGroupId}
+          onSelectGroupId={(id) => {
+            setSelectedGroupId(id);
+            setShowAddGroupExpenseForm(false);
+          }}
+          showNewGroupForm={showNewGroupForm}
+          onSetShowNewGroupForm={setShowNewGroupForm}
+          showAddExpenseForm={showAddGroupExpenseForm}
+          onSetShowAddExpenseForm={setShowAddGroupExpenseForm}
+        />
+      )}
 
       {view === "spending" && (
         <div className="space-y-6">

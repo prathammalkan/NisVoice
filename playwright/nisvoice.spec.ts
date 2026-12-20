@@ -1014,4 +1014,51 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(sheet).toBeHidden();
     await expect(page.getByText("Metro")).toBeVisible();
   });
+
+  test("Money Groups +New prompts group creation when empty and uses open USD group currency under INR global default (CLOSE-01)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // Create a USD group by temporarily setting currency to USD
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByLabel("Preferred Currency").selectOption("USD");
+    await page.getByRole("button", { name: "Close settings" }).click();
+
+    await page.getByTestId("nav-tab-money").click();
+    await page.getByRole("button", { name: /^Groups$/i }).click();
+
+    // When no group exists yet, header +New prompts Create Group Ledger (not QuickAmount personal spend)
+    await page.getByTestId("money-new-btn").click();
+    await expect(page.getByTestId("quick-amount-sheet")).toHaveCount(0);
+    await expect(page.getByLabel("Group name")).toBeVisible();
+
+    await page.getByLabel("Group name").fill("NYC Trip");
+    await page.getByLabel("Group members").fill("You, Sam");
+    await page.getByRole("button", { name: "Create Group Ledger" }).click();
+    await expect(page.getByText(/· USD ·/)).toBeVisible();
+
+    // Switch global default currency back to INR while NYC Trip stays open in USD
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByLabel("Preferred Currency").selectOption("INR");
+    await page.getByRole("button", { name: "Close settings" }).click();
+    await expect(page.getByText(/· USD ·/)).toBeVisible();
+
+    // Tap header +New while NYC Trip (USD) is open: opens Group Expense form in USD, never personal Spend
+    await page.getByTestId("money-new-btn").click();
+    await expect(page.getByTestId("quick-amount-sheet")).toHaveCount(0);
+    await expect(page.getByPlaceholder("$ Amt")).toBeVisible();
+
+    await page.getByLabel("Expense title").fill("Subway Pass");
+    await page.getByLabel("Expense amount").fill("34");
+    await page.getByRole("button", { name: /Save Group Expense/i }).click();
+
+    await expect(page.getByText("Subway Pass")).toBeVisible();
+    await expect(page.getByText(/\$34\b/).first()).toBeVisible();
+
+    // Confirm zero personal INR spend was created
+    await page.getByRole("button", { name: /^Spending$/i }).click();
+    await expect(page.getByText("No expenses logged yet")).toBeVisible();
+    await expect(page.getByTestId("money-month-total")).toContainText("₹0");
+  });
 });

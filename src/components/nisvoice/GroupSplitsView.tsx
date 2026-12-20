@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -286,7 +286,23 @@ function EditGroupExpenseModal({
   );
 }
 
-export function GroupSplitsView() {
+interface GroupSplitsViewProps {
+  selectedGroupId: string;
+  onSelectGroupId: (id: string) => void;
+  showNewGroupForm: boolean;
+  onSetShowNewGroupForm: React.Dispatch<React.SetStateAction<boolean>>;
+  showAddExpenseForm: boolean;
+  onSetShowAddExpenseForm: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+export function GroupSplitsView({
+  selectedGroupId,
+  onSelectGroupId,
+  showNewGroupForm,
+  onSetShowNewGroupForm,
+  showAddExpenseForm,
+  onSetShowAddExpenseForm,
+}: GroupSplitsViewProps) {
   const {
     snapshot,
     createTripGroup,
@@ -298,15 +314,28 @@ export function GroupSplitsView() {
   } = useNisVoice();
 
   const groups = useMemo(() => snapshot.tripGroups ?? [], [snapshot.tripGroups]);
-  const [selectedGroupId, setSelectedGroupId] = useState<string>("");
   const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<string | null>(null);
   const [editingExpense, setEditingExpense] = useState<{
     groupId: string;
     expense: GroupExpenseEntry;
   } | null>(null);
   const [visibleLedgerCount, setVisibleLedgerCount] = useState(35);
-  const [showNewGroupForm, setShowNewGroupForm] = useState(false);
-  const [showAddExpenseForm, setShowAddExpenseForm] = useState(false);
+  const newGroupNameRef = useRef<HTMLInputElement | null>(null);
+  const addExpenseTitleRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (showNewGroupForm) {
+      newGroupNameRef.current?.scrollIntoView({ block: "nearest" });
+      newGroupNameRef.current?.focus();
+    }
+  }, [showNewGroupForm]);
+
+  useEffect(() => {
+    if (showAddExpenseForm) {
+      addExpenseTitleRef.current?.scrollIntoView({ block: "nearest" });
+      addExpenseTitleRef.current?.focus();
+    }
+  }, [showAddExpenseForm]);
 
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupDates, setNewGroupDates] = useState("");
@@ -349,10 +378,10 @@ export function GroupSplitsView() {
       memberList
     );
     void hideMobileKeyboard();
-    setSelectedGroupId(created.id);
+    onSelectGroupId(created.id);
     setNewGroupName("");
     setNewGroupDates("");
-    setShowNewGroupForm(false);
+    onSetShowNewGroupForm(false);
   };
 
   const handleAddExpense = async (e: React.FormEvent) => {
@@ -379,7 +408,7 @@ export function GroupSplitsView() {
 
     setExpTitle("");
     setExpAmount("");
-    setShowAddExpenseForm(false);
+    onSetShowAddExpenseForm(false);
   };
 
   return (
@@ -391,7 +420,7 @@ export function GroupSplitsView() {
             <button
               key={g.id}
               type="button"
-              onClick={() => setSelectedGroupId(g.id)}
+              onClick={() => onSelectGroupId(g.id)}
               className={`nv-press min-h-[44px] shrink-0 rounded-full px-4 py-2 text-[12px] font-semibold ${
                 activeGroup?.id === g.id
                   ? "bg-[var(--nv-ink)] text-[var(--nv-canvas)]"
@@ -405,7 +434,7 @@ export function GroupSplitsView() {
 
         <button
           type="button"
-          onClick={() => setShowNewGroupForm((v) => !v)}
+          onClick={() => onSetShowNewGroupForm((v) => !v)}
           className="nv-btn-secondary shrink-0 px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
         >
           {showNewGroupForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
@@ -421,6 +450,7 @@ export function GroupSplitsView() {
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <input
+                ref={newGroupNameRef}
                 type="text"
                 enterKeyHint="next"
                 aria-label="Group name"
@@ -472,7 +502,7 @@ export function GroupSplitsView() {
           </div>
           <button
             type="button"
-            onClick={() => setShowNewGroupForm(true)}
+            onClick={() => onSetShowNewGroupForm(true)}
             className="nv-btn-primary px-6 text-[13px]"
           >
             <Plus className="h-4 w-4" />
@@ -528,7 +558,7 @@ export function GroupSplitsView() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowAddExpenseForm((v) => !v)}
+                  onClick={() => onSetShowAddExpenseForm((v) => !v)}
                   className="nv-btn-secondary shrink-0 px-3.5 text-[12px] text-[var(--nv-accent-ink)]"
                 >
                   <Plus className="h-3.5 w-3.5 shrink-0" />
@@ -555,7 +585,7 @@ export function GroupSplitsView() {
                     onClick={async () => {
                       const targetId = activeGroup.id;
                       setConfirmDeleteGroupId(null);
-                      if (selectedGroupId === targetId) setSelectedGroupId("");
+                      if (selectedGroupId === targetId) onSelectGroupId("");
                       await deleteTripGroup(targetId);
                     }}
                     className="nv-press min-h-[44px] rounded-full bg-[var(--nv-danger)] px-3.5 py-2 text-[11px] font-semibold text-white"
@@ -594,6 +624,7 @@ export function GroupSplitsView() {
               >
                 <div className="grid grid-cols-3 gap-2">
                   <input
+                    ref={addExpenseTitleRef}
                     type="text"
                     enterKeyHint="next"
                     aria-label="Expense title"

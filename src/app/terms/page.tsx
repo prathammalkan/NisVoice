@@ -12,7 +12,7 @@ const TERMS_SECTIONS = [
   {
     num: "01",
     title: "Operator & Scope",
-    body: "NisVoice (com.nisvoice.app) is a personal expense, Friend split, Schedule alert, and local Vault utility operated by NisFlow (Contact: Pratham Malkan, prathammalkan04@gmail.com). By installing or using the web, Android, or iOS application, you agree to these Terms.",
+    body: "NisVoice (com.nisvoice.app) is a personal expense, Friend split, Schedule alert, and local Vault utility operated by NisFlow (Contact: Pratham Malkan, prathammalkan04@gmail.com). By installing or using the web or Android application, you agree to these Terms.",
   },
   {
     num: "02",

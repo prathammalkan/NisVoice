@@ -217,6 +217,12 @@ test.describe("NisVoice pre-release E2E suite", () => {
     }
 
     await expect(page.getByLabel("Google Account Email")).toBeVisible();
+
+    await page.goto("/terms/");
+    const termsText = await page.locator("main").innerText();
+    expect(termsText).toContain("the web or Android application");
+    expect(termsText).not.toMatch(/web,\s*Android,\s*or\s*iOS/i);
+
     expect(errors).toEqual([]);
   });
 

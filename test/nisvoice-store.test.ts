@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDropInput } from '../src/lib/nisvoice/parser.ts';
 import { MemoryStorageDriver } from '../src/lib/nisvoice/storage.ts';
-import { NisVoiceStore, getNextOccurrence, snapshotHasDemoData, snapshotHasRealData } from '../src/lib/nisvoice/store.ts';
-import { scheduleRecurringAlarms, type NotificationDriver } from '../src/lib/nisvoice/native/notifications.ts';
+import { NisVoiceStore, getNextOccurrence, snapshotHasDemoData, snapshotHasRealData, stripNotificationIdsForTransport } from '../src/lib/nisvoice/store.ts';
+import { scheduleRecurringAlarms, scheduleReminderAlarms, type NotificationDriver } from '../src/lib/nisvoice/native/notifications.ts';
 
 const NOW = new Date('2026-12-16T10:00:00.000Z');
 
@@ -598,4 +598,169 @@ test('NV-S19: RECUR-05 reconcileRecurringEvents rolls past occurrences to next m
       scheduleRecurringAlarms(item, true, currentNow, mockNotifDriver),
   });
   assert.equal(secondRun.length, 0);
+});
+
+test('NV-S20: CLOSE-02 strips notificationIds on export/sync and reschedules both reminders and recurring events on receiving device', async () => {
+  // Source Device A with active future reminder + future recurring event holding source OS notification IDs
+  const storeA = new NisVoiceStore(new MemoryStorageDriver());
+  await storeA.hydrate();
+
+  const remFuture = new Date('2026-12-20T18:00:00.000Z').toISOString();
+  const committed = await storeA.commitDrop(
+    'Cancel Netflix trial Dec 20',
+    [
+      {
+        kind: 'reminder',
+        title: 'Cancel Netflix trial',
+        reminderKind: 'trial_exit',
+        dueAt: remFuture,
+        duePrecision: 'exact_time',
+        alertOffsetsHours: [48, 12, 0],
+        confidence: 1,
+        rawClause: 'Cancel Netflix trial Dec 20',
+      },
+    ],
+    'text',
+    NOW
+  );
+  await storeA.attachReminderNotificationIds(committed.reminders[0].id, [91001, 91002]);
+
+  const evA = await storeA.addRecurringEvent(
+    { title: 'Prime Video', type: 'Subscription', dayOfMonth: 25, autopayMode: 'card' },
+    NOW
+  );
+  await storeA.attachRecurringNotificationState(evA.id, [92001, 92002], evA.scheduledForOccurrenceAt!);
+
+  // 1) Exported backup must strip device-local notificationIds completely
+  const exportedJson = storeA.exportBackupJson(NOW);
+  const parsedExport = JSON.parse(exportedJson) as {
+    snapshot: {
+      reminders: Array<Record<string, unknown>>;
+      recurringEvents: Array<Record<string, unknown>>;
+    };
+  };
+  assert.equal('notificationIds' in parsedExport.snapshot.reminders[0], false);
+  assert.equal('notificationIds' in parsedExport.snapshot.recurringEvents[0], false);
+
+  // 2) Receiving Device B imports backup (also simulate legacy payload carrying stale IDs + future scheduledForOccurrenceAt)
+  const storeB = new NisVoiceStore(new MemoryStorageDriver());
+  await storeB.hydrate();
+  const importRes = await storeB.importBackupJson(exportedJson, 'replace');
+  assert.equal(importRes.ok, true);
+  assert.deepEqual(storeB.getSnapshot().reminders[0].notificationIds, []);
+  assert.deepEqual(storeB.getSnapshot().recurringEvents[0].notificationIds, []);
+
+  const scheduledOnB: Array<{ reminderId: string; id: number }> = [];
+  const mockDriverB: NotificationDriver = {
+    ensureChannelAndPermission: async () => true,
+    schedule: async (items) => {
+      scheduledOnB.push(...items.map((i) => ({ reminderId: i.reminderId, id: i.id })));
+    },
+    cancel: async () => {},
+  };
+
+  const recResB = await storeB.reconcilePendingNotifications(NOW, {
+    cancelAlarms: (ids) => mockDriverB.cancel(ids),
+    scheduleReminderAlarms: (rem, curNow) => scheduleReminderAlarms(rem, true, curNow, mockDriverB),
+    scheduleRecurringAlarms: (ev, curNow) => scheduleRecurringAlarms(ev, true, curNow, mockDriverB),
+    includeUnscheduled: true,
+  });
+
+  assert.equal(recResB.scheduledReminderIds.length, 1);
+  assert.equal(recResB.recurringResults.length, 1);
+  assert.ok(storeB.getSnapshot().reminders[0].notificationIds.length >= 2);
+  assert.ok((storeB.getSnapshot().recurringEvents[0].notificationIds?.length ?? 0) >= 2);
+  assert.ok(scheduledOnB.some((s) => s.reminderId === committed.reminders[0].id));
+  assert.ok(scheduledOnB.some((s) => s.reminderId === evA.id));
+
+  // Verify importing a payload that still carries stale notificationIds [8888, 9999] + future scheduledForOccurrenceAt ALSO resets & reschedules
+  const stalePayload = JSON.stringify({
+    app: 'NisVoice',
+    schemaVersion: 1,
+    snapshot: {
+      ...parsedExport.snapshot,
+      reminders: [{ ...parsedExport.snapshot.reminders[0], notificationIds: [8888] }],
+      recurringEvents: [
+        {
+          ...parsedExport.snapshot.recurringEvents[0],
+          notificationIds: [9999],
+          scheduledForOccurrenceAt: evA.scheduledForOccurrenceAt,
+        },
+      ],
+    },
+  });
+  const storeB2 = new NisVoiceStore(new MemoryStorageDriver());
+  await storeB2.importBackupJson(stalePayload, 'replace');
+  assert.deepEqual(storeB2.getSnapshot().reminders[0].notificationIds, []);
+  assert.deepEqual(storeB2.getSnapshot().recurringEvents[0].notificationIds, []);
+
+  // 3) Simulated Cloud Sync pull into Device C with stale local ID [777] overwritten by LWW newer remote row
+  const storeC = new NisVoiceStore(new MemoryStorageDriver());
+  await storeC.hydrate();
+  await storeC.commitDrop(
+    'Old Netflix',
+    [
+      {
+        kind: 'reminder',
+        title: 'Old Netflix',
+        reminderKind: 'trial_exit',
+        dueAt: remFuture,
+        duePrecision: 'exact_time',
+        alertOffsetsHours: [48, 12, 0],
+        confidence: 1,
+        rawClause: 'Old Netflix',
+      },
+    ],
+    'text',
+    NOW
+  );
+  // Make Store C hold the same reminder id with stale local alarm 777 & older updatedAt
+  const localRem = { ...committed.reminders[0], updatedAt: '2026-12-16T09:00:00.000Z', notificationIds: [777] };
+  await storeC.updateReminder(localRem);
+  await storeC.attachReminderNotificationIds(localRem.id, [777]);
+
+  const strippedRemoteRem = stripNotificationIdsForTransport({
+    ...committed.reminders[0],
+    updatedAt: '2026-12-16T11:00:00.000Z',
+  });
+  const strippedRemoteRec = stripNotificationIdsForTransport(evA);
+  assert.equal('notificationIds' in strippedRemoteRem, false);
+  assert.equal('notificationIds' in strippedRemoteRec, false);
+
+  const cancelledOnC: number[][] = [];
+  const scheduledOnC: string[] = [];
+  const driverC: NotificationDriver = {
+    ensureChannelAndPermission: async () => true,
+    schedule: async (items) => {
+      scheduledOnC.push(...items.map((i) => i.reminderId));
+    },
+    cancel: async (ids) => {
+      cancelledOnC.push(ids);
+    },
+  };
+
+  await storeC.mergeCloudItems(
+    {
+      spends: [],
+      ious: [],
+      reminders: [strippedRemoteRem as unknown as typeof localRem],
+      notes: [],
+      drops: [],
+      recurringEvents: [strippedRemoteRec as unknown as typeof evA],
+    },
+    { cancelStaleAlarms: (ids) => driverC.cancel(ids) }
+  );
+
+  assert.deepEqual(cancelledOnC[0], [777]);
+  const syncRes = await storeC.reconcilePendingNotifications(NOW, {
+    cancelAlarms: (ids) => driverC.cancel(ids),
+    scheduleReminderAlarms: (rem, curNow) => scheduleReminderAlarms(rem, true, curNow, driverC),
+    scheduleRecurringAlarms: (ev, curNow) => scheduleRecurringAlarms(ev, true, curNow, driverC),
+    includeUnscheduled: true,
+  });
+
+  assert.ok(syncRes.scheduledReminderIds.includes(localRem.id));
+  assert.ok(syncRes.recurringResults.some((r) => r.id === evA.id));
+  assert.ok(scheduledOnC.includes(localRem.id));
+  assert.ok(scheduledOnC.includes(evA.id));
 });

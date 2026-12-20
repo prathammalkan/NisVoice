@@ -74,7 +74,7 @@ export const ReminderEntrySchema = z.object({
   createdAt: z.string().min(8).max(64),
   completedAt: z.string().max(64).optional(),
   updatedAt: z.string().max(64).optional(),
-  notificationIds: z.array(z.number().int().nonnegative()).max(12),
+  notificationIds: z.array(z.number().int().nonnegative()).max(12).optional().default([]),
   rawClause: z.string().max(600),
   isDemo: z.boolean().optional(),
 });

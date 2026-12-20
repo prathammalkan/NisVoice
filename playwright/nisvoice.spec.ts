@@ -1061,4 +1061,61 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByText("No expenses logged yet")).toBeVisible();
     await expect(page.getByTestId("money-month-total")).toContainText("₹0");
   });
+
+  test("Restoring a backup with future reminders and recurring alerts strips notificationIds and triggers scheduling on new device (CLOSE-02)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // Add future reminder and future monthly alert
+    await page.getByLabel("Capture note or transaction").fill("Prime 7 day trial ends Sunday");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("notif-rationale-banner")).toBeVisible();
+    await page.getByTestId("confirm-notif-rationale-btn").click();
+    await expect(page.getByTestId("notif-rationale-banner")).toHaveCount(0);
+
+    await page.getByTestId("nav-tab-today").click();
+    await page.getByRole("button", { name: /^Calendar$/i }).click();
+    await page.getByRole("button", { name: /Add Recurring/i }).click();
+    await page.getByLabel("Recurring alert title").fill("Cloud Backup Test");
+    await page.getByRole("button", { name: "Save Monthly Alert" }).click();
+    await expect(page.getByText(/Cloud Backup Test — alerts set for/i)).toBeVisible();
+
+    // Export JSON backup and verify transport stripping of notificationIds
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByTestId("settings-advanced-row").click();
+    const advSheet = page.getByTestId("advanced-settings-sheet");
+    const dlPromise = page.waitForEvent("download");
+    await advSheet.getByRole("button", { name: /Export Unencrypted JSON/i }).click();
+    await advSheet.getByRole("button", { name: /Export Unencrypted JSON Anyway/i }).click();
+    const dl = await dlPromise;
+    const chunks: Buffer[] = [];
+    for await (const c of await dl.createReadStream()) {
+      chunks.push(Buffer.from(c));
+    }
+    const exportedText = Buffer.concat(chunks).toString("utf8");
+    expect(exportedText).toContain("Cloud Backup Test");
+    expect(exportedText).not.toContain('"notificationIds"');
+    await advSheet.getByRole("button", { name: "Done", exact: true }).click();
+
+    // Wipe to simulate clean/new device, then import backup
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
+    await page.getByRole("button", { name: /Erase All Data/i }).click();
+    await page.getByRole("button", { name: /Confirm Wipe/i }).click();
+
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByTestId("settings-advanced-row").click();
+    await advSheet.getByLabel("Import .nisvault or .json backup file").setInputFiles({
+      name: dl.suggestedFilename(),
+      mimeType: "application/json",
+      buffer: Buffer.from(exportedText, "utf8"),
+    });
+    await advSheet.getByRole("button", { name: "Done", exact: true }).click();
+
+    // Restored reminders + recurring events must prompt scheduling rather than staying silently unscheduled
+    await expect(page.getByTestId("notif-rationale-banner")).toBeVisible();
+    await page.getByTestId("confirm-notif-rationale-btn").click();
+    await expect(page.getByText("Alert reminders enabled")).toBeVisible();
+  });
 });

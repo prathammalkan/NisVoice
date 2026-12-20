@@ -403,3 +403,44 @@ test('NV-SEC10: AUD-002 aborts on transient profile select errors and never clob
   assert.equal(salt, 'canonical_winner_salt_123');
   assert.deepEqual(capturedUpsertOpts, { onConflict: 'user_id', ignoreDuplicates: true });
 });
+
+test('NV-SEC11: CLOSE-02 cloud pull validation accepts stripped reminders and recurring events without source notificationIds', async () => {
+  const futureIso = new Date('2026-12-22T18:00:00.000Z').toISOString();
+  const pulled = await validatePulledCloudRows([
+    {
+      item_id: 'rem_stripped_1',
+      item_type: 'reminder',
+      payload: {
+        id: 'rem_stripped_1',
+        dropId: 'drop_r1',
+        title: 'Cancel Spotify Trial',
+        kind: 'trial_exit',
+        dueAt: futureIso,
+        duePrecision: 'exact_time',
+        alertOffsetsHours: [48, 12, 0],
+        completed: false,
+        createdAt: NOW.toISOString(),
+        rawClause: 'Cancel Spotify Trial',
+      },
+      deleted_at: null,
+    },
+    {
+      item_id: 'rec_stripped_1',
+      item_type: 'recurring',
+      payload: {
+        id: 'rec_stripped_1',
+        title: 'Fiber Internet',
+        type: 'EMI / Bill',
+        dayOfMonth: 24,
+        createdAt: NOW.toISOString(),
+        scheduledForOccurrenceAt: new Date('2026-12-24T23:30:00.000Z').toISOString(),
+      },
+      deleted_at: null,
+    },
+  ]);
+
+  assert.equal(pulled.reminders.length, 1);
+  assert.deepEqual(pulled.reminders[0].notificationIds, []);
+  assert.equal(pulled.recurringEvents.length, 1);
+  assert.equal(pulled.recurringEvents[0].notificationIds, undefined);
+});

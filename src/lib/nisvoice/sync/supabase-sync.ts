@@ -20,6 +20,7 @@ import {
   VaultNoteSchema,
 } from '../schemas.ts';
 import type { NisVoiceSnapshot } from '../storage.ts';
+import { stripNotificationIdsForTransport } from '../store.ts';
 import type {
   CaptureDrop,
   IouEntry,
@@ -471,7 +472,7 @@ export async function pushSnapshotToSupabase(
     ...snapshot.reminders.map((r) => ({
       item_id: r.id,
       item_type: 'reminder' as const,
-      rawItem: r,
+      rawItem: stripNotificationIdsForTransport(r),
       client_updated_at: r.updatedAt ?? r.completedAt ?? r.createdAt,
     })),
     ...snapshot.notes.map((n) => ({
@@ -495,7 +496,7 @@ export async function pushSnapshotToSupabase(
     ...(snapshot.recurringEvents ?? []).map((ev) => ({
       item_id: ev.id,
       item_type: 'recurring' as const,
-      rawItem: ev,
+      rawItem: stripNotificationIdsForTransport(ev),
       client_updated_at: ev.updatedAt ?? ev.createdAt,
     })),
   ];

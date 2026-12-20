@@ -67,6 +67,30 @@ function generateLocalId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+export function stripNotificationIdsForTransport<T extends { notificationIds?: number[] }>(
+  item: T
+): Omit<T, 'notificationIds'> {
+  const copy = { ...item };
+  delete copy.notificationIds;
+  return copy;
+}
+
+function resetIncomingReminderNotification(rem: ReminderEntry): ReminderEntry {
+  return {
+    ...rem,
+    notificationIds: [],
+  };
+}
+
+function resetIncomingRecurringNotification(ev: RecurringEvent): RecurringEvent {
+  const copy: RecurringEvent = {
+    ...ev,
+    notificationIds: [],
+  };
+  delete copy.scheduledForOccurrenceAt;
+  return copy;
+}
+
 export interface SearchHits {
   spends: SpendEntry[];
   ious: IouEntry[];
@@ -801,7 +825,10 @@ export class NisVoiceStore {
     if (changed) await this.emitAndPersist();
   }
 
-  getRecurringRolloverCandidates(now: Date = new Date()): Array<{
+  getRecurringRolloverCandidates(
+    now: Date = new Date(),
+    includeUnscheduled = false
+  ): Array<{
     event: RecurringEvent;
     nextOccurrenceIso: string;
     staleNotificationIds: number[];
@@ -819,7 +846,9 @@ export class NisVoiceStore {
         : Number.NaN;
       const passedOrMissing =
         !Number.isFinite(scheduledMs) || scheduledMs <= nowMs;
-      if (passedOrMissing || ev.scheduledForOccurrenceAt !== nextIso) {
+      const unscheduledLocally =
+        includeUnscheduled && (ev.notificationIds?.length ?? 0) === 0;
+      if (passedOrMissing || ev.scheduledForOccurrenceAt !== nextIso || unscheduledLocally) {
         candidates.push({
           event: { ...ev },
           nextOccurrenceIso: nextIso,
@@ -835,6 +864,7 @@ export class NisVoiceStore {
     hooks?: {
       cancelAlarms?: (ids: number[]) => Promise<void>;
       scheduleAlarms?: (event: RecurringEvent, now: Date) => Promise<number[]>;
+      includeUnscheduled?: boolean;
     }
   ): Promise<
     Array<{
@@ -844,7 +874,10 @@ export class NisVoiceStore {
       scheduledIds: number[];
     }>
   > {
-    const candidates = this.getRecurringRolloverCandidates(now);
+    const candidates = this.getRecurringRolloverCandidates(
+      now,
+      Boolean(hooks?.includeUnscheduled)
+    );
     if (candidates.length === 0) return [];
 
     const results: Array<{
@@ -896,6 +929,44 @@ export class NisVoiceStore {
     };
     await this.emitAndPersist();
     return results;
+  }
+
+  async reconcilePendingNotifications(
+    now: Date = new Date(),
+    hooks?: {
+      cancelAlarms?: (ids: number[]) => Promise<void>;
+      scheduleReminderAlarms?: (rem: ReminderEntry, now: Date) => Promise<number[]>;
+      scheduleRecurringAlarms?: (event: RecurringEvent, now: Date) => Promise<number[]>;
+      includeUnscheduled?: boolean;
+    }
+  ): Promise<{
+    scheduledReminderIds: string[];
+    recurringResults: Array<{
+      id: string;
+      nextOccurrenceIso: string;
+      cancelledIds: number[];
+      scheduledIds: number[];
+    }>;
+  }> {
+    const recurringResults = await this.reconcileRecurringEvents(now, {
+      cancelAlarms: hooks?.cancelAlarms,
+      scheduleAlarms: hooks?.scheduleRecurringAlarms,
+      includeUnscheduled: hooks?.includeUnscheduled ?? true,
+    });
+
+    const scheduledReminderIds: string[] = [];
+    if (hooks?.scheduleReminderAlarms) {
+      for (const rem of this.snapshot.reminders) {
+        if (rem.completed || rem.notificationIds.length > 0) continue;
+        const ids = await hooks.scheduleReminderAlarms(rem, now);
+        if (ids.length > 0) {
+          await this.attachReminderNotificationIds(rem.id, ids);
+          scheduledReminderIds.push(rem.id);
+        }
+      }
+    }
+
+    return { scheduledReminderIds, recurringResults };
   }
 
   async deleteRecurringEvent(id: string): Promise<number[]> {
@@ -1559,7 +1630,7 @@ export class NisVoiceStore {
   }
 
   exportBackupJson(now: Date = new Date()): string {
-    // Strip sensitive local lock/API credentials from portable exports
+    // Strip sensitive local lock/API credentials and device-local OS notificationIds
     const cleanSnapshot = cloneSnapshot(this.snapshot);
     cleanSnapshot.settings = {
       ...cleanSnapshot.settings,
@@ -1568,11 +1639,16 @@ export class NisVoiceStore {
       geminiApiKey: '',
       cloudSyncPassphrase: '',
     };
-    const envelope: BackupEnvelope = {
+    const transportSnapshot = {
+      ...cleanSnapshot,
+      reminders: cleanSnapshot.reminders.map(stripNotificationIdsForTransport),
+      recurringEvents: cleanSnapshot.recurringEvents.map(stripNotificationIdsForTransport),
+    };
+    const envelope = {
       app: 'NisVoice',
       schemaVersion: 1,
       exportedAt: now.toISOString(),
-      snapshot: cleanSnapshot,
+      snapshot: transportSnapshot,
     };
     return JSON.stringify(envelope, null, 2);
   }
@@ -1590,7 +1666,10 @@ export class NisVoiceStore {
     rawJson: string,
     mode: 'replace' | 'merge' = 'replace',
     passphrase?: string
-  ): Promise<{ ok: true; importedCount: number } | { ok: false; error: string }> {
+  ): Promise<
+    | { ok: true; importedCount: number; cancelledNotificationIds: number[] }
+    | { ok: false; error: string }
+  > {
     let parsed: unknown;
     try {
       parsed = sanitizeParsedJsonTree(JSON.parse(rawJson));
@@ -1652,9 +1731,25 @@ export class NisVoiceStore {
       };
     }
 
+    const normalizedReminders = valid.reminders.map(resetIncomingReminderNotification);
+    const normalizedRecurring = (valid.recurringEvents ?? []).map(
+      resetIncomingRecurringNotification
+    );
+    const cancelledNotificationIds =
+      mode === 'replace'
+        ? [
+            ...this.snapshot.reminders.flatMap((r) => r.notificationIds),
+            ...(this.snapshot.recurringEvents ?? []).flatMap(
+              (ev) => ev.notificationIds ?? []
+            ),
+          ]
+        : [];
+
     if (mode === 'replace') {
       this.snapshot = {
         ...valid,
+        reminders: normalizedReminders,
+        recurringEvents: normalizedRecurring,
         settings: this.snapshot.settings,
       };
     } else {
@@ -1671,7 +1766,7 @@ export class NisVoiceStore {
         ...this.snapshot,
         spends: mergeById(this.snapshot.spends, valid.spends),
         ious: mergeById(this.snapshot.ious, valid.ious),
-        reminders: mergeById(this.snapshot.reminders, valid.reminders),
+        reminders: mergeById(this.snapshot.reminders, normalizedReminders),
         notes: mergeById(this.snapshot.notes, valid.notes),
         drops: mergeById(this.snapshot.drops, valid.drops).slice(0, 150),
         tripGroups: mergeById(
@@ -1680,7 +1775,7 @@ export class NisVoiceStore {
         ),
         recurringEvents: mergeById(
           this.snapshot.recurringEvents ?? [],
-          valid.recurringEvents ?? []
+          normalizedRecurring
         ),
       };
     }
@@ -1689,24 +1784,30 @@ export class NisVoiceStore {
     const importedCount =
       valid.spends.length +
       valid.ious.length +
-      valid.reminders.length +
+      normalizedReminders.length +
       valid.notes.length +
       (valid.tripGroups?.length ?? 0) +
-      (valid.recurringEvents?.length ?? 0);
-    return { ok: true, importedCount };
+      normalizedRecurring.length;
+    return { ok: true, importedCount, cancelledNotificationIds };
   }
 
-  async mergeCloudItems(incoming: {
-    spends: SpendEntry[];
-    ious: IouEntry[];
-    reminders: ReminderEntry[];
-    notes: VaultNote[];
-    drops: CaptureDrop[];
-    tripGroups?: TripGroup[];
-    recurringEvents?: RecurringEvent[];
-    deletedIds?: string[];
-  }): Promise<number> {
+  async mergeCloudItems(
+    incoming: {
+      spends: SpendEntry[];
+      ious: IouEntry[];
+      reminders: ReminderEntry[];
+      notes: VaultNote[];
+      drops: CaptureDrop[];
+      tripGroups?: TripGroup[];
+      recurringEvents?: RecurringEvent[];
+      deletedIds?: string[];
+    },
+    hooks?: {
+      cancelStaleAlarms?: (ids: number[]) => Promise<void>;
+    }
+  ): Promise<number> {
     const deletedSet = new Set(incoming.deletedIds ?? []);
+    const staleLocalNotificationIds: number[] = [];
 
     const resolveItemTimestampMs = (item: {
       updatedAt?: string;
@@ -1742,20 +1843,31 @@ export class NisVoiceStore {
         completedAt?: string;
         createdAt?: string;
         occurredAt?: string;
+        notificationIds?: number[];
       },
     >(
       local: T[],
-      remote: T[]
+      remote: T[],
+      onRemoteAccepted?: (item: T) => T
     ): T[] => {
       const byId = new Map<string, T>();
       for (const item of local) {
-        if (!deletedSet.has(item.id)) byId.set(item.id, item);
+        if (deletedSet.has(item.id)) {
+          if (item.notificationIds?.length) {
+            staleLocalNotificationIds.push(...item.notificationIds);
+          }
+          continue;
+        }
+        byId.set(item.id, item);
       }
       for (const item of remote) {
         if (deletedSet.has(item.id)) continue;
         const existing = byId.get(item.id);
         if (!existing || resolveItemTimestampMs(item) > resolveItemTimestampMs(existing)) {
-          byId.set(item.id, item);
+          if (existing?.notificationIds?.length) {
+            staleLocalNotificationIds.push(...existing.notificationIds);
+          }
+          byId.set(item.id, onRemoteAccepted ? onRemoteAccepted(item) : item);
         }
       }
       return Array.from(byId.values());
@@ -1765,7 +1877,8 @@ export class NisVoiceStore {
     const nextIous = mergeList(this.snapshot.ious, incoming.ious);
     const nextReminders = mergeList(
       this.snapshot.reminders,
-      incoming.reminders
+      incoming.reminders,
+      resetIncomingReminderNotification
     );
     const nextNotes = mergeList(this.snapshot.notes, incoming.notes);
     const nextDrops = mergeList(this.snapshot.drops, incoming.drops).slice(
@@ -1778,7 +1891,8 @@ export class NisVoiceStore {
     );
     const nextRecurring = mergeList(
       this.snapshot.recurringEvents ?? [],
-      incoming.recurringEvents ?? []
+      incoming.recurringEvents ?? [],
+      resetIncomingRecurringNotification
     );
 
     this.snapshot = {
@@ -1793,6 +1907,9 @@ export class NisVoiceStore {
     };
 
     await this.emitAndPersist();
+    if (staleLocalNotificationIds.length > 0 && hooks?.cancelStaleAlarms) {
+      await hooks.cancelStaleAlarms(staleLocalNotificationIds);
+    }
     return (
       incoming.spends.length +
       incoming.ious.length +

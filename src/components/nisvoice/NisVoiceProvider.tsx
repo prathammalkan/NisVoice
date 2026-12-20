@@ -21,7 +21,6 @@ import type { BiometryCapability } from "@/lib/nisvoice/native/security-bridge";
 import {
   computeAlertSchedule,
   formatMoney,
-  getNextOccurrence,
   normalizePersonKey,
   recurringEventToReminderEntry,
 } from "@/lib/nisvoice/ledger-math";
@@ -347,30 +346,65 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const reconcileRecurringAlarms = useCallback(
-    async (now: Date = new Date()) => {
+    async (
+      now: Date = new Date(),
+      options?: { includeUnscheduled?: boolean; schedulePendingReminders?: boolean }
+    ) => {
       const enabled = store.getSnapshot().settings.notificationsEnabled;
       let needsRationale = false;
-      await store.reconcileRecurringEvents(now, {
-        cancelAlarms: (ids) => cancelReminderAlarms(ids),
-        scheduleAlarms: async (ev, currentNow) => {
-          if (!enabled) return [];
-          const asReminder = recurringEventToReminderEntry(ev, currentNow);
-          if (!hasSeenNotifRationale()) {
-            if (
-              computeAlertSchedule(
-                asReminder.dueAt,
-                asReminder.alertOffsetsHours,
-                currentNow,
-                asReminder.kind
-              ).length > 0
-            ) {
-              needsRationale = true;
-            }
-            return [];
+
+      const scheduleRec = async (ev: RecurringEvent, currentNow: Date) => {
+        if (!enabled) return [];
+        const asReminder = recurringEventToReminderEntry(ev, currentNow);
+        if (!hasSeenNotifRationale()) {
+          if (
+            computeAlertSchedule(
+              asReminder.dueAt,
+              asReminder.alertOffsetsHours,
+              currentNow,
+              asReminder.kind
+            ).length > 0
+          ) {
+            needsRationale = true;
           }
-          return scheduleRecurringAlarms(ev, true, currentNow);
-        },
-      });
+          return [];
+        }
+        return scheduleRecurringAlarms(ev, true, currentNow);
+      };
+
+      const scheduleRem = async (rem: ReminderEntry, currentNow: Date) => {
+        if (!enabled || rem.completed) return [];
+        if (!hasSeenNotifRationale()) {
+          if (
+            computeAlertSchedule(
+              rem.dueAt,
+              rem.alertOffsetsHours,
+              currentNow,
+              rem.kind
+            ).length > 0
+          ) {
+            needsRationale = true;
+          }
+          return [];
+        }
+        return scheduleReminderAlarms(rem, true, currentNow);
+      };
+
+      if (options?.schedulePendingReminders) {
+        await store.reconcilePendingNotifications(now, {
+          cancelAlarms: (ids) => cancelReminderAlarms(ids),
+          scheduleReminderAlarms: scheduleRem,
+          scheduleRecurringAlarms: scheduleRec,
+          includeUnscheduled: options?.includeUnscheduled ?? true,
+        });
+      } else {
+        await store.reconcileRecurringEvents(now, {
+          cancelAlarms: (ids) => cancelReminderAlarms(ids),
+          scheduleAlarms: scheduleRec,
+          includeUnscheduled: options?.includeUnscheduled,
+        });
+      }
+
       if (needsRationale) {
         setPendingNotificationPrompt(true);
       }
@@ -383,25 +417,13 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     setPendingNotificationPrompt(false);
     const snap = store.getSnapshot();
     if (!snap.settings.notificationsEnabled) return;
-    const now = new Date();
-    for (const rem of snap.reminders) {
-      if (!rem.completed && rem.notificationIds.length === 0) {
-        const ids = await scheduleReminderAlarms(rem, true, now);
-        if (ids.length > 0) {
-          await store.attachReminderNotificationIds(rem.id, ids);
-        }
-      }
-    }
-    for (const ev of snap.recurringEvents ?? []) {
-      if ((ev.notificationIds?.length ?? 0) === 0) {
-        const nextDueIso = getNextOccurrence(ev, now).toISOString();
-        const ids = await scheduleRecurringAlarms(ev, true, now);
-        await store.attachRecurringNotificationState(ev.id, ids, nextDueIso);
-      }
-    }
+    await reconcileRecurringAlarms(new Date(), {
+      includeUnscheduled: true,
+      schedulePendingReminders: true,
+    });
     void hapticSuccess(snap.settings.hapticsEnabled);
     showToast("Alert reminders enabled");
-  }, [showToast, store]);
+  }, [reconcileRecurringAlarms, showToast, store]);
 
   const dismissNotificationRationale = useCallback(() => {
     setNotifRationaleSeen(true);
@@ -1399,7 +1421,13 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     async (rawJson: string, mode: "replace" | "merge", passphrase?: string) => {
       const res = await store.importBackupJson(rawJson, mode, passphrase);
       if (res.ok) {
-        await reconcileRecurringAlarms();
+        if (res.cancelledNotificationIds.length > 0) {
+          await cancelReminderAlarms(res.cancelledNotificationIds);
+        }
+        await reconcileRecurringAlarms(new Date(), {
+          includeUnscheduled: true,
+          schedulePendingReminders: true,
+        });
         void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
         showToast(`Imported ${res.importedCount} items`);
         return { ok: true };
@@ -1443,20 +1471,13 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       await store.updateSettings({ syncOwnerUserId: pullRes.userId });
     }
 
-    await store.mergeCloudItems(pullRes.items);
-    await reconcileRecurringAlarms();
-    const mergedSnap = store.getSnapshot();
-
-    for (const rem of mergedSnap.reminders) {
-      if (!rem.completed && rem.notificationIds.length === 0) {
-        await scheduleReminderWithRationale(rem, mergedSnap.settings.notificationsEnabled);
-      }
-    }
-    for (const ev of mergedSnap.recurringEvents ?? []) {
-      if ((ev.notificationIds?.length ?? 0) === 0) {
-        await scheduleRecurringWithRationale(ev, mergedSnap.settings.notificationsEnabled);
-      }
-    }
+    await store.mergeCloudItems(pullRes.items, {
+      cancelStaleAlarms: (ids) => cancelReminderAlarms(ids),
+    });
+    await reconcileRecurringAlarms(new Date(), {
+      includeUnscheduled: true,
+      schedulePendingReminders: true,
+    });
 
     const snapshotToPush = store.getSnapshot();
     const pushRes = await pushSnapshotToSupabase(snapshotToPush);
@@ -1473,7 +1494,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     const msg = `Synced ${pushRes.syncedCount} items across cloud & device`;
     showToast(msg);
     return { ok: true, message: msg };
-  }, [reconcileRecurringAlarms, scheduleRecurringWithRationale, scheduleReminderWithRationale, showToast, store]);
+  }, [reconcileRecurringAlarms, showToast, store]);
 
   const signOutCloud = useCallback(async () => {
     const { signOutCloudSync } = await import("@/lib/nisvoice/sync/supabase-sync");

@@ -1417,4 +1417,63 @@ test.describe("NisVoice pre-release E2E suite", () => {
       expect(Date.parse(stamp)).toBeGreaterThan(Date.parse("2026-12-19T00:00:00.000Z"));
     }
   });
+
+  test("Failed voice attempt shows calm cooldown notice and does not tag next typed save as VOICE (HW-02)", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      class FailingSpeechRecognition {
+        lang = "en-IN";
+        interimResults = true;
+        continuous = false;
+        maxAlternatives = 1;
+        onstart: (() => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: ((e: { error?: string }) => void) | null = null;
+        onresult: ((e: unknown) => void) | null = null;
+        start() {
+          this.onstart?.();
+          setTimeout(() => {
+            this.onerror?.({ error: "no-speech" });
+            this.onend?.();
+          }, 25);
+        }
+        stop() {
+          this.onend?.();
+        }
+      }
+      Object.defineProperty(window, "SpeechRecognition", {
+        value: FailingSpeechRecognition,
+        configurable: true,
+      });
+    });
+
+    await page.goto("/");
+    await page.getByRole("button", { name: /^Speak$/i }).click();
+    await page.getByTestId("confirm-mic-rationale-btn").click();
+    await expect(page.getByTestId("voice-status-banner")).toHaveText(
+      "Give it a second and try again."
+    );
+    await expect(page.getByRole("button", { name: /^Speak$/i })).toBeVisible();
+
+    await page.getByLabel("Capture note or transaction").fill("Paid 240 chai");
+    await page.getByTestId("save-drop-btn").click();
+
+    const drops = await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("nisvoice-local-db", 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const snap = await new Promise<{ drops?: Array<{ source?: string; rawText?: string }> }>((resolve, reject) => {
+        const tx = db.transaction("workspace", "readonly");
+        const req = tx.objectStore("workspace").get("primary");
+        req.onsuccess = () => resolve((req.result as { drops?: Array<{ source?: string; rawText?: string }> }) ?? {});
+        req.onerror = () => reject(req.error);
+      });
+      return snap.drops ?? [];
+    });
+    expect(drops[0]?.rawText).toBe("Paid 240 chai");
+    expect(drops[0]?.source).toBe("text");
+  });
 });

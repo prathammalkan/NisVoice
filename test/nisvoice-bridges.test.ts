@@ -9,6 +9,7 @@ import {
 } from '../src/lib/nisvoice/native/notifications.ts';
 import { hapticSuccess, hapticTap } from '../src/lib/nisvoice/native/haptics.ts';
 import {
+  classifySpeechError,
   detectSpeechSupport,
   startCapacitorSpeechSession,
   type CapacitorSpeechDriver,
@@ -122,6 +123,65 @@ test('NV-B04: startCapacitorSpeechSession handles void partialResults return and
   await session.stop();
   assert.deepEqual(finals, ['Paid 300 coffee']);
   assert.equal(states[states.length - 1], false);
+});
+
+test('NV-B08: HW-02 captures trailing partialResults arriving after listeningState stopped and classifies transient OS cooldowns', async () => {
+  const listeners: Record<string, (data: { matches?: string[]; status?: 'started' | 'stopped' }) => void> = {};
+  const partials: string[] = [];
+  const finals: string[] = [];
+  const states: boolean[] = [];
+
+  const mockDriver: CapacitorSpeechDriver = {
+    available: async () => ({ available: true }),
+    checkPermissions: async () => ({ speechRecognition: 'granted' }),
+    requestPermissions: async () => ({ speechRecognition: 'granted' }),
+    start: async () => undefined,
+    stop: async () => undefined,
+    addListener: async (eventName, cb) => {
+      listeners[eventName] = cb;
+      return {
+        remove: async () => {
+          delete listeners[eventName];
+        },
+      };
+    },
+  };
+
+  await startCapacitorSpeechSession(
+    {
+      finalGraceMs: 120,
+      onPartial: (t) => partials.push(t),
+      onFinal: (t) => finals.push(t),
+      onStateChange: (s) => states.push(s),
+    },
+    mockDriver
+  );
+
+  listeners.listeningState?.({ status: 'started' });
+  listeners.partialResults?.({ matches: ['Paid 240 petrol, gate code'] });
+  // Android onEndOfSpeech emits stopped BEFORE final onResults arrives
+  listeners.listeningState?.({ status: 'stopped' });
+  assert.ok(listeners.partialResults, 'partialResults listener must stay open during grace window');
+  assert.equal(states[states.length - 1], false);
+
+  await new Promise((r) => setTimeout(r, 40));
+  listeners.partialResults?.({ matches: ['Paid 240 petrol, gate code 4491'] });
+
+  await new Promise((r) => setTimeout(r, 120));
+  assert.deepEqual(finals, ['Paid 240 petrol, gate code 4491']);
+  assert.equal(partials[partials.length - 1], 'Paid 240 petrol, gate code 4491');
+  assert.equal(listeners.partialResults, undefined, 'listeners must tear down after grace window expires');
+
+  const noMatch = classifySpeechError(new Error('No match'));
+  assert.equal(noMatch.isTransientCooldown, true);
+  assert.equal(noMatch.message, 'Give it a second and try again.');
+
+  const rapidRetry = classifySpeechError(new Error("Didn't understand, please try again."));
+  assert.equal(rapidRetry.isTransientCooldown, true);
+  assert.equal(rapidRetry.message, 'Give it a second and try again.');
+
+  const permDenied = classifySpeechError(new Error('Missing permission'));
+  assert.equal(permDenied.isTransientCooldown, false);
 });
 
 test('NV-B05: AUD-001 rejects weak/Class 2 biometrics and binds Android Keystore with BIOMETRY_ANY only', async () => {

@@ -40,6 +40,7 @@ import {
   summarizeSpends,
 } from "@/lib/nisvoice/ledger-math";
 import {
+  classifySpeechError,
   detectSpeechSupport,
   startVoiceCapture,
   type VoiceSessionHandle,
@@ -183,6 +184,7 @@ export function CaptureTab({
   const [isListening, setIsListening] = useState(false);
   const [showMicRationale, setShowMicRationale] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceIsCooldown, setVoiceIsCooldown] = useState(false);
   const [captureSource, setCaptureSource] = useState<"voice" | "text" | "ai">("text");
   const [excludedState, setExcludedState] = useState<{
     text: string;
@@ -306,29 +308,67 @@ export function CaptureTab({
   );
 
   const beginVoiceCapture = async (options?: { keepComposerFocus?: boolean }) => {
+    const previousSource = composerText.trim() ? captureSource : "text";
+    let capturedSpeech = false;
     try {
+      if (sessionRef.current) {
+        await sessionRef.current.stop();
+        sessionRef.current = null;
+      }
       if (!options?.keepComposerFocus) {
         textareaRef.current?.blur();
       }
-      setCaptureSource("voice");
+      setVoiceError(null);
+      setVoiceIsCooldown(false);
       const basePrefix = composerText.trim() ? `${composerText.trim()}, ` : "";
       const handle = await startVoiceCapture({
         language: snapshot.settings.speechLocale ?? "en-IN",
         onStateChange: (listening) => setIsListening(listening),
-        onPartial: (spoken) => setComposerText(`${basePrefix}${spoken}`),
-        onFinal: (spoken) => setComposerText(`${basePrefix}${spoken}`),
+        onPartial: (spoken) => {
+          if (spoken.trim()) {
+            capturedSpeech = true;
+            setCaptureSource("voice");
+            setVoiceError(null);
+            setVoiceIsCooldown(false);
+          }
+          setComposerText(`${basePrefix}${spoken}`);
+        },
+        onFinal: (spoken) => {
+          if (spoken.trim()) {
+            capturedSpeech = true;
+            setCaptureSource("voice");
+            setVoiceError(null);
+            setVoiceIsCooldown(false);
+          } else if (!capturedSpeech) {
+            setCaptureSource(previousSource);
+          }
+          sessionRef.current = null;
+          setComposerText(`${basePrefix}${spoken}`);
+        },
         onError: (msg) => {
-          setVoiceError(msg);
+          const classified = classifySpeechError(msg);
+          sessionRef.current = null;
+          setVoiceError(classified.message);
+          setVoiceIsCooldown(classified.isTransientCooldown);
           setIsListening(false);
+          if (!capturedSpeech) {
+            setCaptureSource(previousSource);
+          }
         },
       });
       sessionRef.current = handle;
     } catch (err) {
+      const classified = classifySpeechError(err);
+      sessionRef.current = null;
       setIsListening(false);
-      setVoiceError(
-        err instanceof Error ? err.message : "Could not access microphone"
-      );
-      textareaRef.current?.focus();
+      setVoiceError(classified.message);
+      setVoiceIsCooldown(classified.isTransientCooldown);
+      if (!capturedSpeech) {
+        setCaptureSource(previousSource);
+      }
+      if (!classified.isTransientCooldown) {
+        textareaRef.current?.focus();
+      }
     }
   };
 
@@ -354,14 +394,22 @@ export function CaptureTab({
         if (!cancelled) setIsListening(listening);
       },
       onPartial: (spoken) => {
-        if (!cancelled) setComposerText(spoken);
+        if (!cancelled) {
+          if (spoken.trim()) setCaptureSource("voice");
+          setComposerText(spoken);
+        }
       },
       onFinal: (spoken) => {
-        if (!cancelled) setComposerText(spoken);
+        if (!cancelled) {
+          if (spoken.trim()) setCaptureSource("voice");
+          setComposerText(spoken);
+        }
       },
       onError: (msg) => {
         if (!cancelled) {
-          setVoiceError(msg);
+          const classified = classifySpeechError(msg);
+          setVoiceError(classified.message);
+          setVoiceIsCooldown(classified.isTransientCooldown);
           setIsListening(false);
         }
       },
@@ -372,14 +420,13 @@ export function CaptureTab({
           return;
         }
         sessionRef.current = handle;
-        setCaptureSource("voice");
       })
       .catch((err) => {
         if (!cancelled) {
+          const classified = classifySpeechError(err);
           setIsListening(false);
-          setVoiceError(
-            err instanceof Error ? err.message : "Could not access microphone"
-          );
+          setVoiceError(classified.message);
+          setVoiceIsCooldown(classified.isTransientCooldown);
         }
       });
 
@@ -390,6 +437,7 @@ export function CaptureTab({
 
   const handleToggleMic = async () => {
     setVoiceError(null);
+    setVoiceIsCooldown(false);
     if (isListening && sessionRef.current) {
       await sessionRef.current.stop();
       sessionRef.current = null;
@@ -461,6 +509,7 @@ export function CaptureTab({
       setAiOverride(null);
       setCaptureSource("text");
       setVoiceError(null);
+      setVoiceIsCooldown(false);
 
       if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
       setCelebration({
@@ -555,8 +604,15 @@ export function CaptureTab({
           maxLength={3000}
           value={composerText}
           onChange={(e) => {
-            setComposerText(e.target.value);
-            if (captureSource === "ai") setCaptureSource("text");
+            const nextVal = e.target.value;
+            setComposerText(nextVal);
+            if (!nextVal.trim() || captureSource === "ai") {
+              setCaptureSource("text");
+            }
+            if (voiceIsCooldown) {
+              setVoiceError(null);
+              setVoiceIsCooldown(false);
+            }
           }}
           onKeyDown={(e) => {
             if (
@@ -598,8 +654,13 @@ export function CaptureTab({
 
         {voiceError && (
           <p
-            role="alert"
-            className="rounded-[14px] bg-[var(--nv-danger-soft)] px-3 py-2 text-[12px] font-medium text-[var(--nv-danger)]"
+            role={voiceIsCooldown ? "status" : "alert"}
+            data-testid="voice-status-banner"
+            className={`rounded-[14px] px-3 py-2 text-[12px] font-medium ${
+              voiceIsCooldown
+                ? "bg-[var(--nv-surface-2)] text-[var(--nv-muted)]"
+                : "bg-[var(--nv-danger-soft)] text-[var(--nv-danger)]"
+            }`}
           >
             {voiceError}
           </p>
@@ -1011,7 +1072,10 @@ export function CaptureTab({
               <button
                 key={i}
                 type="button"
-                onClick={() => setComposerText(sample)}
+                onClick={() => {
+                  setComposerText(sample);
+                  setCaptureSource("text");
+                }}
                 className="nv-press shrink-0 whitespace-nowrap min-h-[44px] rounded-full bg-[var(--nv-surface-1)] px-4 py-2 text-[12px] font-medium text-[var(--nv-muted)] hover:text-[var(--nv-ink)]"
               >
                 {sample}

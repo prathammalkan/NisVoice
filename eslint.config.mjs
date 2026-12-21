@@ -8,6 +8,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     ".next/**",
     "out/**",
+    ".vercel/**",
+    ".turbo/**",
     "node_modules/**",
     "test/**",
     "public/**",

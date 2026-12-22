@@ -700,7 +700,7 @@ export function CaptureTab({
             className="nv-fade-enter flex items-start justify-between gap-2 rounded-[16px] bg-[var(--nv-surface-2)] px-3.5 py-2.5"
           >
             <p className="text-[12px] leading-relaxed text-[var(--nv-ink)]">
-              Speaking Hindi or mixing languages? NisVoice understands Hinglish — try it naturally. (Best-effort via OS speech recognition; switch to हिन्दी in Settings → Advanced for pure Hindi.)
+              Speaking Hindi or mixing languages? NisVoice supports Hinglish on a best-effort basis using your device&apos;s speech engine and keyword rules. Accuracy varies by phone; pick हिन्दी (IN) in Settings → Advanced if you mainly speak pure Hindi.
             </p>
             <button
               type="button"

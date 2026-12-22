@@ -251,7 +251,7 @@ function AdvancedSettingsSheetInner({
                   Voice Language
                 </label>
               }
-              subtitle="Speech recognition accent & locale"
+              subtitle="Optional — Indian English default handles casual Hinglish"
               trailing={
                 <select
                   id="nv-settings-speech"
@@ -272,6 +272,11 @@ function AdvancedSettingsSheetInner({
                 </select>
               }
             />
+            <p className="nv-meta-quiet px-1 leading-relaxed">
+              Hinglish &amp; Hindi support is best-effort and depends on your OS
+              speech recognizer and keyword matching — it won&apos;t catch every
+              phrasing. Pick हिन्दी (IN) above if you primarily speak pure Hindi.
+            </p>
           </section>
 
           {/* 3. Backups */}

@@ -1525,4 +1525,63 @@ test.describe("NisVoice pre-release E2E suite", () => {
       page.getByTestId("undo-toast")
     ).toContainText(/Allow background usage/i);
   });
+
+  test("Hinglish parsing works without pre-selecting language and Voice Language discloses best-effort behavior (LANG-01..03)", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      class FakeSpeech {
+        lang = "";
+        interimResults = false;
+        continuous = false;
+        maxAlternatives = 1;
+        onstart: (() => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: ((ev: { error?: string }) => void) | null = null;
+        onresult: (() => void) | null = null;
+        start() {
+          this.onstart?.();
+        }
+        stop() {
+          this.onend?.();
+        }
+      }
+      (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = FakeSpeech;
+    });
+
+    await page.goto("/");
+
+    // Hinglish input works immediately with zero Settings configuration
+    await page
+      .getByLabel("Capture note or transaction")
+      .fill(
+        "Paid 500 rupaye Swiggy ko, Kal shaam 6 baje dentist jaana hai, Rohan se 400 udhaar hai dinner ka, Yaad rakhna gate code 4491"
+      );
+    await expect(page.getByTestId("save-drop-btn")).toContainText("Save (4)");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByRole("button", { name: "₹500 Today" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "1 Friends" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "1 Schedule" })).toBeVisible();
+
+    // First-time Speak tap shows one-time dismissible best-effort Hinglish hint
+    await page.getByRole("button", { name: "Speak", exact: true }).click();
+    await page.getByTestId("confirm-mic-rationale-btn").click();
+    const hintBanner = page.getByTestId("hinglish-hint-banner");
+    await expect(hintBanner).toBeVisible();
+    await expect(hintBanner).toContainText(/best-effort/i);
+    await page.getByTestId("dismiss-hinglish-hint-btn").click();
+    await expect(hintBanner).toHaveCount(0);
+
+    // Stop active speech session and verify tip stays dismissed on second Speak tap
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await page.getByRole("button", { name: "Speak", exact: true }).click();
+    await expect(hintBanner).toHaveCount(0);
+
+    // Settings -> Advanced keeps optional locale override with honest best-effort note
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByTestId("settings-advanced-row").click();
+    const advSheet = page.getByTestId("advanced-settings-sheet");
+    await expect(advSheet.getByLabel("Voice Recognition Language")).toHaveValue("en-IN");
+    await expect(advSheet).toContainText(/best-effort/i);
+  });
 });

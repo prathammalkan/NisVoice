@@ -218,10 +218,21 @@ test.describe("NisVoice pre-release E2E suite", () => {
 
     await expect(page.getByLabel("Google Account Email")).toBeVisible();
 
+    await page.goto("/privacy/");
+    const privacyText = await page.locator("main").innerText();
+    expect(privacyText).toContain("Registered Address: AHMEDABAD , GUJARAT - 380015");
+    expect(privacyText).toContain("acknowledge your grievance within 7 days");
+    expect(privacyText).toContain("under 18 years of age");
+    expect(privacyText).toContain("retained only for as long as necessary");
+    expect(privacyText).toContain("nominate another individual");
+
     await page.goto("/terms/");
     const termsText = await page.locator("main").innerText();
     expect(termsText).toContain("the web or Android application");
     expect(termsText).not.toMatch(/web,\s*Android,\s*or\s*iOS/i);
+    expect(termsText).toContain(
+      "For full details on your data protection rights, grievance redressal process, and our Grievance Officer's contact information, see our Privacy Policy."
+    );
 
     expect(errors).toEqual([]);
   });

@@ -40,6 +40,27 @@ const POLICY_SECTIONS = [
     num: "07",
     title: "Data Controller & DPDP Grievance Officer",
     body: "Organisation: NisFlow · Data Controller & DPDP Grievance Officer: Pratham Malkan (Co-founder, NisFlow) · Email: prathammalkan04@gmail.com. Write to this address for access, correction, grievance redressal, or cloud account deletion requests under India's DPDP Act or other applicable privacy laws.",
+    extraLine: "Registered Address: AHMEDABAD , GUJARAT - 380015",
+  },
+  {
+    num: "08",
+    title: "Grievance Redressal Timeline",
+    body: "We will acknowledge your grievance within 7 days of receipt and aim to resolve it within 30 days, in accordance with the Digital Personal Data Protection Rules, 2025.",
+  },
+  {
+    num: "09",
+    title: "Children's Data",
+    body: "NisVoice is not directed at or intended for use by individuals under 18 years of age. We do not knowingly collect personal data from children. If you believe a child has provided personal data to us, please contact our Grievance Officer above for prompt review and removal.",
+  },
+  {
+    num: "10",
+    title: "Data Retention & Logs",
+    body: "Personal data, including locally stored entries and any processing logs generated through optional Cloud Sync, is retained only for as long as necessary for the purposes described in this policy, or until you request deletion, whichever is earlier.",
+  },
+  {
+    num: "11",
+    title: "Right to Nominate",
+    body: "You may nominate another individual to exercise your rights under this policy on your behalf in the event of your death or incapacity, by writing to our Grievance Officer.",
   },
 ];
 
@@ -74,6 +95,11 @@ export function PrivacyPolicyDetails() {
             <p className="text-[14px] leading-relaxed text-[var(--nv-muted)]">
               {sec.body}
             </p>
+            {"extraLine" in sec && sec.extraLine ? (
+              <p className="text-[14px] leading-relaxed text-[var(--nv-muted)]">
+                {sec.extraLine}
+              </p>
+            ) : null}
           </section>
         ))}
       </div>

@@ -38,6 +38,7 @@ const TERMS_SECTIONS = [
     num: "06",
     title: "Termination, Data Deletion & Contact",
     body: "You may stop using NisVoice and wipe local data at any time inside Vault -> Lock & Backups. To erase optional cloud sync data—even after uninstalling the app—use the /delete-account page or contact Data Controller & DPDP Grievance Officer Pratham Malkan at prathammalkan04@gmail.com.",
+    linkToPrivacyPolicy: true,
   },
 ];
 
@@ -82,6 +83,20 @@ export default function TermsPage() {
                 <p className="text-[14px] leading-relaxed text-[var(--nv-muted)]">
                   {sec.body}
                 </p>
+                {"linkToPrivacyPolicy" in sec && sec.linkToPrivacyPolicy ? (
+                  <p className="text-[14px] leading-relaxed text-[var(--nv-muted)]">
+                    For full details on your data protection rights, grievance
+                    redressal process, and our Grievance Officer&apos;s contact
+                    information, see our{" "}
+                    <Link
+                      href="/privacy/"
+                      className="underline underline-offset-2 text-[var(--nv-accent-ink)]"
+                    >
+                      Privacy Policy
+                    </Link>
+                    .
+                  </p>
+                ) : null}
               </section>
             ))}
           </div>

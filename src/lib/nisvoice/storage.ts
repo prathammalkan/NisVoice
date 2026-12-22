@@ -35,6 +35,7 @@ export interface NisVoiceSettings {
   userName: string;
   onboardingSeen: boolean;
   batteryWhitelistPromptShown: boolean;
+  hinglishHintSeen: boolean;
   syncOwnerUserId: string;
 }
 
@@ -262,6 +263,7 @@ export const DEFAULT_SETTINGS: NisVoiceSettings = {
   userName: '',
   onboardingSeen: false,
   batteryWhitelistPromptShown: false,
+  hinglishHintSeen: false,
   syncOwnerUserId: '',
 };
 
@@ -469,6 +471,10 @@ export function validateSnapshotShape(raw: unknown): NisVoiceSnapshot | null {
         typeof rawSettings.batteryWhitelistPromptShown === 'boolean'
           ? rawSettings.batteryWhitelistPromptShown
           : DEFAULT_SETTINGS.batteryWhitelistPromptShown,
+      hinglishHintSeen:
+        typeof rawSettings.hinglishHintSeen === 'boolean'
+          ? rawSettings.hinglishHintSeen
+          : DEFAULT_SETTINGS.hinglishHintSeen,
       syncOwnerUserId:
         typeof rawSettings.syncOwnerUserId === 'string'
           ? rawSettings.syncOwnerUserId

@@ -1,7 +1,45 @@
 import type { PluginListenerHandle } from '@capacitor/core';
+import type { SupportedSpeechLocale } from '../types.ts';
 import { isNativeApp } from './platform.ts';
 
 export type SpeechSupportMode = 'capacitor' | 'web-speech' | 'none';
+
+export const DEFAULT_BILINGUAL_SPEECH_LOCALE: SupportedSpeechLocale = 'en-IN';
+
+export interface AutoLanguageDetectionSupport {
+  supported: boolean;
+  fallbackLocale: SupportedSpeechLocale;
+  reason: string;
+}
+
+/**
+ * Neither `@capacitor-community/speech-recognition` (single `RecognizerIntent.EXTRA_LANGUAGE` string
+ * on Android / single `Locale` on iOS `SFSpeechRecognizer`) nor Web Speech API (`recognition.lang`)
+ * exposes cross-locale auto-detection. `en-IN` is used by default because Google's Indian English
+ * recognizer handles mixed Hindi-English code-switching far better than `en-US`/`en-GB`.
+ */
+export function detectAutoLanguageSupport(): AutoLanguageDetectionSupport {
+  return {
+    supported: false,
+    fallbackLocale: DEFAULT_BILINGUAL_SPEECH_LOCALE,
+    reason:
+      'OS and browser speech bridges accept a single BCP-47 locale; Indian English (en-IN) is used by default for Hinglish code-switching.',
+  };
+}
+
+export function resolveSpeechLocale(
+  preferred?: SupportedSpeechLocale | null
+): SupportedSpeechLocale {
+  if (
+    preferred === 'hi-IN' ||
+    preferred === 'en-IN' ||
+    preferred === 'en-US' ||
+    preferred === 'en-GB'
+  ) {
+    return preferred;
+  }
+  return DEFAULT_BILINGUAL_SPEECH_LOCALE;
+}
 
 export interface VoiceCaptureOptions {
   language?: string;
@@ -172,7 +210,7 @@ export async function startCapacitorSpeechSession(
   options: VoiceCaptureOptions,
   driver: CapacitorSpeechDriver = defaultCapacitorSpeechDriver
 ): Promise<VoiceSessionHandle> {
-  const language = options.language ?? 'en-IN';
+  const language = resolveSpeechLocale(options.language as SupportedSpeechLocale | undefined);
   const graceMs = Math.max(0, options.finalGraceMs ?? 400);
   const pollIntervalMs = Math.max(25, options.pollIntervalMs ?? 350);
   const avail = await driver.available();
@@ -335,7 +373,7 @@ export async function startCapacitorSpeechSession(
 export async function startVoiceCapture(
   options: VoiceCaptureOptions
 ): Promise<VoiceSessionHandle> {
-  const language = options.language ?? 'en-IN';
+  const language = resolveSpeechLocale(options.language as SupportedSpeechLocale | undefined);
   const mode = detectSpeechSupport();
 
   if (mode === 'capacitor') {

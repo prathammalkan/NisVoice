@@ -113,6 +113,7 @@ test('NV-S06: updates device settings cleanly and clearAllData resets workspace'
     hapticsEnabled: false,
     onboardingSeen: true,
     batteryWhitelistPromptShown: true,
+    hinglishHintSeen: true,
   });
   const parsed = parseDropInput('Paid 100 tea, remind me pay rent tomorrow', NOW);
   const res = await store.commitDrop('clear test', parsed.drafts, 'text', NOW);
@@ -121,6 +122,7 @@ test('NV-S06: updates device settings cleanly and clearAllData resets workspace'
   assert.equal(store.getSnapshot().settings.userName, 'Pratham');
   assert.equal(store.getSnapshot().settings.hapticsEnabled, false);
   assert.equal(store.getSnapshot().settings.batteryWhitelistPromptShown, true);
+  assert.equal(store.getSnapshot().settings.hinglishHintSeen, true);
 
   const cancelled = await store.clearAllData();
   assert.deepEqual(cancelled, [77]);
@@ -128,6 +130,7 @@ test('NV-S06: updates device settings cleanly and clearAllData resets workspace'
   assert.equal(store.getSnapshot().reminders.length, 0);
   assert.equal(store.getSnapshot().settings.onboardingSeen, false);
   assert.equal(store.getSnapshot().settings.batteryWhitelistPromptShown, false);
+  assert.equal(store.getSnapshot().settings.hinglishHintSeen, false);
 });
 
 test('NV-S07: updates existing spend, IOU, and reminder entries cleanly across reloads', async () => {

@@ -42,6 +42,7 @@ import {
 import {
   classifySpeechError,
   detectSpeechSupport,
+  resolveSpeechLocale,
   startVoiceCapture,
   type VoiceSessionHandle,
 } from "@/lib/nisvoice/native/speech";
@@ -179,10 +180,12 @@ export function CaptureTab({
     loadSampleDay,
     lockAppNow,
     setActiveTab,
+    updateSettings,
   } = useNisVoice();
 
   const [isListening, setIsListening] = useState(false);
   const [showMicRationale, setShowMicRationale] = useState(false);
+  const [showHinglishHint, setShowHinglishHint] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceIsCooldown, setVoiceIsCooldown] = useState(false);
   const [captureSource, setCaptureSource] = useState<"voice" | "text" | "ai">("text");
@@ -310,6 +313,9 @@ export function CaptureTab({
   const beginVoiceCapture = async (options?: { keepComposerFocus?: boolean }) => {
     const previousSource = composerText.trim() ? captureSource : "text";
     let capturedSpeech = false;
+    if (!snapshot.settings.hinglishHintSeen) {
+      setShowHinglishHint(true);
+    }
     try {
       if (sessionRef.current) {
         await sessionRef.current.stop();
@@ -322,7 +328,7 @@ export function CaptureTab({
       setVoiceIsCooldown(false);
       const basePrefix = composerText.trim() ? `${composerText.trim()}, ` : "";
       const handle = await startVoiceCapture({
-        language: snapshot.settings.speechLocale ?? "en-IN",
+        language: resolveSpeechLocale(snapshot.settings.speechLocale),
         onStateChange: (listening) => setIsListening(listening),
         onPartial: (spoken) => {
           if (spoken.trim()) {
@@ -389,7 +395,7 @@ export function CaptureTab({
     }
     let cancelled = false;
     void startVoiceCapture({
-      language: snapshot.settings.speechLocale ?? "en-IN",
+      language: resolveSpeechLocale(snapshot.settings.speechLocale),
       onStateChange: (listening) => {
         if (!cancelled) setIsListening(listening);
       },
@@ -537,6 +543,15 @@ export function CaptureTab({
     });
   };
 
+  const dismissHinglishHint = () => {
+    setShowHinglishHint(false);
+    if (!snapshot.settings.hinglishHintSeen) {
+      void updateSettings({ hinglishHintSeen: true });
+    }
+  };
+
+  const showHinglishBanner =
+    showHinglishHint && !snapshot.settings.hinglishHintSeen;
   const showQuickExamples = snapshot.drops.length < 3 || showExamples;
   const firstActiveDraftVis =
     activeDrafts.length === 1 ? getDraftVisual(activeDrafts[0]) : null;
@@ -674,6 +689,28 @@ export function CaptureTab({
             {localParsed.warnings.map((warn, i) => (
               <p key={i}>{warn}</p>
             ))}
+          </div>
+        )}
+
+        {showHinglishBanner && (
+          <div
+            role="region"
+            aria-label="Hinglish voice tip"
+            data-testid="hinglish-hint-banner"
+            className="nv-fade-enter flex items-start justify-between gap-2 rounded-[16px] bg-[var(--nv-surface-2)] px-3.5 py-2.5"
+          >
+            <p className="text-[12px] leading-relaxed text-[var(--nv-ink)]">
+              Speaking Hindi or mixing languages? NisVoice understands Hinglish — try it naturally. (Best-effort via OS speech recognition; switch to हिन्दी in Settings → Advanced for pure Hindi.)
+            </p>
+            <button
+              type="button"
+              data-testid="dismiss-hinglish-hint-btn"
+              onClick={dismissHinglishHint}
+              aria-label="Dismiss Hinglish voice tip"
+              className="nv-btn-tertiary shrink-0 px-3 text-[11px] text-[var(--nv-accent-ink)]"
+            >
+              Got it
+            </button>
           </div>
         )}
 

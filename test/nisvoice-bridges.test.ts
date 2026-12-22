@@ -13,7 +13,9 @@ import {
 import { hapticSuccess, hapticTap } from '../src/lib/nisvoice/native/haptics.ts';
 import {
   classifySpeechError,
+  detectAutoLanguageSupport,
   detectSpeechSupport,
+  resolveSpeechLocale,
   startCapacitorSpeechSession,
   type CapacitorSpeechDriver,
 } from '../src/lib/nisvoice/native/speech.ts';
@@ -473,4 +475,15 @@ test('NV-B09: HW-03 openBatteryOptimizationSettings invokes Android settings int
     opened: true,
     action: 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS',
   });
+});
+
+test('NV-B10: LANG-01 defaults speech locale to en-IN for Hinglish tolerance without overclaiming auto-detection', () => {
+  const autoCap = detectAutoLanguageSupport();
+  assert.equal(autoCap.supported, false);
+  assert.equal(autoCap.fallbackLocale, 'en-IN');
+
+  assert.equal(resolveSpeechLocale(undefined), 'en-IN');
+  assert.equal(resolveSpeechLocale(null), 'en-IN');
+  assert.equal(resolveSpeechLocale('hi-IN'), 'hi-IN');
+  assert.equal(resolveSpeechLocale('en-US'), 'en-US');
 });

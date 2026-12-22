@@ -1,131 +1,71 @@
 # NisVoice (`com.nisvoice.app`) v1.0.0 — Final Pre-Release Gate & Release Readiness Record
 
-**Date:** 2026-12-19  
+**Date:** 2026-12-23  
 **Package ID:** `com.nisvoice.app`  
 **Version:** `1.0.0`  
-**Base Commit:** `080e8e3` (`Ship RECUR-05: Auto-rollover and reschedule passed RecurringEvent occurrences`) + final pre-release parser, mobile keyboard UX, `QuickAmountSheet` fix, CSP sync, and regression tests  
+**Verified Engineering Head:** `073a970` (`Ship HW-02: Add isListening watchdog for swallowed Android speech errors`) + synced `vercel.json` & readiness doc commit on `main`  
 **Final Verdict:** **NO-GO**
 
-> Release remains **blocked (`NO-GO`)** until:
-> 1. All **four** Part 4 human checklist items are executed and signed off (`☐ Open` -> `☑ Done-by-[name]-on-[date]`).
-> 2. Explicit release confirmation on Part 3.2 (`.env` currently injects `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` pointing at `hrdrsahopyiopynkkinx.supabase.co` into `out/` vs dormant local-only build) and Part 3.3 (`style-src 'self' 'unsafe-inline'` open exception for React/Recharts).
-> 3. Final uncommitted release changes are committed and verified with a clean `git status --short`.
+> Release remains **blocked (`NO-GO`)** strictly until the **four** Part 4 human checklist items below are completed and signed off (`☐ Open` -> `☑ Done-by-[name]-on-[date]`).
 
 ---
 
-## 1. `RECUR-01` through `RECUR-05` Changelog, Notification Verification & Live UX Fixes
+## 1. Release Closure Changelog (`HW-01` through `HW-05` & Prior Milestones)
 
-| Item | Commit | Summary of Implemented Behavior & Files | Verification Status |
-| :--- | :--- | :--- | :--- |
-| **RECUR-01** | `9fb24d5` | Added `getNextOccurrence(event, now)` (`ledger-math.ts`, anchoring monthly/yearly occurrences at 23:30 local time with month-length clamping) and optional `cadence`, `monthOfYear`, `notificationIds`, `scheduledForOccurrenceAt` fields. | **PASS** (`NV-M09`) |
-| **RECUR-02** | `aabf2ca` | Added `scheduleRecurringAlarms` (`src/lib/nisvoice/native/notifications.ts`) using shared `NotificationDriver` (`48h/12h/0h` for `Trial Exit` / `Subscription`; `24h/2h/0h` for `Warranty` / `EMI / Bill`); wired create/update/delete/undo/rationale/demo scheduling & cancellation. | **PASS** (`NV-B07`, `NV-S18`) |
-| **RECUR-03** | `efefba4` | Added `bucketScheduleItems` combining `ReminderEntry` and `RecurringEvent` next occurrences across Schedule Timeline, donut chart, Capture/Today KPIs, and BottomNav badge. | **PASS** (`NV-M10`, Playwright `FINAL-09`) |
-| **RECUR-04** | `0486fbd` | Aligned toast copy (`"alerts set for 48h & 12h before"` / `"24h & 2h before"`) and `RadarCalendarView.tsx` subtitle copy with scheduled offsets. | **PASS** (Playwright `FINAL-09`) |
-| **RECUR-05** | `080e8e3` | Added `reconcileRecurringEvents` / `reconcileRecurringAlarms` on mount/hydrate, resume, unlock, backup import, and cloud sync to cancel stale alarms and schedule the next occurrence. | **PASS** (`NV-S19`, Playwright `RECUR-05`) |
+Prior release milestones verified in earlier rounds and preserved in git history:
+- `RECUR-01`..`05` (`080e8e3`): Recurring occurrence scheduling (`48h/12h/0h` trials/subscriptions, `24h/2h/0h` bills/warranties), schedule bucketing, toast/calendar alignment, and occurrence rollover reconciliation.
+- `CLOSE-01`..`10` (`26284f9`..`3d3ec02`): Cross-round integration and UX fixes (group currency `+ New`, cross-device reminder/recurring alarm rescheduling, Pre-Alarms toggle cancel/reschedule, yearly cadence calendar display, naming cleanup, unified alert creation, group header action clarity, backup cross-references, demo clear toggle, Vault Note delete hierarchy).
+- `LIVE-01`..`04` (`656cd63`..`10a506f`): PWA manifest token/copy alignment, bridge terminology sweep, scoped `/terms/` platform availability (`web` and `Android`), and dynamic build-time `sitemap.xml` `lastmod`.
 
-### Physical-Device Notification Verification Result (Part 1)
-- **Status:** **PASS (Verified Live on `CPH2251` Hardware)**
-- **Device Tested:** Oppo `CPH2251` (`JRRWPFJVONWO8LN7`, Android 13 SDK 33, ColorOS).
-- **Procedure & Observed Hardware Evidence:**
-  1. Disabled `auto_time` via Android `Date & time` settings and set device clock to `Sat Dec 19 21:27:00 IST 2026`.
-  2. Created monthly `EMI / Bill` recurring alert `Power` for day `19` (`Monthly Alert` -> `Alerts set for 24h & 2h before each cycle`; observed toast `"Power — alerts set for 24h & 2h before"`).
-  3. Confirmed Android `AlarmManager` registered `origWhen=2026-12-19 21:30:00.000` (`TimedNotificationPublisher`, `flags=0x4`, `window=+1m38s622ms`).
-  4. Backgrounded NisVoice (`KEYCODE_HOME`) and locked the screen (`KEYCODE_SLEEP`, `mWakefulness=Dozing`; ColorOS `OplusHansManager` froze `uid: 10367 com.nisvoice.app`).
-  5. Inspected `adb shell dumpsys notification --noredact` and `dumpsys alarm` after `21:30`:
-     - **`NotificationRecord(pkg=com.nisvoice.app id=909966414 channel=nisvoice-alerts importance=4)`** posted at **`when=1797696011176` (`2026-12-19 21:30:11.176`)** (`+1` wakeup, `mSoundNotificationKey` & `mVibrateNotificationKey` active).
-     - Payload verified: `android.title="Bill Due Reminder"`, `android.text="2h left — Power"`.
-  6. Restored automatic device clock (`auto_time=1`).
-
-### Live Device Parser & Mobile Keyboard UX Fixes Resolved During Gate
-- **Parser (`src/lib/nisvoice/parser.ts`, `test/nisvoice-parser.test.ts` `NV-P16`):**
-  - Stopped bare `1900–2099` rupee amounts from being stripped as calendar years when no month/date context is present; scoped `IDENTIFIER_NUMBER_PATTERN`.
-  - Prevented bare keywords (`wifi`, `locker`) inside paid spend phrases from misrouting expenses into Vault Notes, kept timestamped paid bills (`Paid ... bill at 8pm`) as spends, and added `sent`, `transferred`, `booked`, `gave`, `donated`, `credited`, `debited` plus `gpay`/`upi`/`phonepe`/`paytm` handling and leading `to`/`from` cleanup.
-- **Mobile Keyboard UX (`src/lib/nisvoice/use-mobile-keyboard.ts`, Capture, Quick Amount, modals/tabs):**
-  - Added `hideMobileKeyboard()` and `useMobileKeyboardOpen()`, hiding `BottomNav` while the soft keyboard is open.
-  - Added live classification preview pill (`composer-inline-status`), inline Save action (`composer-save-btn`), `enterKeyHint` hints, and `Enter` submission across Capture, Quick Amount note, Edit modal, Vault PIN/E2EE/backup forms, and Advanced decrypt/export inputs.
-  - Fixed `QuickAmountSheet.tsx` focus/backdrop collapse bug where synchronous `onFocus` keypad hiding shrunk the bottom sheet mid-tap and hit backdrop `onClick` dismissal; `showKeypad` now tracks `keyboardOpen` cleanly and backdrop clicks ignore pointer-downs originating inside the sheet.
-  - Re-tested live on `CPH2251`: `"paid 2000 to harpal"` classified as `Expense · Harpal ₹2,000` and saved directly above keyboard (`composer-save-btn` bottom `328 <= 472`); `"sent 1999 to ravi via gpay"` submitted via `KEYCODE_ENTER`; updated `app-debug.apk` (`15,116,481` bytes) confirmed `Optional spend note` focus inside `QuickAmountSheet` stays open (`sheetStillOpen: true`, `keypadHidden: true`, `hasShowKeypadBtn: true`, `saveBottomCss: 450 <= 472`) and saves `Paid ₹245 Chai` into `₹670 Today` without dismissing the keyboard first.
+| Item | Status | Commit(s) | Files Changed | Verification Evidence |
+| :--- | :--- | :--- | :--- | :--- |
+| **HW-01** | **CLOSED** | `3837638` | `eslint.config.mjs` | Added `.vercel/**` and `.turbo/**` to `globalIgnores`; verified `npm run lint` exits `0` with local `.vercel/output/static/` present. |
+| **HW-02** | **CLOSED** | `2837500`, `073a970` | `src/lib/nisvoice/native/speech.ts`, `src/components/nisvoice/CaptureTab.tsx`, `test/nisvoice-bridges.test.ts`, `playwright/nisvoice.spec.ts` | Preserves `partialResults` across a 400 ms grace window after `listeningState: stopped`; polls `SpeechRecognition.isListening()` to recover from swallowed Android `"No match"` / `"Client side error"` callbacks; keeps failed mic attempts as `TEXT` on subsequent typed saves. Verified via `NV-B04`, Playwright (`HW-02`), and live vivo V2427 hardware (`"Gate code 4491"` captured 136 ms after `stopped`; timeout recovery `ime=[mInputShown=false]`, `mic=[Speak]`, calm banner; `"Paid 240 chai"` tagged `TEXT`). |
+| **HW-03** | **CLOSED** | `9bd938f`, `02b2ab8` | `android/app/src/main/java/com/nisvoice/app/BatterySettingsPlugin.java`, `MainActivity.java`, `BatterySettingsPluginTest.java`, `MainActivityTest.java`, `notifications.ts`, `share.ts`, `storage.ts`, `BatteryWhitelistPrompt.tsx`, `NisVoiceProvider.tsx`, `NisVoiceApp.tsx`, `AdvancedSettingsSheet.tsx`, `UndoToast.tsx`, `test/*`, `playwright/nisvoice.spec.ts` | One-time OEM battery optimization education banner (`batteryWhitelistPromptShown`) shown after notification rationale is accepted; deep-links via `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` (`ACTION_APPLICATION_DETAILS_SETTINGS` / `ACTION_SETTINGS` fallback); re-openable in `Settings -> Advanced -> Allow Background Alerts`. Hardware verification caught & fixed Capacitor `registerPlugin` Proxy async `.then()` trap in both `BatterySettings` and `SensitiveClipboard` (`02b2ab8`), then verified full OS intent launch (`com.iqoo.powersaving/.BackgroundHighUsageActivity` -> `user,com.nisvoice.app,10365` whitelisted -> `PROMPT_AFTER_2ND_REMINDER: NONE`). |
+| **HW-04** | **CLOSED (with HW-04.3 HW note)** | Verification only | N/A (physical device tests on vivo V2427, `UID 10365`) | Executed all 3 incomplete physical checks cleanly on vivo V2427 (`Android 16`, OriginOS 6):<br>1. **1.10 Erase All Data — PASS** (`0` active `TimedNotificationPublisher` alarms post-wipe, clean onboarding restored across cold restart).<br>2. **3.2 Natural Doze — PASS** (`"Doze Idle Test"` scheduled `03:34:00.000 +05:30`, delivered at `03:34:00.048 +05:30` [**+48 ms**] while device was in genuine Deep Doze `deep-idle: -13m3s741ms`).<br>3. **4.3 Biometric Mismatch — STILL UNTESTABLE ON CURRENT HARDWARE** (device has Class 2 Face only `biometricStrength=4095`, `0` Class 3 fingerprints enrolled, `strongBiometryIsAvailable: false`; `AUD-001` blocks weak biometrics and enforces PIN-only fallback). |
+| **HW-05** | **CLOSED** | `934005b` | `package.json`, `scripts/harden-static-csp.mjs`, `README.md`, `docs/NISVOICE_RELEASE_PLAYBOOK.md`, `test/nisvoice-native-build.test.ts` | Enforced `--sync-vercel --verify-vercel` inside `build:prod` and `deploy`, plus `csp:verify` and `NV-NAT04`; verified `36` SHA-256 hashes synced cleanly with `0 missing, 0 extra`. |
 
 ---
 
-## 2. Full Regression Gate Results (Part 2.1)
-
-All 6 required checks ran after the final code/test edits (`src/components/nisvoice/QuickAmountSheet.tsx`, `playwright/nisvoice.spec.ts`):
+## 2. Final Full Regression Gate Results (Post-Final Code Edit `073a970`)
 
 | Check | Command | Outcome | Observed Result |
 | :--- | :--- | :--- | :--- |
-| TypeScript | `npx tsc --noEmit` | **PASS** | Exit 0 (0 errors) |
-| ESLint | `npm run lint` | **PASS** | Exit 0 (0 errors/warnings) |
-| Unit & Security Tests | `npm test` | **PASS** | **71 / 71 passed** across all 7 test files (`NV-B01..B07`, `NV-M01..M10`, `NV-NAT01..03`, `NV-P01..P16`, `NV-SEC01..SEC10`, `SHARED-01..05`, `TOKENS-01`, `NV-S01..S19`; 0 failed, 0 skipped) |
-| Production Build & CSP | `npm run build` + `harden-static-csp.mjs --sync-vercel` | **PASS** | Next.js 16.5.1 static export succeeded; 7/7 HTML files hardened; 36/36 unique `script-src` SHA-256 hashes synced to `vercel.json` (`Missing in vercel.json: []`, `Extra in vercel.json: []`) |
-| Android JVM Tests & Compile | `npm run android:test -- --rerun-tasks` | **PASS** | `318 actionable tasks: 318 executed`; **10 / 10 passed** (`MainActivityTest`: `tests=3 failures=0 errors=0 skipped=0`, `SensitiveClipboardPluginTest`: `tests=7 failures=0 errors=0 skipped=0`); `compileDebugAndroidTestJavaWithJavac` passed |
-| Playwright E2E Suite | `npm run playwright:e2e` | **PASS** | **21 / 21 passed** in `49.0s` (`playwright/nisvoice.spec.ts`, including PIN-disable unseal, `RECUR-05`, and `DEVICE-UX`) |
+| TypeScript | `npx tsc --noEmit` | **PASS** | Exit `0` (`0` errors) |
+| ESLint | `npm run lint` | **PASS** | Exit `0` (`0` errors/warnings; `.vercel/**` ignored) |
+| Unit & Security Tests | `npm test` | **PASS** | **78 / 78 passed** (`0` failed, `0` skipped) |
+| Production Build & CSP | `npm run build:prod` + `npm run csp:verify` | **PASS** | Next.js 16.5.1 static export succeeded (`7/7` HTML files hardened); **36** `script-src` SHA-256 hashes synced and verified against `vercel.json` (`0 missing, 0 extra`) |
+| Android JVM Tests & Compile | `npm run android:test -- --rerun-tasks` | **PASS** | `318 actionable tasks: 318 executed`; **14 / 14 passed** (`BatterySettingsPluginTest`: `4`, `MainActivityTest`: `3`, `SensitiveClipboardPluginTest`: `7`); `compileDebugAndroidTestJavaWithJavac` passed |
+| Playwright E2E Suite | `npm run playwright:e2e` | **PASS** | **32 / 32 passed** (`1.7m`), including `HW-02` and `HW-03` |
 
 ---
 
-## 3. Security & Scope Re-Verification Results (Part 2.2 & Part 2.4)
+## 3. Physical Hardware Re-Verification Evidence (`vivo V2427`)
 
-| Verification Item | Status | Observed Evidence |
+- **Device Tested:** `vivo V2427` (`10BF3A0C3M002LE`, `product:V2427i`, **Android 16 / SDK 36**, OriginOS 6, `UID 10365`)
+
+| Check | Status | Actual Hardware Observation & Timestamps |
 | :--- | :--- | :--- |
-| **Biometric Vault Key ACL (no `AccessControl.NONE`)** | **PASS** | Repo-wide search for `AccessControl` finds only `AccessControl.BIOMETRY_ANY` + `authValidityDuration: 0` in `src/lib/nisvoice/native/security-bridge.ts` (line 234) and test assertions (`test/nisvoice-bridges.test.ts`); zero `AccessControl.NONE` paths exist in application/plugin code (`NV-B05`). Class 2 biometric rejection confirmed live on `CPH2251`. |
-| **Cloud Sync Salt Resolution (no silent overwrite)** | **PASS** | `ensureUserSyncSalt` in `src/lib/nisvoice/sync/supabase-sync.ts` (lines 350–410) throws on Supabase select errors and malformed salts, uses `upsert(..., { onConflict: 'user_id', ignoreDuplicates: true })` / `.update(...).is('encryption_salt', null)` only when unset, and verifies the canonical salt (`NV-SEC10`). |
-| **PIN Disable IndexedDB Unsealing Order** | **PASS** | `disablePinLock` in `src/components/nisvoice/NisVoiceProvider.tsx` (lines 1165–1176) writes `lockEnabled: false` via `store.updateSettings(...)` while seal context is still set before clearing biometrics and calling `driver.setSealContext(null)`. Covered permanently in `playwright/nisvoice.spec.ts` (lines 99–102) and re-confirmed live across cold restarts on `CPH2251`. |
-| **Multi-Currency Isolation** | **PASS** | Spends, IOUs, and Trip Groups freeze explicit currency values; `ledger-math.ts` summarizes strictly per currency without silent relabeling across currency switches (`NV-M07`, `NV-S13`, `FINAL-03`). |
-| **No Unprotected One-Tap Destructive Deletes** | **PASS** | Entry deletions occur inside edit modals/sheets (`EditEntrySheet`, `EditGroupExpenseModal`, `RecurringCalendarSheet`) with 5s Undo toast; Group delete, Cloud account delete, Erase All Data, and Forgot PIN reset require explicit two-step confirmation (`Confirm Delete Group`, `Confirm Delete Cloud Account`, `Confirm Wipe`), verified via codebase search and Playwright (`FINAL-01`, `FINAL-05`). |
-| **Part 2.4 Deferred / Rejected Scope Check** | **PASS** | Git log (`663c1e5`) and repo search confirm deferred/rejected items (`DesignPrimitives`, `@capacitor/network`, `ACCESS_NETWORK_STATE`) remain completely absent across source and manifests. |
+| **HW-02: Voice grace window, silent error watchdog & `TEXT` source** | **PASS** | Silent `Speak` timeout hit OS `No match` (`03:08:47.997`), watchdog exited listening cleanly (`mInputShown=false`, button back to `Speak`, calm `"Give it a second and try again."` banner); rapid re-tap recovered cleanly (`03:08:42.762 -> .773` -> `Speak`); typed `"Paid 240 chai"` after voice failure showed badge `TEXT`. Live voice input (`"I paid 240 rupees of petrol via upi, Rohan owes me 400 launch ,, Gate code 4491"`) captured trailing `"Gate code 4491"` (`partialResults` at `03:14:05.624`, **136 ms after** `listeningState: {"status":"stopped"}` at `03:14:05.488`, cleanup at `03:14:05.897`, badge `VOICE`). |
+| **HW-03: OEM battery whitelist prompt & OS intent bridge** | **PASS** | On clean APK install, saving `"Hotstar 7 day trial ends Sunday 6pm"` showed `Reminder permission prompt` (`Allow Alerts`) -> granted `POST_NOTIFICATIONS` -> displayed `Battery optimization notice` -> `Open Battery Settings` launched `com.iqoo.powersaving/.BackgroundHighUsageActivity` -> switching NisVoice to `"Allow background power usage"` added `user,com.nisvoice.app,10365` to `dumpsys deviceidle whitelist`. Creating `"Prime 5 day trial ends Friday"` produced `PROMPT_AFTER_2ND_REMINDER: NONE`. `Settings -> Advanced -> Allow Background Alerts` launched `com.iqoo.powersaving/.activity.ExcessivePowerDescriptionActivity`. |
+| **HW-04.1: Erase All Data (Part 1.10)** | **PASS** | `Vault -> Lock & Backups -> Erase All Data -> Confirm Wipe` -> `am force-stop` + cold restart (`TotalTime: 1400ms`) restored clean first-run hero (`One messy line. Four calm workspaces.`, `Tap & Speak Your First Capture`, `₹0 Today`, `0 Friends`, `0 Schedule`, `App Lock: Off`, `Screen Blur: On`, `Theme` options present), `NOTIF_MATCH_COUNT: 0`, and **`0` active `TimedNotificationPublisher` alarms** in `dumpsys alarm` (only cancelled historical entries remained). |
+| **HW-04.2: Natural Doze (Part 3.2)** | **PASS** | With `"Allow background power usage"` enabled (`user,com.nisvoice.app,10365`), scheduled `"Doze Idle Test"` (`Free Trial Alert`, `rem_43ad1242-202`, `id=893700594`) for `2026-12-23 03:34:00.000 +05:30` (`RTC_WAKEUP`, `flags=0x9`, `allow-listed`), backgrounded app via Home, unplugged USB (`mCharging=false`), and left screen off/untouched ~18 minutes. `dumpsys deviceidle` confirmed genuine Deep Doze (`Idling history: deep-idle: -13m3s741ms`). Reconnected at `03:35:08 IST`: `dumpsys notification --noredact` confirmed `NotificationRecord(0x05f508f1: pkg=com.nisvoice.app id=893700594 channel=nisvoice-alerts)` delivered at `when=1797977040048` (**`2026-12-23 03:34:00.048 +05:30`**, **+48 ms** vs scheduled). |
+| **HW-04.3: Biometric Mismatch (Part 4.3)** | **UNTESTABLE ON CURRENT HARDWARE** | `dumpsys biometric` showed `ID(1) modality 8 oemStrength=4095` (Class 2 Face) and `ID(0) modality 2 oemStrength=15` (Class 3 Fingerprint), `dumpsys fingerprint` showed only `sensorId=1` Class 2 Face auth events (`0` enrolled fingerprints), and `NativeBiometric.isAvailable` returned `{"biometryType":6,"deviceIsSecure":true,"strongBiometryIsAvailable":false,"errorCode":3,"isAvailable":false,"authenticationStrength":0}`. `AUD-001` blocks weak biometrics and enforces PIN-only fallback; physical wrong-finger rejection cannot be executed on this device until a Class 3 fingerprint is enrolled. |
 
 ---
 
-## 4. Real Physical Android Device Manual Walkthrough (Part 2.3)
+## 4. Security & Privacy Sign-Off Summary (Post-`073a970` Build)
 
-**Device Tested:** Oppo `CPH2251` (`JRRWPFJVONWO8LN7`, Android 13 SDK 33)
-
-| Step | Walkthrough Flow | Status | Observed Evidence |
-| :--- | :--- | :--- | :--- |
-| 01 | Cold install fresh APK & `FLAG_SECURE` | **PASS** | Uninstalled prior build, cold-installed fresh `app-debug.apk`, `LaunchState: COLD` (`2338ms`), `dumpsys window windows` confirmed `SECURE` (`screencap` returns 0 bytes while foregrounded). |
-| 02 | First-run Demo / Exit Demo paths | **PASS** | `Try a Demo Instead` seeded `₹425 Today`, `3 Friends`, `10 Schedule`, granted native `POST_NOTIFICATIONS` + `nisvoice-alerts` channel; `Exit Demo & Clear Sample Data` cancelled demo alarms (`reason=alarm_cancelled`) and cleared sample items. |
-| 03 | Voice Capture (`@capacitor-community/speech-recognition`) & Text Capture | **PASS** | `Tap & Speak Your First Capture` -> `Continue to Mic` -> granted native `RECORD_AUDIO` -> Android recognizer (`en-IN`, `SodaSpeechRecognizer`/`NetworkSpeechRecognizer`) opened `BUILTIN_AUDIO_ROUTE` and recovered cleanly on `NO_SPEECH_DETECTED`; live `"paid 2000 to harpal"` & `"sent 1999 to ravi via gpay"` saved via inline Save & `KEYCODE_ENTER`. |
-| 04 | Quick Amount mode (`NumericKeypad`, note focus, direct Save) | **PASS** | Entered `245` via keypad (`₹245 Today`); on final `15,116,481`-byte APK, tapping `Optional spend note` kept `quick-amount-sheet` open, hid keypad via `keyboardOpen`, kept `quick-amount-save-btn` above keyboard (`bottom 450 <= 472`), and saved `Paid ₹245 Chai` into `₹670 Today`. |
-| 05 | All 4 tabs (`Capture`, `Schedule`, `Money`, `Vault`) | **PASS** | Navigated across all 4 tabs cleanly with keyboard-aware `BottomNav` hide/restore. |
-| 06 | Settings & Advanced Settings | **PASS** | Opened `Settings` and `Advanced Settings` sheets; verified controls and keyboard behavior. |
-| 07 | PIN enable + PIN disable (unsealing fix) | **PASS** | Enabled `4291` -> `force-stop` + cold restart showed `"Enter PIN"` blocking DOM data; unlocked, ran `Disable` -> `4291` -> `Confirm Disable`; `force-stop` + cold restart (`1459ms`) opened unlocked with `₹245 Today` preserved. |
-| 08 | Biometric unlock | **PASS** | `CPH2251` displayed fallback notice: `"Biometric unlock is unavailable on this device because it only supports Class 2 biometrics. Device PIN unlock is required."` (`AUD-001` Class 2 rejection verified on device). |
-| 09 | Cloud sync UI state | **PASS** | Displayed `Google Cloud Sync · End-to-end encrypted sync ready · Ready` and `Sign in with Google` (live OAuth/sync against Supabase remains in Part 4). |
-| 10 | Recurring Event creation + **real OS notification receipt** | **PASS** | Monthly `EMI / Bill` alert `Power` fired real Android notification `id=909966414` (`Bill Due Reminder` / `2h left — Power`) on `nisvoice-alerts` at `21:30:11.176` under `mWakefulness=Dozing` & `OplusHansManager` freeze. |
-| 11 | Erase All Data -> clean first-run state | **PASS** | Re-verified on final `15,116,481`-byte APK: `Erase All Data` -> `Confirm Wipe` -> `force-stop` + cold start restored clean onboarding (`One messy line. Four calm workspaces.`, `₹0 Today`, `0 Friends`, `0 Schedule`) with `0` active NisVoice alarms (`[]`). |
+- **Biometric Key ACL:** Repo scan of `src/`, `android/`, `test/` finds **0** occurrences of `AccessControl.NONE`; `src/lib/nisvoice/native/security-bridge.ts` enforces `AccessControl.BIOMETRY_ANY` + `authValidityDuration: 0` (`NV-B05`).
+- **`npm audit --omit=dev` (shipped runtime deps):** **0 vulnerabilities** (`found 0 vulnerabilities`).
+- **`npm audit` (full incl. devDependencies):** **11 vulnerabilities (2 moderate, 9 high)** across CLI/asset tooling (`css-what` `2.0.0 - 8.0.0`, `domutils` `<=4.0.2`, `plist` `<5.0.1` via `@capacitor/assets` / `@capacitor/cli`); dev/build CLI tools only, not bundled into `out/`, Android, or iOS.
+- **`out/` Secret & Debug Scan (`113` files):** **0** embedded secrets, Gemini keys (`AIza*`), private keys, or native debug flags. Single `sb_secret_` string in `out/_next/static/chunks/3-gcacirduyqq.js` is `@supabase/auth-js`'s own key-prefix classifier (`startsWith("sb_publishable_")||a.startsWith("sb_secret_")`). Two chunks (`2pehvjy31x_7s.js`, `33a6z4vw9b-eq.js`) contain public client Supabase config (`NEXT_PUBLIC_SUPABASE_URL` / publishable key from `.env`).
+- **CSP (`vercel.json` + `out/*.html`):** `csp:verify` confirmed all `7/7` HTML files and `vercel.json` share the exact **36** `script-src` SHA-256 hashes (`0 missing, 0 extra`), with **0 `'unsafe-inline'`** in `script-src` and **0 `'unsafe-eval'`** (`style-src 'self' 'unsafe-inline'` remains for React/Recharts inline styles).
+- **`AndroidManifest.xml`:** App manifest declares only `RECORD_AUDIO`, `INTERNET`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `VIBRATE` (+ `<queries>` `android.speech.RecognitionService`); merged debug manifest adds only `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`, `USE_FINGERPRINT`, and `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. No `@capacitor/network`, location, camera, or external-storage permissions exist.
 
 ---
 
-## 5. Final Security & Privacy Sign-Off (Part 3)
-
-### 3.1 `npm audit`
-- **`npm audit --omit=dev` (runtime dependencies):** **0 vulnerabilities** (exit 0).
-- **`npm audit` (full, including devDependencies):** **4 moderate** severity advisories (`css-what` `2.0.0 - 8.0.0` via `css-select` -> `node-html-parser` -> `@capacitor/assets`), **0 high**, **0 critical**. `@capacitor/assets` is a build/icon CLI devDependency only and is never bundled into `out/`, Android, or iOS.
-
-### 3.2 Shipped `out/` Secret / Staging / Debug Scan
-- Scanned all **112** files in `out/` for Gemini keys (`AIza*`), JWTs, `sb_secret_*`, `service_role`, private keys, `sk-*` keys, debug flags (`CAPACITOR_DEBUG`, `webContentsDebuggingEnabled`, `NEXT_PUBLIC_DEBUG`, `__DEBUG__`, `DEBUG_MODE`), and staging/localhost URLs:
-  - **0 secrets, 0 private keys, 0 `service_role`, 0 `sb_secret_*`, 0 Gemini keys, 0 debug flags** found.
-  - Single `http://localhost:9999` string in `out/_next/static/chunks/3-gcacirduyqq.js` is `@supabase/auth-js`'s library `DEFAULT_OPTIONS` constant, overridden when a Supabase URL is configured.
-  - **OPEN BUILD CONFIG FLAG:** `.env` bakes `NEXT_PUBLIC_SUPABASE_URL=https://hrdrsahopyiopynkkinx.supabase.co` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xpuDm2F56WWaBGtYjGCRxQ_TmeYAxqX` into `_next/static/chunks/0ctqo9_zga1p3.js` and `354kz9x_fwlh2.js`. These are public client Supabase credentials (not secret keys), meaning the built artifact runs with Cloud Sync UI `Ready` pointing at `hrdrsahopyiopynkkinx.supabase.co` unless built without `.env` for a dormant `local-only` bundle.
-
-### 3.3 Production CSP (`vercel.json` + `out/*.html`)
-- `node scripts/harden-static-csp.mjs --sync-vercel` synced **36 unique `script-src` SHA-256 hashes** across all 7 HTML exports and `vercel.json` (`Missing in vercel.json: []`, `Extra in vercel.json: []`).
-- `script-src` permits `'self'` and exact SHA-256 hashes only: **0 `'unsafe-inline'` in `script-src`**, **0 `'unsafe-eval'`**.
-- **OPEN EXCEPTION:** `style-src 'self' 'unsafe-inline'` remains present in `vercel.json` and all 7 static HTML `<meta>` tags (used for React/Recharts inline styles).
-
-### 3.4 App Permissions (`AndroidManifest.xml`)
-- App `android/app/src/main/AndroidManifest.xml` declares only `RECORD_AUDIO`, `INTERNET`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `VIBRATE`, plus `<queries>` for `android.speech.RecognitionService`.
-- Merged debug manifest (`android/app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml`) adds only expected Capacitor/AndroidX entries: `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`, `USE_FINGERPRINT`, and `com.nisvoice.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
-- `@capacitor/network`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, location, camera, and external-storage permissions are **absent**.
-
-### 3.5 `/privacy/` and `/terms/` Accuracy Audit
-- Reviewed `src/components/nisvoice/PrivacyPolicyDetails.tsx`, `src/app/privacy/page.tsx`, and `src/app/terms/page.tsx` against current app behavior:
-  - Accurately describe local IndexedDB storage, Web Speech API / OS speech recognition audio disclosure (`Google Speech Services on Android / Chrome, or Apple Siri Dictation on iOS`), 120,000-iteration PBKDF2-SHA256 PINs, AES-256-GCM `.nisvault` backups, optional Custom AI Key (Gemini) in `Settings -> Advanced`, optional E2EE Supabase Google Cloud Sync with `FORCE ROW LEVEL SECURITY`, local wipe in `Vault -> Lock & Backups`, and `/delete-account` cloud deletion flow.
-  - Registered postal/mailing address and independent legal counsel approval remain open in Part 4.
-
----
-
-## 6. Part 4 — Human Release Checklist (Outside Codebase)
+## 5. Part 4 — Remaining Human Checklist (Outside Codebase)
 
 - ☐ Open — **Live Supabase + Google OAuth test:** Two real devices/accounts against a staging Supabase project: sign in, sync, force a conflict, confirm Last-Write-Wins resolves correctly, run `nisvoice_delete_my_account()` and confirm all rows are actually gone. *(DONE = a written note of what was tested and the result, by a human who actually ran it.)*
 - ☐ Open — **Live Gemini API key test:** A real Google AI Studio key, run AI Split against 5–10 real varied sentences, confirm responses validate against the schema and don't silently fall back every time, including at least one failure case (bad key, rate limit) and how the app handled it. *(DONE = a written note of what was tested, including at least one failure case and how the app handled it.)*
@@ -134,29 +74,7 @@ All 6 required checks ran after the final code/test edits (`src/components/nisvo
 
 ---
 
-## 7. Final Verdict
+## 6. Final Verdict & Working Tree Status
 
-- **Final Verdict:** **NO-GO**  
-  Code, security verification, regression gates, and physical Android (`CPH2251`) testing—including real background/Doze OS notification delivery—all passed. Release remains **NO-GO** strictly until every Part 4 human item (`☐ Open` above) is signed off, `.env` (`hrdrsahopyiopynkkinx.supabase.co`) and `style-src 'unsafe-inline'` are explicitly confirmed, and all changes are committed cleanly.
-
----
-
-## 8. Working Tree Status (`git status --short`)
-
-- **Clean tree confirmed?** **NO** (uncommitted changes remain in working tree; commit before release tagging):
-  - `M playwright/nisvoice.spec.ts`
-  - `M src/components/nisvoice/AdvancedSettingsSheet.tsx`
-  - `M src/components/nisvoice/CaptureTab.tsx`
-  - `M src/components/nisvoice/EditEntrySheet.tsx`
-  - `M src/components/nisvoice/GroupSplitsView.tsx`
-  - `M src/components/nisvoice/MoneyTab.tsx`
-  - `M src/components/nisvoice/NisVoiceApp.tsx`
-  - `M src/components/nisvoice/QuickAmountSheet.tsx`
-  - `M src/components/nisvoice/RadarCalendarView.tsx`
-  - `M src/components/nisvoice/TodayTab.tsx`
-  - `M src/components/nisvoice/VaultTab.tsx`
-  - `M src/lib/nisvoice/parser.ts`
-  - `M test/nisvoice-parser.test.ts`
-  - `M vercel.json`
-  - `?? docs/NISVOICE_RELEASE_READINESS.md`
-  - `?? src/lib/nisvoice/use-mobile-keyboard.ts`
+- **Final Verdict:** **NO-GO** — All hardware-findable issues are fixed or honestly mitigated; release remains blocked strictly on the 4 human checklist items above.
+- **Git & Remote State:** Working tree clean (`git status --short` empty) with `main` pushed to `origin`.

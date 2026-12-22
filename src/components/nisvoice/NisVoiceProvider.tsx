@@ -137,6 +137,9 @@ interface NisVoiceContextValue {
   pendingNotificationPrompt: boolean;
   confirmNotificationPermission: () => Promise<void>;
   dismissNotificationRationale: () => void;
+  pendingBatteryPrompt: boolean;
+  dismissBatteryWhitelistPrompt: () => Promise<void>;
+  openBatteryWhitelistSettings: () => Promise<void>;
   exportBackup: (currentPin?: string) => Promise<boolean>;
   exportEncryptedBackup: (passphrase: string) => Promise<void>;
   importBackup: (
@@ -262,6 +265,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
   const [composerText, setComposerText] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
   const [pendingNotificationPrompt, setPendingNotificationPrompt] = useState(false);
+  const [pendingBatteryPrompt, setPendingBatteryPrompt] = useState(false);
   const [demoBannerDismissed, setDemoBannerDismissed] = useState(false);
   const themePreference = useSyncExternalStore(
     subscribeThemeSnapshot,
@@ -412,6 +416,17 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     [store]
   );
 
+  const maybeShowBatteryPrompt = useCallback(() => {
+    const cur = store.getSnapshot().settings;
+    if (
+      hasSeenNotifRationale() &&
+      cur.notificationsEnabled &&
+      !cur.batteryWhitelistPromptShown
+    ) {
+      setPendingBatteryPrompt(true);
+    }
+  }, [store]);
+
   const confirmNotificationPermission = useCallback(async () => {
     setNotifRationaleSeen(true);
     setPendingNotificationPrompt(false);
@@ -423,12 +438,36 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     });
     void hapticSuccess(snap.settings.hapticsEnabled);
     showToast("Alert reminders enabled");
-  }, [reconcileRecurringAlarms, showToast, store]);
+    maybeShowBatteryPrompt();
+  }, [maybeShowBatteryPrompt, reconcileRecurringAlarms, showToast, store]);
 
   const dismissNotificationRationale = useCallback(() => {
     setNotifRationaleSeen(true);
     setPendingNotificationPrompt(false);
   }, []);
+
+  const dismissBatteryWhitelistPrompt = useCallback(async () => {
+    setPendingBatteryPrompt(false);
+    if (!store.getSnapshot().settings.batteryWhitelistPromptShown) {
+      await store.updateSettings({ batteryWhitelistPromptShown: true });
+    }
+  }, [store]);
+
+  const openBatteryWhitelistSettings = useCallback(async () => {
+    setPendingBatteryPrompt(false);
+    if (!store.getSnapshot().settings.batteryWhitelistPromptShown) {
+      await store.updateSettings({ batteryWhitelistPromptShown: true });
+    }
+    const { openBatteryOptimizationSettings } = await import(
+      "@/lib/nisvoice/native/notifications"
+    );
+    const res = await openBatteryOptimizationSettings();
+    if (!res.opened) {
+      showToast(
+        "Open phone Settings -> Apps -> NisVoice -> Battery -> Allow background usage"
+      );
+    }
+  }, [showToast, store]);
 
   // Hydrate on-device IndexedDB + lock guard state + biometric hardware capability
   useEffect(() => {
@@ -734,6 +773,9 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       for (const rem of committed.reminders) {
         await scheduleReminderWithRationale(rem);
       }
+      if (committed.reminders.length > 0) {
+        maybeShowBatteryPrompt();
+      }
 
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
       const count = drafts.length;
@@ -742,7 +784,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
         committed.drop.id
       );
     },
-    [showToast, store, scheduleReminderWithRationale]
+    [maybeShowBatteryPrompt, showToast, store, scheduleReminderWithRationale]
   );
 
   const undoDrop = useCallback(
@@ -1050,6 +1092,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     async (event: Omit<RecurringEvent, "id" | "createdAt">) => {
       const created = await store.addRecurringEvent(event);
       await scheduleRecurringWithRationale(created);
+      maybeShowBatteryPrompt();
       void hapticSuccess(store.getSnapshot().settings.hapticsEnabled);
       const alertWindow =
         created.type === "Trial Exit" || created.type === "Subscription"
@@ -1058,7 +1101,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       showToast(`${created.title} — alerts set for ${alertWindow} before`);
       return created;
     },
-    [scheduleRecurringWithRationale, showToast, store]
+    [maybeShowBatteryPrompt, scheduleRecurringWithRationale, showToast, store]
   );
 
   const updateRecurringEvent = useCallback(
@@ -1595,6 +1638,7 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
     writeLockHint(false);
     setNotifRationaleSeen(false);
     setPendingNotificationPrompt(false);
+    setPendingBatteryPrompt(false);
     try {
       window.localStorage.removeItem(MIC_RATIONALE_KEY);
     } catch {
@@ -1656,6 +1700,9 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       pendingNotificationPrompt,
       confirmNotificationPermission,
       dismissNotificationRationale,
+      pendingBatteryPrompt,
+      dismissBatteryWhitelistPrompt,
+      openBatteryWhitelistSettings,
       exportBackup,
       exportEncryptedBackup,
       importBackup,
@@ -1718,6 +1765,9 @@ export function NisVoiceProvider({ children }: { children: React.ReactNode }) {
       pendingNotificationPrompt,
       confirmNotificationPermission,
       dismissNotificationRationale,
+      pendingBatteryPrompt,
+      dismissBatteryWhitelistPrompt,
+      openBatteryWhitelistSettings,
       exportBackup,
       exportEncryptedBackup,
       importBackup,

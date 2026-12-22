@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   cancelReminderAlarms,
   deriveNotificationId,
+  openBatteryOptimizationSettings,
   scheduleRecurringAlarms,
   scheduleReminderAlarms,
+  type BatterySettingsDriver,
   type NotificationDriver,
 } from '../src/lib/nisvoice/native/notifications.ts';
 import { hapticSuccess, hapticTap } from '../src/lib/nisvoice/native/haptics.ts';
@@ -373,4 +375,36 @@ test('NV-B08: LIVE-02 verifyBiometricIdentity uses Capture terminology instead o
   assert.equal(ok, true);
   assert.match(capturedReason, /Private Captures/i);
   assert.doesNotMatch(capturedReason, /\bdrops?\b/i);
+});
+
+test('NV-B09: HW-03 openBatteryOptimizationSettings invokes Android settings intent safely and fails gracefully off Android', async () => {
+  const webRes = await openBatteryOptimizationSettings({
+    isAndroid: false,
+    openBatterySettings: async () => ({ opened: true }),
+  });
+  assert.deepEqual(webRes, { opened: false });
+
+  let calls = 0;
+  const androidDriver: BatterySettingsDriver = {
+    isAndroid: true,
+    openBatterySettings: async () => {
+      calls += 1;
+      return {
+        opened: true,
+        action: 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS',
+      };
+    },
+  };
+  const androidRes = await openBatteryOptimizationSettings(androidDriver);
+  assert.equal(calls, 1);
+  assert.equal(androidRes.opened, true);
+  assert.equal(androidRes.action, 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS');
+
+  const failingRes = await openBatteryOptimizationSettings({
+    isAndroid: true,
+    openBatterySettings: async () => {
+      throw new Error('Activity unavailable');
+    },
+  });
+  assert.deepEqual(failingRes, { opened: false });
 });

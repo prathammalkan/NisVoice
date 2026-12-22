@@ -108,19 +108,26 @@ test('NV-S05: instant offline vault search matches tags, categories, people, and
 test('NV-S06: updates device settings cleanly and clearAllData resets workspace', async () => {
   const driver = new MemoryStorageDriver();
   const store = new NisVoiceStore(driver);
-  await store.updateSettings({ userName: 'Pratham', hapticsEnabled: false, onboardingSeen: true });
+  await store.updateSettings({
+    userName: 'Pratham',
+    hapticsEnabled: false,
+    onboardingSeen: true,
+    batteryWhitelistPromptShown: true,
+  });
   const parsed = parseDropInput('Paid 100 tea, remind me pay rent tomorrow', NOW);
   const res = await store.commitDrop('clear test', parsed.drafts, 'text', NOW);
   await store.attachReminderNotificationIds(res.reminders[0].id, [77]);
 
   assert.equal(store.getSnapshot().settings.userName, 'Pratham');
   assert.equal(store.getSnapshot().settings.hapticsEnabled, false);
+  assert.equal(store.getSnapshot().settings.batteryWhitelistPromptShown, true);
 
   const cancelled = await store.clearAllData();
   assert.deepEqual(cancelled, [77]);
   assert.equal(store.getSnapshot().spends.length, 0);
   assert.equal(store.getSnapshot().reminders.length, 0);
   assert.equal(store.getSnapshot().settings.onboardingSeen, false);
+  assert.equal(store.getSnapshot().settings.batteryWhitelistPromptShown, false);
 });
 
 test('NV-S07: updates existing spend, IOU, and reminder entries cleanly across reloads', async () => {

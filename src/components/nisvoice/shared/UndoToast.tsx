@@ -24,7 +24,7 @@ export function UndoToast({
       role="status"
       aria-live="polite"
       data-testid="undo-toast"
-      className="nv-toast-enter fixed bottom-[90px] left-1/2 z-40 w-[calc(100%-32px)] max-w-[416px] -translate-x-1/2 pointer-events-auto"
+      className="nv-toast-enter fixed bottom-[90px] left-1/2 z-[60] w-[calc(100%-32px)] max-w-[416px] -translate-x-1/2 pointer-events-auto"
     >
       <div className="flex items-center justify-between gap-2.5 rounded-[22px] bg-[#181C24] dark:bg-[#252A36] px-4 py-2.5 text-[#F9FAFB]">
         <span className="text-[13px] font-medium truncate">{message}</span>

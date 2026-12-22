@@ -1,6 +1,6 @@
 import { computeAlertSchedule, recurringEventToReminderEntry } from '../ledger-math.ts';
 import type { RecurringEvent, ReminderEntry, ReminderKind } from '../types.ts';
-import { isNativeApp } from './platform.ts';
+import { isAndroidApp, isNativeApp } from './platform.ts';
 
 export const NISVOICE_CHANNEL_ID = 'nisvoice-alerts';
 
@@ -144,6 +144,46 @@ export async function scheduleRecurringAlarms(
     now,
     driver
   );
+}
+
+export interface BatterySettingsDriver {
+  isAndroid: boolean;
+  openBatterySettings: () => Promise<{ opened: boolean; action?: string }>;
+}
+
+interface BatterySettingsPluginShape {
+  openBatterySettings(): Promise<{ opened?: boolean; action?: string }>;
+}
+
+let batterySettingsPlugin: BatterySettingsPluginShape | null = null;
+async function getBatterySettingsPlugin(): Promise<BatterySettingsPluginShape> {
+  if (!batterySettingsPlugin) {
+    const { registerPlugin } = await import('@capacitor/core');
+    batterySettingsPlugin = registerPlugin<BatterySettingsPluginShape>('BatterySettings');
+  }
+  return batterySettingsPlugin;
+}
+
+const defaultBatterySettingsDriver = (): BatterySettingsDriver => ({
+  isAndroid: isAndroidApp(),
+  async openBatterySettings() {
+    const plugin = await getBatterySettingsPlugin();
+    const res = await plugin.openBatterySettings();
+    return { opened: Boolean(res?.opened), action: res?.action };
+  },
+});
+
+export async function openBatteryOptimizationSettings(
+  driver: BatterySettingsDriver = defaultBatterySettingsDriver()
+): Promise<{ opened: boolean; action?: string }> {
+  if (!driver.isAndroid) {
+    return { opened: false };
+  }
+  try {
+    return await driver.openBatterySettings();
+  } catch {
+    return { opened: false };
+  }
 }
 
 export async function cancelReminderAlarms(

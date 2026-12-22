@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, KeyRound, Upload, X } from "lucide-react";
+import { ArrowLeft, BatteryCharging, ChevronRight, KeyRound, Upload, X } from "lucide-react";
 import { useNisVoice } from "@/components/nisvoice/NisVoiceProvider";
 import { ToggleSwitch } from "@/components/nisvoice/SettingsControls";
 import { FlatListRow, SegmentedControl } from "@/components/nisvoice/shared";
@@ -43,6 +43,7 @@ function AdvancedSettingsSheetInner({
   const {
     snapshot,
     updateSettings,
+    openBatteryWhitelistSettings,
     exportBackup,
     importBackup,
     hasDemoData,
@@ -163,7 +164,7 @@ function AdvancedSettingsSheetInner({
                 Advanced
               </h2>
               <p className="nv-meta-quiet truncate">
-                AI parsing, language, backups &amp; haptics
+                AI parsing, language, battery, backups &amp; haptics
               </p>
             </div>
           </div>
@@ -474,6 +475,25 @@ function AdvancedSettingsSheetInner({
                   }
                 />
               }
+            />
+          </section>
+
+          {/* 5. Background Alerts */}
+          <section className="space-y-1" aria-label="Background Alerts">
+            <p className="nv-label-quiet px-1 pb-1">Background Alerts</p>
+            <FlatListRow
+              divider={false}
+              className="px-1 rounded-[16px]"
+              testId="advanced-battery-settings-btn"
+              leading={
+                <BatteryCharging className="h-4 w-4 text-[var(--nv-accent-ink)]" />
+              }
+              title="Allow Background Alerts"
+              subtitle="On vivo, Oppo, Realme, Xiaomi & similar phones, allow background usage so scheduled alerts fire on time"
+              trailing={
+                <ChevronRight className="h-4 w-4 text-[var(--nv-muted)]" />
+              }
+              onClick={() => void openBatteryWhitelistSettings()}
             />
           </section>
 

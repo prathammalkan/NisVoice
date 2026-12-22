@@ -9,6 +9,7 @@ import com.getcapacitor.Plugin;
 public class MainActivity extends BridgeActivity {
 
     static final Class<? extends Plugin> SENSITIVE_CLIPBOARD_PLUGIN = SensitiveClipboardPlugin.class;
+    static final Class<? extends Plugin> BATTERY_SETTINGS_PLUGIN = BatterySettingsPlugin.class;
 
     static void applyHardenedWebSettings(WebSettings ws) {
         if (ws == null) {
@@ -24,6 +25,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(SensitiveClipboardPlugin.class);
+        registerPlugin(BatterySettingsPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

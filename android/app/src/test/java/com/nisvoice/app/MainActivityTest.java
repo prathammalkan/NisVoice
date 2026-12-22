@@ -20,11 +20,17 @@ public class MainActivityTest {
         assertTrue(BridgeActivity.class.isAssignableFrom(MainActivity.class));
         assertEquals("com.nisvoice.app", MainActivity.class.getPackage().getName());
         assertSame(SensitiveClipboardPlugin.class, MainActivity.SENSITIVE_CLIPBOARD_PLUGIN);
+        assertSame(BatterySettingsPlugin.class, MainActivity.BATTERY_SETTINGS_PLUGIN);
 
         CapacitorPlugin pluginMeta =
             MainActivity.SENSITIVE_CLIPBOARD_PLUGIN.getAnnotation(CapacitorPlugin.class);
         assertNotNull(pluginMeta);
         assertEquals("SensitiveClipboard", pluginMeta.name());
+
+        CapacitorPlugin batteryMeta =
+            MainActivity.BATTERY_SETTINGS_PLUGIN.getAnnotation(CapacitorPlugin.class);
+        assertNotNull(batteryMeta);
+        assertEquals("BatterySettings", batteryMeta.name());
     }
 
     @Test

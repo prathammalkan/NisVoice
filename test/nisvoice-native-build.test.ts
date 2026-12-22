@@ -27,6 +27,7 @@ test('NV-NAT02: AndroidManifest, Gradle, strings, and ProGuard are hardened for 
   assert.match(manifest, /android\.permission\.USE_BIOMETRIC/);
   assert.match(manifest, /android\.speech\.RecognitionService/);
   assert.match(manifest, /android:scheme="nisvoice"\s+android:host="auth-callback"/);
+  assert.doesNotMatch(manifest, /REQUEST_IGNORE_BATTERY_OPTIMIZATIONS/);
 
   const filePathsXml = fs.readFileSync(
     path.join(root, 'android', 'app', 'src', 'main', 'res', 'xml', 'file_paths.xml'),
@@ -57,6 +58,14 @@ test('NV-NAT02: AndroidManifest, Gradle, strings, and ProGuard are hardened for 
   assert.match(mainActivity, /setGeolocationEnabled\(false\)/);
   assert.match(mainActivity, /setAllowUniversalAccessFromFileURLs\(false\)/);
   assert.match(mainActivity, /registerPlugin\(SensitiveClipboardPlugin\.class\)/);
+  assert.match(mainActivity, /registerPlugin\(BatterySettingsPlugin\.class\)/);
+
+  const batterySettings = fs.readFileSync(
+    path.join(root, 'android', 'app', 'src', 'main', 'java', 'com', 'nisvoice', 'app', 'BatterySettingsPlugin.java'),
+    'utf8'
+  );
+  assert.match(batterySettings, /ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS/);
+  assert.match(batterySettings, /ACTION_APPLICATION_DETAILS_SETTINGS/);
 
   const sensitiveClipboard = fs.readFileSync(
     path.join(root, 'android', 'app', 'src', 'main', 'java', 'com', 'nisvoice', 'app', 'SensitiveClipboardPlugin.java'),

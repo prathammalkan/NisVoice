@@ -1476,4 +1476,42 @@ test.describe("NisVoice pre-release E2E suite", () => {
     expect(drops[0]?.rawText).toBe("Paid 240 chai");
     expect(drops[0]?.source).toBe("text");
   });
+
+  test("OEM battery-whitelist guidance shows once after accepting alerts, persists dismissal, and stays reachable in Advanced Settings (HW-03)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // Creating first reminder shows notification permission rationale first, NOT battery prompt yet
+    await page.getByLabel("Capture note or transaction").fill("Hotstar 7 day trial ends Sunday 6pm");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("notif-rationale-banner")).toBeVisible();
+    await expect(page.getByTestId("battery-whitelist-prompt")).toHaveCount(0);
+
+    // Accepting alert permission surfaces one-time OEM battery whitelist guidance
+    await page.getByTestId("confirm-notif-rationale-btn").click();
+    const batteryPrompt = page.getByTestId("battery-whitelist-prompt");
+    await expect(batteryPrompt).toBeVisible();
+    await expect(batteryPrompt).toContainText(/vivo, Oppo, Realme, Xiaomi/i);
+
+    // Dismissing marks batteryWhitelistPromptShown=true so second reminder does not re-trigger it
+    await page.getByTestId("dismiss-battery-prompt-btn").click();
+    await expect(batteryPrompt).toHaveCount(0);
+
+    await page.getByLabel("Capture note or transaction").fill("Prime 5 day trial ends Friday");
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("battery-whitelist-prompt")).toHaveCount(0);
+
+    // Still reachable from Settings -> Advanced
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByTestId("settings-advanced-row").click();
+    const advSheet = page.getByTestId("advanced-settings-sheet");
+    await expect(advSheet).toBeVisible();
+    const advBatteryBtn = advSheet.getByTestId("advanced-battery-settings-btn");
+    await expect(advBatteryBtn).toBeVisible();
+    await advBatteryBtn.click();
+    await expect(
+      page.getByTestId("undo-toast")
+    ).toContainText(/Allow background usage/i);
+  });
 });

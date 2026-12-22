@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Shield, X } from "lucide-react";
+import { BatteryWhitelistPrompt } from "@/components/nisvoice/BatteryWhitelistPrompt";
 import { BottomNav } from "@/components/nisvoice/BottomNav";
 import { CaptureTab } from "@/components/nisvoice/CaptureTab";
 import { NisVoiceErrorBoundary } from "@/components/nisvoice/NisVoiceErrorBoundary";
@@ -86,6 +87,9 @@ function NisVoiceShell() {
     pendingNotificationPrompt,
     confirmNotificationPermission,
     dismissNotificationRationale,
+    pendingBatteryPrompt,
+    dismissBatteryWhitelistPrompt,
+    openBatteryWhitelistSettings,
     hasDemoData,
     demoBannerDismissed,
     clearDemoData,
@@ -210,6 +214,13 @@ function NisVoiceShell() {
                 </button>
               </div>
             </div>
+          )}
+
+          {!pendingNotificationPrompt && pendingBatteryPrompt && (
+            <BatteryWhitelistPrompt
+              onDismiss={() => void dismissBatteryWhitelistPrompt()}
+              onOpenSettings={() => void openBatteryWhitelistSettings()}
+            />
           )}
           {activeTab === "capture" && (
             <CaptureTab

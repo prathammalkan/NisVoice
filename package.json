@@ -9,6 +9,9 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build && node scripts/harden-static-csp.mjs",
+    "build:prod": "next build && node scripts/harden-static-csp.mjs --sync-vercel --verify-vercel",
+    "csp:verify": "node scripts/harden-static-csp.mjs --verify-vercel",
+    "deploy": "npm run build:prod && npx vercel deploy --prod",
     "start": "next start",
     "lint": "eslint .",
     "test": "node --experimental-strip-types --test test/nisvoice-parser.test.ts test/nisvoice-math.test.ts test/nisvoice-store.test.ts test/nisvoice-bridges.test.ts test/nisvoice-security.test.ts test/nisvoice-native-build.test.ts test/nisvoice-shared-ui.test.ts",

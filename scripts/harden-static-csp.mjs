@@ -4,6 +4,7 @@ import path from 'node:path';
 
 const outDir = path.join(process.cwd(), 'out');
 const syncVercel = process.argv.includes('--sync-vercel');
+const verifyVercel = process.argv.includes('--verify-vercel');
 const allStaticHashes = new Set();
 
 function walkHtml(dir, acc = []) {
@@ -76,4 +77,31 @@ if (syncVercel) {
     fs.writeFileSync(vercelPath, `${JSON.stringify(cfg, null, 2)}\n`, 'utf8');
     console.log(`Synced ${allStaticHashes.size} script-src hashes into vercel.json.`);
   }
+}
+
+if (verifyVercel) {
+  const vercelPath = path.join(process.cwd(), 'vercel.json');
+  if (!fs.existsSync(vercelPath)) {
+    throw new Error('vercel.json not found for --verify-vercel check.');
+  }
+  const cfg = JSON.parse(fs.readFileSync(vercelPath, 'utf8'));
+  const cspHeader = (cfg.headers ?? [])
+    .flatMap((rule) => rule.headers ?? [])
+    .find((h) => h.key === 'Content-Security-Policy')?.value;
+  if (typeof cspHeader !== 'string') {
+    throw new Error('Content-Security-Policy header missing in vercel.json.');
+  }
+  const scriptSrcMatch = cspHeader.match(/script-src\s+([^;]+)/);
+  const vercelHashes = new Set(scriptSrcMatch?.[1]?.match(/'sha256-[^']+'/g) ?? []);
+  const missingInVercel = Array.from(allStaticHashes).filter((h) => !vercelHashes.has(h));
+  const extraInVercel = Array.from(vercelHashes).filter((h) => !allStaticHashes.has(h));
+
+  if (missingInVercel.length > 0 || extraInVercel.length > 0) {
+    throw new Error(
+      `vercel.json CSP mismatch (missing=${missingInVercel.length}, extra=${extraInVercel.length}). Run npm run build:prod.`
+    );
+  }
+  console.log(
+    `Verified vercel.json script-src matches out/ (${allStaticHashes.size} hashes, 0 missing, 0 extra).`
+  );
 }

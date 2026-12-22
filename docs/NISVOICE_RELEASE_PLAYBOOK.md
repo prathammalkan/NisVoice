@@ -18,9 +18,13 @@
 
 ---
 
-## 2. Android App Build (`android/`)
+## 2. Android App Build (`android/`) & Production Web Deploy
+
+Before deploying to Vercel, run `npm run build:prod` (or `npm run deploy`), which enforces `node scripts/harden-static-csp.mjs --sync-vercel --verify-vercel` so `vercel.json` `script-src` SHA-256 hashes always match `out/**/*.html` with zero drift.
 
 ```bash
+npm run build:prod            # Static export + harden HTML meta CSP + sync & verify vercel.json
+npm run deploy                # Sync/verify CSP hashes and deploy production bundle to Vercel
 npm run mobile:assets         # Generate NisVoice icons & splashes for Android, iOS & PWA
 npm run cap:sync              # Build offline static export (out/) and sync all native plugins
 npm run android:test          # Run Android JVM unit tests

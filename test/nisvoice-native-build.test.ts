@@ -132,3 +132,12 @@ test('NV-NAT03: iOS Info.plist, Entitlements, and Xcode project match NisVoice (
   assert.match(privacyManifest, /<key>NSPrivacyTracking<\/key>\s*<false\/>/);
   assert.match(pbxproj, /PrivacyInfo\.xcprivacy in Resources/);
 });
+
+test('NV-NAT04: HW-05 production build and deploy scripts enforce --sync-vercel CSP verification', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as {
+    scripts?: Record<string, string>;
+  };
+  assert.match(pkg.scripts?.['build:prod'] ?? '', /harden-static-csp\.mjs.*--sync-vercel/);
+  assert.match(pkg.scripts?.['build:prod'] ?? '', /--verify-vercel/);
+  assert.match(pkg.scripts?.deploy ?? '', /npm run build:prod/);
+});

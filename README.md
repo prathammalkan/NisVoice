@@ -37,6 +37,8 @@ npx tsc --noEmit
 npm test
 npm run lint
 npm run build
+npm run build:prod   # Rebuild out/ and sync/verify vercel.json CSP SHA-256 hashes before deploy
+npm run deploy       # Sync CSP hashes cleanly and deploy production bundle to Vercel
 
 # Sync web bundle to Android / generate release APK & AAB
 npm run cap:sync

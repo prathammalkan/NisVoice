@@ -6,6 +6,7 @@ export type SpeechSupportMode = 'capacitor' | 'web-speech' | 'none';
 export interface VoiceCaptureOptions {
   language?: string;
   finalGraceMs?: number;
+  pollIntervalMs?: number;
   onPartial?: (text: string) => void;
   onFinal?: (text: string) => void;
   onError?: (message: string) => void;
@@ -81,6 +82,7 @@ export interface CapacitorSpeechDriver {
     popup: boolean;
   }) => Promise<{ matches?: string[] } | undefined>;
   stop: () => Promise<void>;
+  isListening?: () => Promise<{ listening: boolean }>;
   addListener: (
     eventName: 'partialResults' | 'listeningState',
     cb: (data: { matches?: string[]; status?: 'started' | 'stopped' }) => void
@@ -107,6 +109,10 @@ const defaultCapacitorSpeechDriver: CapacitorSpeechDriver = {
   stop: async () => {
     const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
     return SpeechRecognition.stop();
+  },
+  isListening: async () => {
+    const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
+    return SpeechRecognition.isListening();
   },
   addListener: async (eventName, cb) => {
     const { SpeechRecognition } = await import('@capacitor-community/speech-recognition');
@@ -168,6 +174,7 @@ export async function startCapacitorSpeechSession(
 ): Promise<VoiceSessionHandle> {
   const language = options.language ?? 'en-IN';
   const graceMs = Math.max(0, options.finalGraceMs ?? 400);
+  const pollIntervalMs = Math.max(25, options.pollIntervalMs ?? 350);
   const avail = await driver.available();
   if (!avail.available) {
     throw new Error('Speech recognition is unavailable on this device.');
@@ -186,6 +193,8 @@ export async function startCapacitorSpeechSession(
   let finalized = false;
   let manualStopStarted = false;
   let graceTimer: ReturnType<typeof setTimeout> | null = null;
+  let pollTimer: ReturnType<typeof setInterval> | null = null;
+  let pollInFlight = false;
 
   const partialHandle = await driver.addListener('partialResults', (data) => {
     if (finalized) return;
@@ -203,18 +212,25 @@ export async function startCapacitorSpeechSession(
       clearTimeout(graceTimer);
       graceTimer = null;
     }
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
     await partialHandle.remove().catch(() => {});
     await stateHandle?.remove().catch(() => {});
   };
 
-  const finalizeSession = async () => {
+  const finalizeSession = async (emitCooldownErrorOnEmpty = false) => {
     if (finalized) return;
     finalized = true;
     stopped = true;
     await cleanup();
     options.onStateChange?.(false);
-    if (latestTranscript.trim()) {
-      options.onFinal?.(latestTranscript.trim());
+    const finalText = latestTranscript.trim();
+    if (finalText) {
+      options.onFinal?.(finalText);
+    } else if (emitCooldownErrorOnEmpty) {
+      options.onError?.(classifySpeechError('No match').message);
     }
   };
 
@@ -248,6 +264,40 @@ export async function startCapacitorSpeechSession(
     if (finalMatch && !finalized) {
       latestTranscript = finalMatch;
       options.onPartial?.(finalMatch);
+    }
+
+    // Android @capacitor-community/speech-recognition resolves `start({ partialResults: true })`
+    // immediately and calls `call.reject("No match")` on an already-consumed callback if silence/error
+    // happens before onEndOfSpeech. Poll `isListening()` so silent errors unlock UI instead of hanging.
+    if (driver.isListening && !finalized && !stopped && !manualStopStarted) {
+      pollTimer = setInterval(() => {
+        if (finalized || stopped || manualStopStarted || pollInFlight || !driver.isListening) {
+          return;
+        }
+        pollInFlight = true;
+        void driver
+          .isListening()
+          .then((status) => {
+            if (!status?.listening && !finalized && !stopped && !manualStopStarted) {
+              stopped = true;
+              if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+              }
+              if (graceMs === 0) {
+                void finalizeSession(true);
+              } else {
+                graceTimer = setTimeout(() => {
+                  void finalizeSession(true);
+                }, graceMs);
+              }
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            pollInFlight = false;
+          });
+      }, pollIntervalMs);
     }
   } catch (err) {
     finalized = true;

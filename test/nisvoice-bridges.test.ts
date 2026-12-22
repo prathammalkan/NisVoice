@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cancelReminderAlarms,
+  createBatterySettingsDriver,
   deriveNotificationId,
   openBatteryOptimizationSettings,
   scheduleRecurringAlarms,
@@ -182,8 +183,45 @@ test('NV-B08: HW-02 captures trailing partialResults arriving after listeningSta
   assert.equal(rapidRetry.isTransientCooldown, true);
   assert.equal(rapidRetry.message, 'Give it a second and try again.');
 
+  const clientSide = classifySpeechError(new Error('Client side error'));
+  assert.equal(clientSide.isTransientCooldown, true);
+  assert.equal(clientSide.message, 'Give it a second and try again.');
+
   const permDenied = classifySpeechError(new Error('Missing permission'));
   assert.equal(permDenied.isTransientCooldown, false);
+
+  // Real-device watchdog regression: Android SpeechRecognition resolves start() upfront with
+  // partialResults:true and emits NO listeningState event if onError("No match") fires after silence.
+  let watchdogStopped = false;
+  let watchdogError = '';
+  let pollCount = 0;
+  await startCapacitorSpeechSession(
+    {
+      finalGraceMs: 25,
+      pollIntervalMs: 25,
+      onStateChange: (listening) => {
+        if (!listening) watchdogStopped = true;
+      },
+      onError: (msg) => {
+        watchdogError = msg;
+      },
+    },
+    {
+      available: async () => ({ available: true }),
+      checkPermissions: async () => ({ speechRecognition: 'granted' }),
+      requestPermissions: async () => ({ speechRecognition: 'granted' }),
+      start: async () => undefined,
+      stop: async () => {},
+      isListening: async () => {
+        pollCount += 1;
+        return { listening: pollCount < 2 };
+      },
+      addListener: async () => ({ remove: async () => {} }),
+    }
+  );
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(watchdogStopped, true);
+  assert.equal(watchdogError, 'Give it a second and try again.');
 });
 
 test('NV-B05: AUD-001 rejects weak/Class 2 biometrics and binds Android Keystore with BIOMETRY_ANY only', async () => {
@@ -407,4 +445,32 @@ test('NV-B09: HW-03 openBatteryOptimizationSettings invokes Android settings int
     },
   });
   assert.deepEqual(failingRes, { opened: false });
+
+  // Regression guard for real-device bug: Capacitor registerPlugin() returns a Proxy whose `.then`
+  // throws `"<Plugin>.then()" is not implemented on android` if returned from an `async` helper.
+  const strictCapacitorRegister = (<T>(pluginName: string) =>
+    new Proxy(
+      {},
+      {
+        get(_target, prop) {
+          if (prop === 'openBatterySettings') {
+            return async () => ({
+              opened: true,
+              action: 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS',
+            });
+          }
+          return () => Promise.reject(new Error(`"${pluginName}.${String(prop)}()" is not implemented on android`));
+        },
+      }
+    ) as T) as typeof import('@capacitor/core').registerPlugin;
+
+  const proxyDriver: BatterySettingsDriver = {
+    ...createBatterySettingsDriver(strictCapacitorRegister),
+    isAndroid: true,
+  };
+  const proxyRes = await openBatteryOptimizationSettings(proxyDriver);
+  assert.deepEqual(proxyRes, {
+    opened: true,
+    action: 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS',
+  });
 });

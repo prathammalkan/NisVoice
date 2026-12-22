@@ -8,12 +8,15 @@ interface SensitiveClipboardPluginShape {
 }
 
 let sensitiveClipboardPlugin: SensitiveClipboardPluginShape | null = null;
-async function getSensitiveClipboardPlugin(): Promise<SensitiveClipboardPluginShape> {
+async function invokeSensitiveClipboardCopy(options: {
+  text: string;
+  clearAfterSeconds?: number;
+}): Promise<{ copied: boolean; sensitiveMasked?: boolean; clearAfterSeconds?: number }> {
   if (!sensitiveClipboardPlugin) {
     const { registerPlugin } = await import('@capacitor/core');
     sensitiveClipboardPlugin = registerPlugin<SensitiveClipboardPluginShape>('SensitiveClipboard');
   }
-  return sensitiveClipboardPlugin;
+  return sensitiveClipboardPlugin.copy(options);
 }
 
 let webClipboardClearTimer: number | null = null;
@@ -60,8 +63,7 @@ export async function copySensitiveText(
 ): Promise<boolean> {
   if (isNativeApp()) {
     try {
-      const sensitiveClipboard = await getSensitiveClipboardPlugin();
-      const res = await sensitiveClipboard.copy({ text, clearAfterSeconds });
+      const res = await invokeSensitiveClipboardCopy({ text, clearAfterSeconds });
       if (res?.copied) return true;
     } catch {
       // Fall through cleanly if running in hybrid web debug without native bridge

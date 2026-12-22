@@ -156,22 +156,33 @@ interface BatterySettingsPluginShape {
 }
 
 let batterySettingsPlugin: BatterySettingsPluginShape | null = null;
-async function getBatterySettingsPlugin(): Promise<BatterySettingsPluginShape> {
+async function invokeBatterySettingsPlugin(
+  registerFn?: typeof import('@capacitor/core').registerPlugin
+): Promise<{ opened?: boolean; action?: string }> {
+  if (registerFn) {
+    const plugin = registerFn<BatterySettingsPluginShape>('BatterySettings');
+    return plugin.openBatterySettings();
+  }
   if (!batterySettingsPlugin) {
     const { registerPlugin } = await import('@capacitor/core');
     batterySettingsPlugin = registerPlugin<BatterySettingsPluginShape>('BatterySettings');
   }
-  return batterySettingsPlugin;
+  return batterySettingsPlugin.openBatterySettings();
 }
 
-const defaultBatterySettingsDriver = (): BatterySettingsDriver => ({
-  isAndroid: isAndroidApp(),
-  async openBatterySettings() {
-    const plugin = await getBatterySettingsPlugin();
-    const res = await plugin.openBatterySettings();
-    return { opened: Boolean(res?.opened), action: res?.action };
-  },
-});
+export function createBatterySettingsDriver(
+  registerFn?: typeof import('@capacitor/core').registerPlugin
+): BatterySettingsDriver {
+  return {
+    isAndroid: isAndroidApp(),
+    async openBatterySettings() {
+      const res = await invokeBatterySettingsPlugin(registerFn);
+      return { opened: Boolean(res?.opened), action: res?.action };
+    },
+  };
+}
+
+const defaultBatterySettingsDriver = (): BatterySettingsDriver => createBatterySettingsDriver();
 
 export async function openBatteryOptimizationSettings(
   driver: BatterySettingsDriver = defaultBatterySettingsDriver()

@@ -470,3 +470,150 @@ test('NV-P16: preserves 1900-2099 amounts, paid-to-person, wifi/travel expenses,
   const futureYearReminder = parseDropInput('Renew passport 15 Jan 2028', FIXED_NOW);
   assert.equal(futureYearReminder.drafts[0]?.kind, 'reminder');
 });
+
+test('NV-P17: LANG-02 parses Hinglish spend, reminder, IOU, and note clauses cleanly', () => {
+  const res = parseDropInput(
+    'Paid 500 rupaye Swiggy ko, Kal shaam 6 baje dentist jaana hai, Rohan se 400 udhaar hai dinner ka, Yaad rakhna gate code 4491',
+    FIXED_NOW
+  );
+  assert.equal(res.clauses.length, 4);
+  assert.equal(res.drafts.length, 4);
+
+  const [spend, reminder, iou, note] = res.drafts;
+  assert.equal(spend.kind, 'spend');
+  if (spend.kind === 'spend') {
+    assert.equal(spend.amount, 500);
+    assert.equal(spend.currency, 'INR');
+    assert.equal(spend.direction, 'expense');
+    assert.equal(spend.category, 'Food & Dining');
+    assert.equal(spend.title, 'Swiggy');
+  }
+
+  assert.equal(reminder.kind, 'reminder');
+  if (reminder.kind === 'reminder') {
+    assert.equal(reminder.reminderKind, 'task');
+    assert.equal(reminder.duePrecision, 'exact_time');
+    const due = new Date(reminder.dueAt);
+    assert.equal(due.getDate(), new Date(FIXED_NOW.getTime() + 86_400_000).getDate());
+    assert.equal(due.getHours(), 18);
+    assert.equal(due.getMinutes(), 0);
+    assert.match(reminder.title, /Dentist/i);
+  }
+
+  assert.equal(iou.kind, 'iou');
+  if (iou.kind === 'iou') {
+    assert.equal(iou.person, 'Rohan');
+    assert.equal(iou.direction, 'i_owe');
+    assert.equal(iou.amount, 400);
+    assert.equal(iou.note, 'dinner');
+  }
+
+  assert.equal(note.kind, 'note');
+  if (note.kind === 'note') {
+    assert.ok(note.tags.includes('code'));
+    assert.match(note.content, /4491/);
+  }
+});
+
+test('NV-P18: LANG-02 handles Hinglish spend verbs, IOU directions, and informal sau/hazaar amounts', () => {
+  const kharch = parseDropInput('Petrol 2 hazaar kharch kiya via UPI', FIXED_NOW);
+  assert.equal(kharch.drafts[0]?.kind, 'spend');
+  if (kharch.drafts[0]?.kind === 'spend') {
+    assert.equal(kharch.drafts[0].amount, 2000);
+    assert.equal(kharch.drafts[0].category, 'Transport & Fuel');
+    assert.equal(kharch.drafts[0].paymentMode, 'upi');
+  }
+
+  const wordAmount = parseDropInput('Chai paanch sau rupaye diya', FIXED_NOW);
+  assert.equal(wordAmount.drafts[0]?.kind, 'spend');
+  if (wordAmount.drafts[0]?.kind === 'spend') {
+    assert.equal(wordAmount.drafts[0].amount, 500);
+    assert.equal(wordAmount.drafts[0].category, 'Food & Dining');
+  }
+
+  const sauBare = parseDropInput('Auto sau rupaye diya', FIXED_NOW);
+  assert.equal(sauBare.drafts[0]?.kind, 'spend');
+  if (sauBare.drafts[0]?.kind === 'spend') {
+    assert.equal(sauBare.drafts[0].amount, 100);
+  }
+
+  const owedToMe = parseDropInput('Rohan se 600 lena hai cab ka', FIXED_NOW);
+  assert.equal(owedToMe.drafts[0]?.kind, 'iou');
+  if (owedToMe.drafts[0]?.kind === 'iou') {
+    assert.equal(owedToMe.drafts[0].person, 'Rohan');
+    assert.equal(owedToMe.drafts[0].direction, 'owed_to_me');
+    assert.equal(owedToMe.drafts[0].amount, 600);
+  }
+
+  const iOwe = parseDropInput('Aman ko 750 dena hai lunch ka', FIXED_NOW);
+  assert.equal(iOwe.drafts[0]?.kind, 'iou');
+  if (iOwe.drafts[0]?.kind === 'iou') {
+    assert.equal(iOwe.drafts[0].person, 'Aman');
+    assert.equal(iOwe.drafts[0].direction, 'i_owe');
+    assert.equal(iOwe.drafts[0].amount, 750);
+  }
+
+  const baaki = parseDropInput('Priya par 300 baaki hai', FIXED_NOW);
+  assert.equal(baaki.drafts[0]?.kind, 'iou');
+  if (baaki.drafts[0]?.kind === 'iou') {
+    assert.equal(baaki.drafts[0].person, 'Priya');
+    assert.equal(baaki.drafts[0].direction, 'owed_to_me');
+    assert.equal(baaki.drafts[0].amount, 300);
+  }
+
+  const hindiSplit = parseDropInput('1200 dinner Aman aur Riya ke saath split', FIXED_NOW);
+  assert.equal(hindiSplit.drafts.length, 2);
+  assert.equal(hindiSplit.drafts[0]?.kind, 'iou');
+  if (hindiSplit.drafts[0]?.kind === 'iou') {
+    assert.equal(hindiSplit.drafts[0].amount, 400);
+    assert.equal(hindiSplit.drafts[0].direction, 'owed_to_me');
+  }
+});
+
+test('NV-P19: LANG-02 resolves Devanagari numerals, Hindi time keywords, and bill reminders', () => {
+  const devSpend = parseDropInput('५०० रुपये किराना खरीदा', FIXED_NOW);
+  assert.equal(devSpend.drafts[0]?.kind, 'spend');
+  if (devSpend.drafts[0]?.kind === 'spend') {
+    assert.equal(devSpend.drafts[0].amount, 500);
+    assert.equal(devSpend.drafts[0].currency, 'INR');
+    assert.equal(devSpend.drafts[0].category, 'Groceries');
+  }
+
+  const devReminder = parseDropInput('कल सुबह ८ बजे दवाई लेना है', FIXED_NOW);
+  assert.equal(devReminder.drafts[0]?.kind, 'reminder');
+  if (devReminder.drafts[0]?.kind === 'reminder') {
+    const due = new Date(devReminder.drafts[0].dueAt);
+    assert.equal(due.getDate(), new Date(FIXED_NOW.getTime() + 86_400_000).getDate());
+    assert.equal(due.getHours(), 8);
+  }
+
+  const parsoBill = parseDropInput('Parso bijli ka bill bharna hai', FIXED_NOW);
+  assert.equal(parsoBill.drafts[0]?.kind, 'reminder');
+  if (parsoBill.drafts[0]?.kind === 'reminder') {
+    assert.equal(parsoBill.drafts[0].reminderKind, 'bill_due');
+    const due = new Date(parsoBill.drafts[0].dueAt);
+    assert.equal(due.getDate(), new Date(FIXED_NOW.getTime() + 2 * 86_400_000).getDate());
+  }
+
+  const nextWeek = parseDropInput('Agle hafte raat ko 9 baje papa ko call karna hai', FIXED_NOW);
+  assert.equal(nextWeek.drafts[0]?.kind, 'reminder');
+  if (nextWeek.drafts[0]?.kind === 'reminder') {
+    const due = new Date(nextWeek.drafts[0].dueAt);
+    assert.equal(due.getDate(), new Date(FIXED_NOW.getTime() + 7 * 86_400_000).getDate());
+    assert.equal(due.getHours(), 21);
+  }
+});
+
+test('NV-P20: LANG-02 safely falls back to editable Vault Note for ambiguous Hindi/Hinglish phrases', () => {
+  const noteKaro = parseDropInput('Note karo doctor room 204', FIXED_NOW);
+  assert.equal(noteKaro.drafts.length, 1);
+  assert.equal(noteKaro.drafts[0]?.kind, 'note');
+
+  const figurative = parseDropInput('Hazaar baar bola door band rakho', FIXED_NOW);
+  assert.equal(figurative.drafts.length, 1);
+  assert.equal(figurative.drafts[0]?.kind, 'note');
+
+  const pastAnecdote = parseDropInput('Kal movie bahut acchi thi', FIXED_NOW);
+  assert.equal(pastAnecdote.drafts.length, 1);
+  assert.equal(pastAnecdote.drafts[0]?.kind, 'note');
+});

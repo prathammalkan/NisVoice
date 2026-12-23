@@ -311,6 +311,7 @@ export function GroupSplitsView({
     deleteGroupExpense,
     deleteTripGroup,
     toggleGroupSettlementPath,
+    updateSettings,
   } = useNisVoice();
 
   const groups = useMemo(() => snapshot.tripGroups ?? [], [snapshot.tripGroups]);
@@ -413,6 +414,35 @@ export function GroupSplitsView({
 
   return (
     <div className="space-y-5" data-testid="group-splits-view">
+      {!snapshot.settings.groupsTipSeen && (
+        <TonalCard
+          as="section"
+          surface="accent"
+          radius="md"
+          padding="sm"
+          ariaLabel="Group splitting guide"
+          testId="groups-micro-tip"
+          className="nv-fade-enter flex items-start justify-between gap-2.5"
+        >
+          <div className="min-w-0 space-y-0.5 px-1 py-0.5">
+            <p className="text-[12px] font-semibold text-[var(--nv-ink)]">
+              How Group Splits Work
+            </p>
+            <p className="text-[12px] leading-relaxed text-[var(--nv-muted)]">
+              Log who paid what and NisVoice combines balances into the fewest &ldquo;Who Pays Whom&rdquo; transfers — tap any transfer row to mark it settled.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="dismiss-groups-tip-btn"
+            onClick={() => void updateSettings({ groupsTipSeen: true })}
+            aria-label="Dismiss group splitting guide"
+            className="nv-btn-tertiary shrink-0 px-3 text-[12px] font-semibold text-[var(--nv-accent-ink)]"
+          >
+            Got it
+          </button>
+        </TonalCard>
+      )}
       {/* Horizontal Scroll of Quiet Tonal Group Pills */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">

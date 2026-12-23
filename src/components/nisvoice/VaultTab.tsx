@@ -485,6 +485,37 @@ export function VaultTab({
         </div>
       ) : (
         <div className="space-y-6">
+          {!snapshot.settings.vaultSecurityTipSeen && (
+            <TonalCard
+              as="section"
+              surface="accent"
+              radius="md"
+              padding="sm"
+              ariaLabel="Vault security and backup guide"
+              testId="vault-security-micro-tip"
+              className="nv-fade-enter flex items-start justify-between gap-2.5"
+            >
+              <div className="min-w-0 space-y-0.5 px-1 py-0.5">
+                <p className="text-[12px] font-semibold text-[var(--nv-ink)]">
+                  Your Local Security &amp; Backup Model
+                </p>
+                <p className="text-[12px] leading-relaxed text-[var(--nv-muted)]">
+                  Device PINs seal storage locally with PBKDF2-SHA256, .nisvault files lock with your AES-256-GCM passphrase, and optional Cloud Sync stays dormant until signed in.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="dismiss-vault-tip-btn"
+                onClick={() =>
+                  void updateSettings({ vaultSecurityTipSeen: true })
+                }
+                aria-label="Dismiss security and backup guide"
+                className="nv-btn-tertiary shrink-0 px-3 text-[12px] font-semibold text-[var(--nv-accent-ink)]"
+              >
+                Got it
+              </button>
+            </TonalCard>
+          )}
           {/* Quiet Security Posture Summary */}
           <TonalCard
             as="section"

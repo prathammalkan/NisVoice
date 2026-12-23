@@ -35,6 +35,8 @@ export interface NisVoiceSettings {
   userName: string;
   onboardingSeen: boolean;
   onboardingWalkthroughSeen: boolean;
+  groupsTipSeen: boolean;
+  vaultSecurityTipSeen: boolean;
   batteryWhitelistPromptShown: boolean;
   hinglishHintSeen: boolean;
   syncOwnerUserId: string;
@@ -264,6 +266,8 @@ export const DEFAULT_SETTINGS: NisVoiceSettings = {
   userName: '',
   onboardingSeen: false,
   onboardingWalkthroughSeen: false,
+  groupsTipSeen: false,
+  vaultSecurityTipSeen: false,
   batteryWhitelistPromptShown: false,
   hinglishHintSeen: false,
   syncOwnerUserId: '',
@@ -473,6 +477,14 @@ export function validateSnapshotShape(raw: unknown): NisVoiceSnapshot | null {
         typeof rawSettings.onboardingWalkthroughSeen === 'boolean'
           ? rawSettings.onboardingWalkthroughSeen
           : DEFAULT_SETTINGS.onboardingWalkthroughSeen,
+      groupsTipSeen:
+        typeof rawSettings.groupsTipSeen === 'boolean'
+          ? rawSettings.groupsTipSeen
+          : DEFAULT_SETTINGS.groupsTipSeen,
+      vaultSecurityTipSeen:
+        typeof rawSettings.vaultSecurityTipSeen === 'boolean'
+          ? rawSettings.vaultSecurityTipSeen
+          : DEFAULT_SETTINGS.vaultSecurityTipSeen,
       batteryWhitelistPromptShown:
         typeof rawSettings.batteryWhitelistPromptShown === 'boolean'
           ? rawSettings.batteryWhitelistPromptShown

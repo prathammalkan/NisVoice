@@ -1643,4 +1643,42 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(walkthrough).toHaveCount(0);
     await expect(page.getByTestId("capture-screen")).toBeVisible();
   });
+
+  test("Contextual micro-tutorials appear once on Groups and Vault Lock & Backups and dismiss permanently (TUTORIAL-03)", async ({
+    page,
+  }) => {
+    await openAppRoot(page);
+
+    // First visit to Money -> Groups shows contextual micro-tip
+    await page.getByTestId("nav-tab-money").click();
+    await page.getByRole("button", { name: "Groups", exact: true }).click();
+    const groupsTip = page.getByTestId("groups-micro-tip");
+    await expect(groupsTip).toBeVisible();
+    await expect(groupsTip).toContainText(/Who Pays Whom/i);
+    await page.getByTestId("dismiss-groups-tip-btn").click();
+    await expect(groupsTip).toHaveCount(0);
+
+    // Re-visiting Groups or reloading keeps tip dismissed
+    await page.getByRole("button", { name: "Friends", exact: true }).click();
+    await page.getByRole("button", { name: "Groups", exact: true }).click();
+    await expect(groupsTip).toHaveCount(0);
+
+    // First visit to Vault -> Lock & Backups shows contextual micro-tip
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: /Lock & Backups/i }).click();
+    const vaultTip = page.getByTestId("vault-security-micro-tip");
+    await expect(vaultTip).toBeVisible();
+    await expect(vaultTip).toContainText(/PBKDF2-SHA256/i);
+    await page.getByTestId("dismiss-vault-tip-btn").click();
+    await expect(vaultTip).toHaveCount(0);
+
+    // Reload preserves permanent dismissal on both screens
+    await page.reload();
+    await page.getByTestId("nav-tab-money").click();
+    await page.getByRole("button", { name: "Groups", exact: true }).click();
+    await expect(groupsTip).toHaveCount(0);
+    await page.getByTestId("nav-tab-vault").click();
+    await page.getByRole("button", { name: /Lock & Backups/i }).click();
+    await expect(vaultTip).toHaveCount(0);
+  });
 });

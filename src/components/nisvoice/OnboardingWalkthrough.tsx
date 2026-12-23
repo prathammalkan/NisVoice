@@ -40,10 +40,10 @@ const SLIDES: ReadonlyArray<WalkthroughSlide> = [
   },
   {
     id: "capture",
-    eyebrow: "CAPTURE · VOICE & TEXT",
-    title: "Tap Speak and say what happened naturally.",
+    eyebrow: "CAPTURE · ENGLISH, HINDI & HINGLISH",
+    title: "Speak naturally — in English, Hindi, or a mix of both.",
     subtitle:
-      "Use the composer, speak into the mic, or enter numbers fast with Quick Amount. Live Auto-Split Preview lets you check or tweak every draft before saving.",
+      "No Settings setup required to start in Hinglish — NisVoice supports common Hinglish keywords best-effort alongside your phone's speech engine, or use Quick Amount for numbers.",
   },
   {
     id: "schedule",
@@ -120,7 +120,7 @@ function SlidePreviewVisual({ slideId }: { slideId: string }) {
               Mic + Composer + Quick Amount
             </p>
             <p className="nv-meta-quiet">
-              Works completely offline on device
+              Works offline by default · No language pre-selection needed
             </p>
           </div>
         </div>

@@ -1627,13 +1627,18 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await expect(page.getByTestId("capture-screen")).toBeVisible();
     await expect(walkthrough).toHaveCount(0);
 
-    // Replay from Settings -> Advanced and test Skip on step 2
+    // Replay from Settings -> Advanced and verify TUTORIAL-02 Hinglish Capture step & Skip in dark mode
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.getByTestId("open-settings-btn").click();
     await page.getByTestId("settings-advanced-row").click();
     await page.getByTestId("advanced-replay-walkthrough-btn").click();
     await expect(walkthrough).toBeVisible();
     await page.getByTestId("onboarding-next-btn").click();
     await expect(page.getByTestId("onboarding-step-label")).toHaveText("2 / 6");
+    await expect(walkthrough).toContainText(
+      /Speak naturally — in English, Hindi, or a mix of both\./i
+    );
+    await expect(walkthrough).toContainText(/No Settings setup required/i);
     await page.getByTestId("onboarding-skip-btn").click();
     await expect(walkthrough).toHaveCount(0);
     await expect(page.getByTestId("capture-screen")).toBeVisible();

@@ -48,7 +48,7 @@
     "@google/genai": "^3.10.0",
     "@supabase/supabase-js": "^2.112.3",
     "lucide-react": "^1.31.0",
-    "next": "^16.3.1",
+    "next": "^16.5.3",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "recharts": "^3.11.3",

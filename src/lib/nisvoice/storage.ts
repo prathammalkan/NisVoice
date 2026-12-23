@@ -34,6 +34,7 @@ export interface NisVoiceSettings {
   cloudSyncPassphrase: string;
   userName: string;
   onboardingSeen: boolean;
+  onboardingWalkthroughSeen: boolean;
   batteryWhitelistPromptShown: boolean;
   hinglishHintSeen: boolean;
   syncOwnerUserId: string;
@@ -262,6 +263,7 @@ export const DEFAULT_SETTINGS: NisVoiceSettings = {
   cloudSyncPassphrase: '',
   userName: '',
   onboardingSeen: false,
+  onboardingWalkthroughSeen: false,
   batteryWhitelistPromptShown: false,
   hinglishHintSeen: false,
   syncOwnerUserId: '',
@@ -467,6 +469,10 @@ export function validateSnapshotShape(raw: unknown): NisVoiceSnapshot | null {
         typeof rawSettings.onboardingSeen === 'boolean'
           ? rawSettings.onboardingSeen
           : DEFAULT_SETTINGS.onboardingSeen,
+      onboardingWalkthroughSeen:
+        typeof rawSettings.onboardingWalkthroughSeen === 'boolean'
+          ? rawSettings.onboardingWalkthroughSeen
+          : DEFAULT_SETTINGS.onboardingWalkthroughSeen,
       batteryWhitelistPromptShown:
         typeof rawSettings.batteryWhitelistPromptShown === 'boolean'
           ? rawSettings.batteryWhitelistPromptShown

@@ -112,6 +112,7 @@ test('NV-S06: updates device settings cleanly and clearAllData resets workspace'
     userName: 'Pratham',
     hapticsEnabled: false,
     onboardingSeen: true,
+    onboardingWalkthroughSeen: true,
     batteryWhitelistPromptShown: true,
     hinglishHintSeen: true,
   });
@@ -122,6 +123,7 @@ test('NV-S06: updates device settings cleanly and clearAllData resets workspace'
   assert.equal(store.getSnapshot().settings.userName, 'Pratham');
   assert.equal(store.getSnapshot().settings.hapticsEnabled, false);
   assert.equal(store.getSnapshot().settings.batteryWhitelistPromptShown, true);
+  assert.equal(store.getSnapshot().settings.onboardingWalkthroughSeen, true);
   assert.equal(store.getSnapshot().settings.hinglishHintSeen, true);
 
   const cancelled = await store.clearAllData();
@@ -129,6 +131,7 @@ test('NV-S06: updates device settings cleanly and clearAllData resets workspace'
   assert.equal(store.getSnapshot().spends.length, 0);
   assert.equal(store.getSnapshot().reminders.length, 0);
   assert.equal(store.getSnapshot().settings.onboardingSeen, false);
+  assert.equal(store.getSnapshot().settings.onboardingWalkthroughSeen, false);
   assert.equal(store.getSnapshot().settings.batteryWhitelistPromptShown, false);
   assert.equal(store.getSnapshot().settings.hinglishHintSeen, false);
 });

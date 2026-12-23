@@ -17,6 +17,7 @@ export interface AdvancedSettingsSheetProps {
   onBack: () => void;
   onClose: () => void;
   focusSection?: "ai-parsing";
+  onReplayWalkthrough?: () => void;
 }
 
 export function AdvancedSettingsSheet({
@@ -24,6 +25,7 @@ export function AdvancedSettingsSheet({
   onBack,
   onClose,
   focusSection,
+  onReplayWalkthrough,
 }: AdvancedSettingsSheetProps) {
   if (!open) return null;
   return (
@@ -31,6 +33,7 @@ export function AdvancedSettingsSheet({
       onBack={onBack}
       onClose={onClose}
       focusSection={focusSection}
+      onReplayWalkthrough={onReplayWalkthrough}
     />
   );
 }
@@ -39,6 +42,7 @@ function AdvancedSettingsSheetInner({
   onBack,
   onClose,
   focusSection,
+  onReplayWalkthrough,
 }: Omit<AdvancedSettingsSheetProps, "open">) {
   const {
     snapshot,
@@ -540,6 +544,26 @@ function AdvancedSettingsSheetInner({
               }}
             />
           </section>
+          {/* 6. Walkthrough */}
+          {onReplayWalkthrough && (
+            <section className="space-y-1" aria-label="App Walkthrough">
+              <p className="nv-label-quiet px-1 pb-1">Walkthrough</p>
+              <FlatListRow
+                divider={false}
+                className="px-1 rounded-[16px]"
+                testId="advanced-replay-walkthrough-btn"
+                title="Replay Walkthrough"
+                subtitle="View the quick overview of Capture, Schedule, Money & Vault"
+                trailing={
+                  <ChevronRight className="h-4 w-4 text-[var(--nv-muted)]" />
+                }
+                onClick={() => {
+                  onClose();
+                  onReplayWalkthrough();
+                }}
+              />
+            </section>
+          )}
         </div>
 
         <div className="shrink-0 px-5 pt-2 pb-3">

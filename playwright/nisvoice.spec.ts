@@ -1,10 +1,23 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function openAppRoot(page: Page) {
+  await page.goto("/");
+  const ready = page
+    .locator('[data-testid="onboarding-walkthrough"], [data-testid="capture-screen"]')
+    .first();
+  await ready.waitFor({ state: "visible" });
+  const skipBtn = page.getByTestId("onboarding-skip-btn");
+  if (await skipBtn.isVisible()) {
+    await skipBtn.click();
+    await expect(page.getByTestId("capture-screen")).toBeVisible();
+  }
+}
 
 test.describe("NisVoice pre-release E2E suite", () => {
   test("Capture happy path splits multi-clause input and persists across reload", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     const composer = page.getByLabel("Capture note or transaction");
     await composer.fill(
       "Paid 240 petrol via UPI, Aman owes me 800 dinner, gate code 4491 #home"
@@ -28,7 +41,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Money tab renders spending, friends, and groups", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await page.getByRole("button", { name: /Try a Demo Instead/i }).click();
     await expect(page.getByTestId("nav-tab-money")).toBeVisible();
 
@@ -54,7 +67,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("PIN lock and unlock work including at landscape 667x375 viewport", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await page.getByLabel("Capture note or transaction").fill("Paid 240 coffee");
     await page.getByTestId("save-drop-btn").click();
     await page.getByTestId("nav-tab-vault").click();
@@ -116,7 +129,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Edit modal opens, saves sub-1 decimal amounts, and closes via Escape at 667x375", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await page.getByLabel("Capture note or transaction").fill("Paid 10 coffee via UPI");
     await page.getByTestId("save-drop-btn").click();
     await page.getByTestId("nav-tab-money").click();
@@ -148,7 +161,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Encrypted .nisvault backup export and import round-trip restores erased data", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await page
       .getByLabel("Capture note or transaction")
       .fill("Safe locker pin 9876 #bank");
@@ -241,7 +254,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await openAppRoot(page);
 
     const motionCheck = await page.evaluate(() => {
       const probe = document.createElement("div");
@@ -274,6 +287,9 @@ test.describe("NisVoice pre-release E2E suite", () => {
     expect(res?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await page.getByRole("link", { name: /Return to NisVoice/i }).click();
+    const skipBtn = page.getByTestId("onboarding-skip-btn");
+    await expect(skipBtn).toBeVisible();
+    await skipBtn.click();
     await expect(page.getByTestId("capture-screen")).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -281,7 +297,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Deletes move inside EditEntrySheet and 5s Undo toast restores deleted/settled state (FINAL-01)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await page
       .getByLabel("Capture note or transaction")
       .fill("Paid 100 chai, Paid 250 coffee, Aman owes me 400 lunch, safe pin 9911 #home");
@@ -325,7 +341,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Parser extracts explicit $20 USD under INR default and Groups keep creation currency (FINAL-03)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     // Default currency is INR; "Paid $20 lunch" must save & render as $20
     const captureInput = page.getByLabel("Capture note or transaction");
@@ -364,7 +380,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("NOTE drafts support 4-tab reclassification and saved Vault notes can be edited (FINAL-04)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     // 1. Plain note draft shows Edit pencil and 4-way switcher in EditEntrySheet
     const input = page.getByLabel("Capture note or transaction");
@@ -410,7 +426,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Group expenses can be edited/deleted with recomputed debt and groups require delete confirmation (FINAL-05)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await page.getByTestId("nav-tab-money").click();
     await page.getByRole("button", { name: /^Groups$/i }).click();
 
@@ -467,7 +483,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
       Object.defineProperty(window, "SpeechRecognition", { value: undefined, configurable: true });
       Object.defineProperty(window, "webkitSpeechRecognition", { value: undefined, configurable: true });
     });
-    await page.goto("/");
+    await openAppRoot(page);
 
     await expect(page.getByRole("button", { name: /AI Split/i })).toHaveCount(0);
     const addAiBtn = page.getByRole("button", { name: "Advanced: Add AI key" });
@@ -523,7 +539,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
         configurable: true,
       });
     });
-    await page.goto("/");
+    await openAppRoot(page);
 
     await page.getByRole("button", { name: /^Speak$/i }).click();
     await expect(page.getByTestId("mic-rationale-banner")).toContainText(
@@ -548,7 +564,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Hero foregrounds voice CTA and Clear Demo Data removes only demo items (FINAL-07)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     // Voice-first hero CTA sits above tertiary Try a Demo Instead link; Set PIN is absent in header
     await expect(
@@ -566,8 +582,10 @@ test.describe("NisVoice pre-release E2E suite", () => {
     const input = page.getByLabel("Capture note or transaction");
     await input.fill("Paid 150 tea");
     await page.getByTestId("save-drop-btn").click();
+    await expect(input).toHaveValue("");
     await input.fill("Paid 250 bagel");
     await page.getByTestId("save-drop-btn").click();
+    await expect(input).toHaveValue("");
 
     await page.getByTestId("nav-tab-money").click();
     await expect(page.getByText("Petrol (HP Pump)")).toBeVisible();
@@ -598,7 +616,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Demo Mode disappears after first real capture and can only be re-triggered from Settings -> Advanced (ADV-06)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await expect(
       page.getByRole("button", { name: /Try a Demo Instead/i })
     ).toBeVisible();
@@ -641,7 +659,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Plain-language terminology, neutral Money icon, and truthful calendar toast work across themes (FINAL-09)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await expect(page.getByText("Private & Offline First")).toBeVisible();
     await expect(page.getByText(/Zero-Server/i)).toHaveCount(0);
 
@@ -785,7 +803,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Settings sheet keeps everyday prefs while Advanced hosts AI key, language, backups, and haptics (FINAL-08 / ADV-01..03)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     // Open Settings directly from Capture header
     await page.getByTestId("open-settings-btn").click();
@@ -882,7 +900,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Quick Amount mode enters plain numerals via NumericKeypad and saves into Capture/Money flow (DESIGN-09)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await page.getByLabel("Capture note or transaction").fill("Unsaved draft stays untouched");
     await page.getByTestId("open-quick-amount-btn").click();
 
@@ -934,7 +952,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Passed RecurringEvent occurrence automatically rolls over to next valid future occurrence on app open (RECUR-05)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await page.getByTestId("nav-tab-today").click();
     await page.getByRole("button", { name: "Calendar", exact: true }).click();
     await page.getByRole("button", { name: /Add Recurring/i }).click();
@@ -1007,7 +1025,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Classifies 'paid 2000 to harpal' as Expense with inline Save and Enter-to-save (DEVICE-UX)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     const composer = page.getByLabel("Capture note or transaction");
 
     await composer.fill("paid 2000 to harpal");
@@ -1047,7 +1065,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Money Groups +New prompts group creation when empty and uses open USD group currency under INR global default (CLOSE-01)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     // Create a USD group by temporarily setting currency to USD
     await page.getByTestId("open-settings-btn").click();
@@ -1094,7 +1112,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Restoring a backup with future reminders and recurring alerts strips notificationIds and triggers scheduling on new device (CLOSE-02)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     // Add future reminder and future monthly alert
     await page.getByLabel("Capture note or transaction").fill("Prime 7 day trial ends Sunday");
@@ -1151,7 +1169,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Settings Pre-Alarms copy reflects 48h/12h and 24h/2h offsets and turning it off clears scheduled IDs (CLOSE-03)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     // Create reminder and recurring event
     await page.getByLabel("Capture note or transaction").fill("Cancel Spotify 5 day trial ends Friday");
@@ -1245,7 +1263,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Yearly recurring events appear only in their target month with Yearly labeling while Monthly appears in every month (CLOSE-04)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await page.getByTestId("nav-tab-today").click();
     await page.getByRole("button", { name: /^Calendar$/i }).click();
 
@@ -1293,7 +1311,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Schedule +New Alert exposes One-time, Monthly, and Yearly repeat creating ReminderEntry or RecurringEvent cleanly (CLOSE-06)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
     await page.getByTestId("nav-tab-today").click();
 
     // 1. One-time alert via +New creates ReminderEntry
@@ -1330,7 +1348,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Vault Lock & Backups and Settings Advanced Backups cross-reference each other clearly (CLOSE-08)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     await page.getByTestId("nav-tab-vault").click();
     await page.getByRole("button", { name: /^Lock & Backups$/i }).click();
@@ -1349,7 +1367,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Advanced Sample Data row clears active demo data instead of reloading it while preserving real entries (CLOSE-09)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     // Add one real capture first
     await page.getByLabel("Capture note or transaction").fill("Paid 75 tea");
@@ -1380,7 +1398,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("Vault Note detail sheet puts primary Edit Note before subordinate Delete Note with 5s Undo (CLOSE-10)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     await page.getByLabel("Capture note or transaction").fill("Wifi pin 9021 #home");
     await page.getByTestId("save-drop-btn").click();
@@ -1459,7 +1477,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
       });
     });
 
-    await page.goto("/");
+    await openAppRoot(page);
     await page.getByRole("button", { name: /^Speak$/i }).click();
     await page.getByTestId("confirm-mic-rationale-btn").click();
     await expect(page.getByTestId("voice-status-banner")).toHaveText(
@@ -1469,6 +1487,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
 
     await page.getByLabel("Capture note or transaction").fill("Paid 240 chai");
     await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByTestId("save-celebration")).toBeVisible();
 
     const drops = await page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -1491,7 +1510,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
   test("OEM battery-whitelist guidance shows once after accepting alerts, persists dismissal, and stays reachable in Advanced Settings (HW-03)", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openAppRoot(page);
 
     // Creating first reminder shows notification permission rationale first, NOT battery prompt yet
     await page.getByLabel("Capture note or transaction").fill("Hotstar 7 day trial ends Sunday 6pm");
@@ -1549,7 +1568,7 @@ test.describe("NisVoice pre-release E2E suite", () => {
       (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = FakeSpeech;
     });
 
-    await page.goto("/");
+    await openAppRoot(page);
 
     // Hinglish input works immediately with zero Settings configuration
     await page
@@ -1583,5 +1602,40 @@ test.describe("NisVoice pre-release E2E suite", () => {
     const advSheet = page.getByTestId("advanced-settings-sheet");
     await expect(advSheet.getByLabel("Voice Recognition Language")).toHaveValue("en-IN");
     await expect(advSheet).toContainText(/best-effort/i);
+  });
+
+  test("First-run walkthrough renders before Capture hero, supports Skip/Next/Reload suppression, and replays from Advanced Settings (TUTORIAL-01)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const walkthrough = page.getByTestId("onboarding-walkthrough");
+    await expect(walkthrough).toBeVisible();
+    await expect(page.getByTestId("onboarding-step-label")).toHaveText("1 / 6");
+    await expect(walkthrough).toContainText(/Say or type one sentence/i);
+
+    for (let i = 0; i < 5; i++) {
+      await page.getByTestId("onboarding-next-btn").click();
+    }
+    await expect(page.getByTestId("onboarding-step-label")).toHaveText("6 / 6");
+    await expect(walkthrough).toContainText(/Ready\? Say your first thing/i);
+    await page.getByTestId("onboarding-finish-btn").click();
+
+    await expect(walkthrough).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Tap & Speak Your First Capture/i })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId("capture-screen")).toBeVisible();
+    await expect(walkthrough).toHaveCount(0);
+
+    // Replay from Settings -> Advanced and test Skip on step 2
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByTestId("settings-advanced-row").click();
+    await page.getByTestId("advanced-replay-walkthrough-btn").click();
+    await expect(walkthrough).toBeVisible();
+    await page.getByTestId("onboarding-next-btn").click();
+    await expect(page.getByTestId("onboarding-step-label")).toHaveText("2 / 6");
+    await page.getByTestId("onboarding-skip-btn").click();
+    await expect(walkthrough).toHaveCount(0);
+    await expect(page.getByTestId("capture-screen")).toBeVisible();
   });
 });

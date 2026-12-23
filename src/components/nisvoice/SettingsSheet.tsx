@@ -20,6 +20,7 @@ interface SettingsSheetProps {
   onClose: () => void;
   initialView?: "main" | "advanced";
   initialFocusSection?: "ai-parsing";
+  onReplayWalkthrough?: () => void;
 }
 
 const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string }> = [
@@ -33,6 +34,7 @@ export function SettingsSheet({
   onClose,
   initialView = "main",
   initialFocusSection,
+  onReplayWalkthrough,
 }: SettingsSheetProps) {
   if (!open) return null;
   return (
@@ -41,6 +43,7 @@ export function SettingsSheet({
       initialView={initialView}
       initialFocusSection={initialFocusSection}
       onClose={onClose}
+      onReplayWalkthrough={onReplayWalkthrough}
     />
   );
 }
@@ -49,10 +52,12 @@ function SettingsSheetInner({
   initialView,
   initialFocusSection,
   onClose,
+  onReplayWalkthrough,
 }: {
   initialView: "main" | "advanced";
   initialFocusSection?: "ai-parsing";
   onClose: () => void;
+  onReplayWalkthrough?: () => void;
 }) {
   const [showAdvanced, setShowAdvanced] = useState(initialView === "advanced");
 
@@ -63,6 +68,7 @@ function SettingsSheetInner({
         focusSection={initialFocusSection}
         onBack={() => setShowAdvanced(false)}
         onClose={onClose}
+        onReplayWalkthrough={onReplayWalkthrough}
       />
     );
   }

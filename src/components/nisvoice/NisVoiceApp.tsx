@@ -68,6 +68,13 @@ const QuickAmountSheet = dynamic(
     ),
   { ssr: false }
 );
+const OnboardingWalkthrough = dynamic(
+  () =>
+    import("@/components/nisvoice/OnboardingWalkthrough").then(
+      (m) => m.OnboardingWalkthrough
+    ),
+  { ssr: false }
+);
 
 function NisVoiceShell() {
   const {
@@ -84,6 +91,7 @@ function NisVoiceShell() {
     updateIou,
     updateReminder,
     updateNote,
+    updateSettings,
     pendingNotificationPrompt,
     confirmNotificationPermission,
     dismissNotificationRationale,
@@ -96,6 +104,10 @@ function NisVoiceShell() {
     dismissDemoBanner,
   } = useNisVoice();
   const keyboardOpen = useMobileKeyboardOpen();
+
+  const [replayWalkthrough, setReplayWalkthrough] = useState(false);
+  const [walkthroughHandledInSession, setWalkthroughHandledInSession] =
+    useState(false);
 
   const [editRequest, setEditRequest] = useState<{
     target: EditSheetTarget;
@@ -143,6 +155,43 @@ function NisVoiceShell() {
 
   if (isLocked) {
     return <LockOverlay />;
+  }
+
+  const hasAnyWorkspaceData =
+    snapshot.drops.length > 0 ||
+    snapshot.spends.length > 0 ||
+    snapshot.ious.length > 0 ||
+    snapshot.reminders.length > 0 ||
+    snapshot.notes.length > 0 ||
+    (snapshot.recurringEvents?.length ?? 0) > 0 ||
+    (snapshot.tripGroups?.length ?? 0) > 0;
+  const hasListenShortcut =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("listen") === "1";
+  const showWalkthrough =
+    replayWalkthrough ||
+    (!walkthroughHandledInSession &&
+      activeTab === "capture" &&
+      !hasListenShortcut &&
+      !hasAnyWorkspaceData &&
+      !snapshot.settings.onboardingWalkthroughSeen);
+
+  const finishWalkthrough = () => {
+    setReplayWalkthrough(false);
+    setWalkthroughHandledInSession(true);
+    setActiveTab("capture");
+    if (!snapshot.settings.onboardingWalkthroughSeen) {
+      void updateSettings({ onboardingWalkthroughSeen: true });
+    }
+  };
+
+  if (showWalkthrough) {
+    return (
+      <OnboardingWalkthrough
+        onSkip={finishWalkthrough}
+        onComplete={finishWalkthrough}
+      />
+    );
   }
 
   return (
@@ -340,6 +389,7 @@ function NisVoiceShell() {
         initialView={settingsModal.initialView}
         initialFocusSection={settingsModal.initialFocusSection}
         onClose={() => setSettingsModal({ open: false })}
+        onReplayWalkthrough={() => setReplayWalkthrough(true)}
       />
 
       <QuickAmountSheet

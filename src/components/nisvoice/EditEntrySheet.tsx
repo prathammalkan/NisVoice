@@ -136,12 +136,18 @@ function deriveInitialFormState(target: EditSheetTarget) {
       spendCategory = target.draft.category;
       spendMode = target.draft.paymentMode;
       spendDate = isoToLocalInputDate(target.draft.occurredAt);
+      iouAmount = String(target.draft.amount);
+      iouNote = target.draft.title;
+      remTitle = target.draft.title;
     } else if (target.draft.kind === "iou") {
       initialTab = "iou";
       iouPerson = target.draft.person;
       iouAmount = String(target.draft.amount);
       iouDirection = target.draft.direction;
       iouNote = target.draft.note;
+      spendTitle = target.draft.note || target.draft.person;
+      spendAmount = String(target.draft.amount);
+      remTitle = `${target.draft.person} · ${target.draft.note || "Settle"}`;
     } else if (target.draft.kind === "reminder") {
       initialTab = "reminder";
       remTitle = target.draft.title;

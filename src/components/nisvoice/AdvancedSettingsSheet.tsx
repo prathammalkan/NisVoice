@@ -241,6 +241,13 @@ function AdvancedSettingsSheetInner({
                 only improves recognition of unusual phrasing — most people never
                 need it.
               </p>
+              <p className="nv-meta-quiet leading-relaxed">
+                When enabled, NisVoice may make a small, targeted AI request only
+                for complex sentences the offline parser can&apos;t fully
+                understand (such as partial reimbursements). This uses your own
+                API key and quota, and only happens when truly needed — not on
+                every capture.
+              </p>
             </div>
           </section>
 

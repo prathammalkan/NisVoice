@@ -46,6 +46,10 @@ import {
   startVoiceCapture,
   type VoiceSessionHandle,
 } from "@/lib/nisvoice/native/speech";
+import {
+  reparseComplexClauseWithAi,
+  shouldAttemptComplexAiFallback,
+} from "@/lib/nisvoice/ai-parser";
 import { parseDropInput } from "@/lib/nisvoice/parser";
 import { snapshotHasRealData } from "@/lib/nisvoice/store";
 import type { ParsedActionDraft, SupportedCurrency } from "@/lib/nisvoice/types";
@@ -198,11 +202,16 @@ export function CaptureTab({
     map: Record<number, ParsedActionDraft>;
   }>({ text: "", map: {} });
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiFallbackStatus, setAiFallbackStatus] = useState<{
+    text: string;
+    active: boolean;
+  }>({ text: "", active: false });
   const [isSaving, setIsSaving] = useState(false);
   const [showExamples, setShowExamples] = useState(false);
   const [aiOverride, setAiOverride] = useState<{
     text: string;
     drafts: ParsedActionDraft[];
+    autoAssisted?: boolean;
   } | null>(null);
   const [celebration, setCelebration] = useState<{
     count: number;
@@ -221,6 +230,7 @@ export function CaptureTab({
   const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savingRef = useRef(false);
   const listenShortcutHandledRef = useRef(false);
+  const attemptedFallbackRef = useRef<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -241,6 +251,89 @@ export function CaptureTab({
     () => parseDropInput(deferredText),
     [deferredText]
   );
+
+  useEffect(() => {
+    attemptedFallbackRef.current = null;
+  }, [snapshot.settings.geminiApiKey]);
+
+  useEffect(() => {
+    const cleanText = deferredText.trim();
+    if (!cleanText) {
+      attemptedFallbackRef.current = null;
+      return;
+    }
+    if (
+      isListening ||
+      (aiOverride && aiOverride.text === deferredText) ||
+      attemptedFallbackRef.current === deferredText
+    ) {
+      return;
+    }
+    if (
+      !shouldAttemptComplexAiFallback(
+        deferredText,
+        localParsed,
+        snapshot.settings.geminiApiKey
+      )
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const snapshotText = deferredText;
+    const timer = setTimeout(() => {
+      attemptedFallbackRef.current = snapshotText;
+      setAiFallbackStatus({ text: snapshotText, active: true });
+      void reparseComplexClauseWithAi(
+        snapshotText,
+        snapshot.settings,
+        new Date(),
+        {
+          currency: activeCurrency,
+          signal: controller.signal,
+        }
+      )
+        .then((res) => {
+          if (controller.signal.aborted) return;
+          if (res.usedAi) {
+            setAiOverride({
+              text: snapshotText,
+              drafts: res.result.drafts,
+              autoAssisted: true,
+            });
+            setDraftOverrides({ text: snapshotText, map: {} });
+            setExcludedState({ text: snapshotText, indices: [] });
+            setCaptureSource("ai");
+          }
+        })
+        .catch(() => {
+          // Silent fallback to local parser drafts on any AI error
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setAiFallbackStatus({ text: snapshotText, active: false });
+          }
+        });
+    }, 450);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    activeCurrency,
+    aiOverride,
+    deferredText,
+    isListening,
+    localParsed,
+    snapshot.settings,
+  ]);
+
+  const aiFallbackChecking =
+    aiFallbackStatus.active &&
+    aiFallbackStatus.text === deferredText &&
+    !isListening &&
+    aiOverride?.text !== deferredText;
 
   const previewDrafts = useMemo(() => {
     const base =
@@ -621,6 +714,9 @@ export function CaptureTab({
           onChange={(e) => {
             const nextVal = e.target.value;
             setComposerText(nextVal);
+            if (aiOverride && nextVal !== aiOverride.text) {
+              setAiOverride(null);
+            }
             if (!nextVal.trim() || captureSource === "ai") {
               setCaptureSource("text");
             }
@@ -863,7 +959,28 @@ export function CaptureTab({
       {previewDrafts.length > 0 ? (
         <section data-testid="live-preview-card" className="nv-fade-enter space-y-3">
           <div className="flex items-center justify-between px-1">
-            <span className="nv-label-quiet">Live Auto-Split Preview</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="nv-label-quiet">Live Auto-Split Preview</span>
+              {aiFallbackChecking && (
+                <span
+                  data-testid="ai-fallback-checking"
+                  className="text-[11px] font-medium text-[var(--nv-muted)]"
+                >
+                  Refining split...
+                </span>
+              )}
+              {!aiFallbackChecking &&
+                aiOverride?.text === deferredText &&
+                aiOverride.autoAssisted && (
+                  <span
+                    data-testid="ai-fallback-badge"
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--nv-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--nv-accent-ink)]"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    AI-assisted
+                  </span>
+                )}
+            </div>
             <span className="font-mono-num text-[12px] font-semibold text-[var(--nv-accent-ink)]">
               {activeDrafts.length} / {previewDrafts.length} active
             </span>

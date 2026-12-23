@@ -7,7 +7,14 @@ import {
   resolveDateTime,
   splitIntoClauses,
 } from '../src/lib/nisvoice/parser.ts';
-import { smartParseDropWithOptionalAi } from '../src/lib/nisvoice/ai-parser.ts';
+import {
+  COMPLEX_REPARSE_SYSTEM_INSTRUCTION,
+  GEMINI_FAST_MODEL,
+  hasLikelyMoneyContent,
+  reparseComplexClauseWithAi,
+  shouldAttemptComplexAiFallback,
+  smartParseDropWithOptionalAi,
+} from '../src/lib/nisvoice/ai-parser.ts';
 
 const FIXED_NOW = new Date('2026-12-16T10:00:00.000Z');
 
@@ -616,4 +623,200 @@ test('NV-P20: LANG-02 safely falls back to editable Vault Note for ambiguous Hin
   const pastAnecdote = parseDropInput('Kal movie bahut acchi thi', FIXED_NOW);
   assert.equal(pastAnecdote.drafts.length, 1);
   assert.equal(pastAnecdote.drafts[0]?.kind, 'note');
+});
+
+test('NV-P21: AI-FALLBACK-01 reparses complex Hinglish partial-reimbursement sentences into Spend + owed_to_me IOU with minimal fixed prompt', async () => {
+  const reportedSentence =
+    'Maine chai ke 500 rupaye diye, usme se 250 Pratham ke paas se lene hain';
+  let capturedModel = '';
+  let capturedSystemPrompt = '';
+  let capturedInput = '';
+  let capturedMime = '';
+  let callCount = 0;
+
+  assert.ok(
+    COMPLEX_REPARSE_SYSTEM_INSTRUCTION.length <= 420,
+    `Expected minimal fixed system prompt, got ${COMPLEX_REPARSE_SYSTEM_INSTRUCTION.length} chars`
+  );
+
+  const mockSuccess = async (params: {
+    model: string;
+    system_instruction: string;
+    input: string;
+    response_format: { mime_type: string };
+  }) => {
+    callCount += 1;
+    capturedModel = params.model;
+    capturedSystemPrompt = params.system_instruction;
+    capturedInput = params.input;
+    capturedMime = params.response_format.mime_type;
+    return {
+      output_text: JSON.stringify({
+        amount: 500,
+        title: 'chai',
+        category: 'Food & Dining',
+        owedByPerson: 'Pratham',
+        owedAmount: 250,
+      }),
+    };
+  };
+
+  const res = await reparseComplexClauseWithAi(
+    reportedSentence,
+    { geminiApiKey: 'AIzaSyDummyKeyForUnitTest1234', currency: 'INR' },
+    FIXED_NOW,
+    { createInteraction: mockSuccess }
+  );
+
+  assert.equal(callCount, 1);
+  assert.equal(capturedModel, GEMINI_FAST_MODEL);
+  assert.equal(capturedSystemPrompt, COMPLEX_REPARSE_SYSTEM_INSTRUCTION);
+  assert.equal(capturedInput, reportedSentence);
+  assert.equal(capturedMime, 'application/json');
+  assert.equal(res.usedAi, true);
+  assert.equal(res.result.drafts.length, 2);
+
+  const [spend, iou] = res.result.drafts;
+  assert.equal(spend?.kind, 'spend');
+  if (spend?.kind === 'spend') {
+    assert.equal(spend.amount, 500);
+    assert.equal(spend.title, 'Chai');
+    assert.equal(spend.category, 'Food & Dining');
+    assert.equal(spend.direction, 'expense');
+    assert.equal(spend.currency, 'INR');
+  }
+
+  assert.equal(iou?.kind, 'iou');
+  if (iou?.kind === 'iou') {
+    assert.equal(iou.person, 'Pratham');
+    assert.equal(iou.direction, 'owed_to_me');
+    assert.equal(iou.amount, 250);
+    assert.match(iou.note, /Chai/i);
+  }
+
+  // Spoken comma-less variant also qualifies and splits cleanly
+  const spokenNoComma =
+    'Maine chai ke 500 rupaye diye usme se 250 Pratham ke paas se lene hain';
+  const spokenRes = await reparseComplexClauseWithAi(
+    spokenNoComma,
+    { geminiApiKey: 'AIzaSyDummyKeyForUnitTest1234', currency: 'INR' },
+    FIXED_NOW,
+    { createInteraction: mockSuccess }
+  );
+  assert.equal(spokenRes.usedAi, true);
+  assert.equal(spokenRes.result.drafts.length, 2);
+});
+
+test('NV-P22: AI-FALLBACK-01 skips AI completely for non-financial Notes, missing keys, and locally resolved captures', async () => {
+  let aiCalls = 0;
+  const countingSpy = async () => {
+    aiCalls += 1;
+    return { output_text: JSON.stringify({ noMatch: true }) };
+  };
+
+  // Non-financial notes must fail the cheap money pre-check before touching AI
+  for (const pureNote of [
+    'Yaad rakhna gate code 4491',
+    'Gate code 4491 #home',
+    'Note karo doctor room 204',
+    'Pin 500',
+    'Wifi password hello123',
+  ]) {
+    assert.equal(hasLikelyMoneyContent(pureNote), false, pureNote);
+    const r = await reparseComplexClauseWithAi(
+      pureNote,
+      { geminiApiKey: 'AIzaSyDummyKeyForUnitTest1234', currency: 'INR' },
+      FIXED_NOW,
+      { createInteraction: countingSpy }
+    );
+    assert.equal(r.usedAi, false);
+    assert.equal(r.result.drafts[0]?.kind, 'note');
+  }
+
+  // Sentences already handled cleanly by the offline parser must NOT invoke AI
+  for (const offlineHandled of [
+    'Paid 240 petrol via UPI',
+    'Rohan se 400 udhaar hai dinner ka',
+    'Split 1200 dinner with Aman, Riya',
+    'Paid 500 rupaye Swiggy ko, Kal shaam 6 baje dentist jaana hai, Rohan se 400 udhaar hai dinner ka, Yaad rakhna gate code 4491',
+  ]) {
+    assert.equal(
+      shouldAttemptComplexAiFallback(
+        offlineHandled,
+        parseDropInput(offlineHandled, FIXED_NOW),
+        'AIzaSyDummyKeyForUnitTest1234'
+      ),
+      false,
+      offlineHandled
+    );
+    const r = await reparseComplexClauseWithAi(
+      offlineHandled,
+      { geminiApiKey: 'AIzaSyDummyKeyForUnitTest1234', currency: 'INR' },
+      FIXED_NOW,
+      { createInteraction: countingSpy }
+    );
+    assert.equal(r.usedAi, false);
+  }
+
+  // Missing Gemini key must make zero AI calls even on financial fallback sentences
+  const noKeyRes = await reparseComplexClauseWithAi(
+    'Maine chai ke 500 rupaye diye, usme se 250 Pratham ke paas se lene hain',
+    { geminiApiKey: '', currency: 'INR' },
+    FIXED_NOW,
+    { createInteraction: countingSpy }
+  );
+  assert.equal(noKeyRes.usedAi, false);
+  assert.equal(aiCalls, 0);
+});
+
+test('NV-P23: AI-FALLBACK-01 falls back silently to offline Note/result on noMatch, malformed JSON, error, or timeout', async () => {
+  const noteFallbackSentence = 'Remember that paid 500 for chai Pratham share 250';
+  const expectedOffline = parseDropInput(noteFallbackSentence, FIXED_NOW);
+  assert.equal(expectedOffline.drafts[0]?.kind, 'note');
+
+  const noMatchRes = await reparseComplexClauseWithAi(
+    noteFallbackSentence,
+    { geminiApiKey: 'AIzaSyDummyKeyForUnitTest1234', currency: 'INR' },
+    FIXED_NOW,
+    { createInteraction: async () => ({ output_text: JSON.stringify({ noMatch: true }) }) }
+  );
+  assert.equal(noMatchRes.usedAi, false);
+  assert.equal(noMatchRes.result.drafts[0]?.kind, 'note');
+
+  const badJsonRes = await reparseComplexClauseWithAi(
+    noteFallbackSentence,
+    { geminiApiKey: 'AIzaSyDummyKeyForUnitTest1234', currency: 'INR' },
+    FIXED_NOW,
+    { createInteraction: async () => ({ output_text: '{not valid json' }) }
+  );
+  assert.equal(badJsonRes.usedAi, false);
+  assert.equal(badJsonRes.result.drafts[0]?.kind, 'note');
+
+  const apiErrRes = await reparseComplexClauseWithAi(
+    noteFallbackSentence,
+    { geminiApiKey: 'AIzaSyDummyKeyForUnitTest1234', currency: 'INR' },
+    FIXED_NOW,
+    {
+      createInteraction: async () => {
+        throw new Error('HTTP 429 quota exceeded');
+      },
+    }
+  );
+  assert.equal(apiErrRes.usedAi, false);
+  assert.equal(apiErrRes.result.drafts[0]?.kind, 'note');
+
+  const timeoutRes = await reparseComplexClauseWithAi(
+    noteFallbackSentence,
+    { geminiApiKey: 'AIzaSyDummyKeyForUnitTest1234', currency: 'INR' },
+    FIXED_NOW,
+    {
+      timeoutMs: 25,
+      createInteraction: (_params, opts) =>
+        new Promise((_, reject) => {
+          opts.signal.addEventListener('abort', () => reject(new Error('Aborted')));
+        }),
+    }
+  );
+  assert.equal(timeoutRes.usedAi, false);
+  assert.equal(timeoutRes.result.drafts[0]?.kind, 'note');
 });

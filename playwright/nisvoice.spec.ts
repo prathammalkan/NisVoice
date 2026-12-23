@@ -1681,4 +1681,112 @@ test.describe("NisVoice pre-release E2E suite", () => {
     await page.getByRole("button", { name: /Lock & Backups/i }).click();
     await expect(vaultTip).toHaveCount(0);
   });
+
+  test("Minimal-token AI fallback refines partial-reimbursement sentences into editable preview without calling AI for simple notes or failing loudly (AI-FALLBACK-01)", async ({
+    page,
+  }) => {
+    let aiRequests = 0;
+    let mockMode: "chai-split" | "error" = "chai-split";
+
+    await page.route("https://generativelanguage.googleapis.com/**", async (route) => {
+      aiRequests += 1;
+      if (mockMode === "error") {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { message: "Simulated server failure" } }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: "int-fallback-1",
+          status: "completed",
+          steps: [
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    amount: 500,
+                    title: "chai",
+                    category: "Food & Dining",
+                    owedByPerson: "Pratham",
+                    owedAmount: 250,
+                  }),
+                },
+              ],
+            },
+          ],
+        }),
+      });
+    });
+
+    await openAppRoot(page);
+
+    // 1. Advanced Settings discloses targeted quota usage
+    await page.getByTestId("open-settings-btn").click();
+    await page.getByTestId("settings-advanced-row").click();
+    const advSheet = page.getByTestId("advanced-settings-sheet");
+    await expect(advSheet).toContainText(
+      /small, targeted AI request only for complex sentences/i
+    );
+    await expect(advSheet).toContainText(/not on every capture/i);
+
+    await advSheet.getByLabel("Gemini API key", { exact: true }).fill("AIzaSyMockKeyForFallback01");
+    await advSheet.getByRole("button", { name: "Save", exact: true }).click();
+    await advSheet.getByRole("button", { name: "Done", exact: true }).click();
+
+    const composer = page.getByLabel("Capture note or transaction");
+
+    // 2. Non-financial note must trigger ZERO AI requests
+    await composer.fill("Yaad rakhna gate code 4491");
+    await page.waitForTimeout(650);
+    expect(aiRequests).toBe(0);
+
+    // 3. Normal locally-parsed expense must trigger ZERO AI requests
+    await composer.fill("Paid 240 petrol via UPI");
+    await page.waitForTimeout(650);
+    expect(aiRequests).toBe(0);
+
+    // 4. Reported partial-reimbursement sentence triggers 1 targeted AI fallback into editable preview (NOT auto-saved)
+    await composer.fill(
+      "Maine chai ke 500 rupaye diye, usme se 250 Pratham ke paas se lene hain"
+    );
+    const preview = page.getByTestId("live-preview-card");
+    await expect(preview.getByTestId("ai-fallback-badge")).toBeVisible();
+    await expect(preview).toContainText("Chai");
+    await expect(preview).toContainText("₹500");
+    await expect(preview).toContainText("Pratham · owes you");
+    await expect(preview).toContainText("₹250");
+    expect(aiRequests).toBe(1);
+
+    // Not saved yet until user confirms
+    await expect(page.getByText(/RECENT CAPTURES/i)).toHaveCount(0);
+
+    // Editable in EditEntrySheet before saving
+    await preview.getByRole("button", { name: "Edit draft Pratham · owes you" }).click();
+    const editSheet = page.getByTestId("edit-entry-sheet");
+    await expect(editSheet).toBeVisible();
+    await editSheet.getByLabel("Note").fill("Office chai split");
+    await editSheet.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(editSheet).toHaveCount(0);
+    await expect(preview).toContainText("Office chai split");
+
+    await page.getByTestId("save-drop-btn").click();
+    await expect(page.getByRole("button", { name: "₹500 Today" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "1 Friends" })).toBeVisible();
+
+    // 5. Failed API fallback fails silently into existing Note draft with zero error alert shown
+    mockMode = "error";
+    await composer.fill("Remember that paid 500 for chai Pratham share 250");
+    await expect(preview).toContainText(/Remember that paid 500 for chai Pratham share 250/i);
+    await expect.poll(() => aiRequests).toBe(2);
+    await expect(preview.getByTestId("ai-fallback-checking")).toHaveCount(0);
+    await expect(page.getByTestId("voice-status-banner")).toHaveCount(0);
+    await expect(preview).toContainText("#note");
+  });
 });

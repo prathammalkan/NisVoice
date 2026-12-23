@@ -36,7 +36,7 @@ jobs:
           NEXT_PUBLIC_APP_URL: https://nis-voice.vercel.app
         run: npm run build && test -f out/robots.txt && test -f out/sitemap.xml
       - name: Android JVM unit tests & androidTest compilation
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
